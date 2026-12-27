@@ -1367,6 +1367,9 @@ const roleHints={
   organizer:'Registration, schedules and staff', scorekeeper:'Live scoring and ticket check-in',
   official:'Assignments and game sheets', player:'Teams and league registration',
 };
+// The league accounts still work with a username and password. Set this to true to list them again.
+const listLeagueAccounts=false;
+const listedAccounts=demoAccounts.filter(demo=>listLeagueAccounts||demo.workspace!=='im');
 /* Demo accounts as rows, split by workspace. Sign-in and the account menu share these. */
 function accountGroups(accounts,attributes,campusFirst=false){
   const rows=items=>items.map(demo=>`<button type="button" ${attributes(demo)}>
@@ -1440,8 +1443,8 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
   const pending=intent&&S.tours[id],guestEvent=guestOnly&&S.tours[id];
   const fromGame=gameSection&&gameDay.selectedId(),gameTour=S.games[fromGame]?.tour;
   const choices=gameTour?demoAccounts.filter(demo=>canSeeTournamentStats(gameDayAccount(demo),gameTour)):
-    guestEvent?demoAccounts.filter(demo=>demo.role==='guest'):
-    pending?demoAccounts.filter(demo=>canBuyAs(demo,id)):demoAccounts;
+    guestEvent?listedAccounts.filter(demo=>demo.role==='guest'):
+    pending?listedAccounts.filter(demo=>canBuyAs(demo,id)):listedAccounts;
   const pick=demo=>`data-demo-account="${esc(demo.id)}"`;
   const resume=next=>{
     if((pending||guestEvent||gameTour)&&!choices.includes(next)){
@@ -2208,11 +2211,11 @@ const A={
     const choices=(act,items,selected)=>`<div class="seg">${items.map(([key,label])=>
       `<button type="button" data-act="${act}" data-id="${key}" aria-pressed="${key===selected}">${label}</button>`).join('')}</div>`;
     const views=tour?[['','Director'],['official','Staff'],['player','Fan or coach']]:[['','Admin'],['official','Official'],['player','Player']];
-    const accounts=accountGroups(demoAccounts,demo=>`data-act="switchAccount" data-id="${esc(demo.id)}" aria-pressed="${demo.id===me}"`,account.workspace==='im');
+    const accounts=accountGroups(listedAccounts,demo=>`data-act="switchAccount" data-id="${esc(demo.id)}" aria-pressed="${demo.id===me}"`,account.workspace==='im');
     const sheet=modal(`${accountHead(roleIcons[account.role],account.label,roleHints[account.role])}
       ${accountPagesHtml()}${organizer?`<section><h3>Workspace</h3>${choices('setMode',[['tour','Tournaments'],['im','Leagues']],md())}</section>
       <div class="folds">${foldRow('','Preview as',`Now: ${views.find(([key])=>key===viewAs)[1]}`,`<p class="muted">${tour?'See what each role sees while you stay signed in. In the fan and coach preview, no team or ticket is saved.':'See what each role sees while you stay signed in.'}</p>${choices('previewLegacyRole',views,viewAs)}`)}
-        ${foldRow('','Switch demo account',`${demoAccounts.length} accounts to try`,accounts)}</div>`:
+        ${foldRow('','Switch demo account',`${listedAccounts.length} accounts to try`,accounts)}</div>`:
         `<section><h3>Switch demo account</h3>${accounts}</section>`}
       <div class="account-out"><button type="button" class="btn" data-act="signOut">Sign out</button></div>`);
     sheet.classList.add('gd-sign-in','account-menu');

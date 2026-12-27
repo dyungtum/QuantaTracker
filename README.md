@@ -15015,7 +15015,7 @@ endsolid Fieldhouse
 
 [Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/) to browse published tournament schedules and scores. Open the [Hoops Classic event page](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-hoops-classic) for the schedule, results, teams and tickets, or [River City Invitational](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-river-city) to register a team. Neither requires sign-in. Signed-out visitors in the same browser profile share one local demo wallet and team list. Use fictional details only.
 
-Choose **Sign in** and select a demo account for scoring, staff tools or player stats. Select **Campus leagues** for players and referees, or open **Use a username and password** to enter credentials.
+Choose **Sign in** and select a demo account for scoring, staff tools or player stats. The league players and referee are not listed for now. To use one, open **Use a username and password** and enter its credentials from `src/demo-auth.js`.
 
 | Username | Password | Access |
 | --- | --- | --- |
