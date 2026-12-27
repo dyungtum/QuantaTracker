@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const base = process.env.FIELDHOUSE_TEST_URL || 'http://127.0.0.1:3000/';
 const shots = process.env.FIELDHOUSE_SHOTS;
 const coRec = 'demo-corec-volleyball';
-const names = { morgan: 'demo-player', sam: 'league-sam', casey: 'demo-official' };
+const usernames = { morgan: 'morgan', sam: 'sam', casey: 'official' };
 
 async function check(browser, width, height, colorScheme) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: 'reduce', serviceWorkers: 'block' });
@@ -49,16 +49,17 @@ async function check(browser, width, height, colorScheme) {
     await fits(id);
   };
   const account = async key => {
+    // The account menu lists tournament accounts only, so league accounts sign in by link.
     await page.click('.top [data-act=switchRole]');
-    const row = dialog.locator(`[data-act=switchAccount][data-id="${names[key]}"]`);
-    // An organizer's demo accounts sit in a fold below the workspace.
     const fold = dialog.locator('summary', { hasText: 'Switch demo account' });
     if (await fold.count()) await fold.click();
-    if (!await row.isVisible()) await dialog.getByRole('button', { name: 'Campus leagues' }).click();
+    await dialog.locator('[data-act=switchAccount][data-id=demo-guest]').waitFor();
+    assert.doesNotMatch(await dialog.innerText(), /Campus leagues|Sam Rivera|Casey Referee/);
     await fits('account');
-    await row.click();
-    await toast('Switched to');
+    await page.goto(new URL(`?signin=${usernames[key]}`, base).href);
+    await page.locator('.top [data-act=switchRole]').waitFor();
   };
+
   // Opens the More menu that holds an action, then presses the action. Only one menu on the page may hold it.
   const fromMenu = async act => {
     await main.locator('.more', { has: page.locator(`.more-items [data-act=${act}]`) }).locator('[data-menu]').click();
@@ -143,7 +144,7 @@ async function check(browser, width, height, colorScheme) {
   await account('morgan');
   await go('team');
   await main.locator('[data-act=openTeam]', { hasText: 'Net Gains' }).click();
-  await main.locator(`[data-act=member][data-p="${names.sam}"]`).click();
+  await main.locator(`[data-act=member][data-p="${'league-sam'}"]`).click();
   await fits('member');
   await dialog.locator('[data-act=kick]').click();
   await dialog.getByRole('button', { name: 'Remove player' }).click();
