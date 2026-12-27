@@ -59,11 +59,18 @@ export function scoreSnapshot(game) {
   return { ...scoreFor(scoring), period: scoring.period, status: game.status || 'scheduled' };
 }
 
-// Fans see names only for their own team. The app sets the rule; every screen that shows a player reads through
+// Fans see short names for the team they follow and numbers for the rest.
 // scoringEvents, shownScoring or rosterFor, so an opposing player is a jersey number everywhere. Saved games keep the names.
 let namesHidden = () => false;
 export const hideNames = rule => { namesHidden = rule; };
+// "Alex Ellis" becomes "Alex E."; a single name stays as it is.
+export const shortName = name => {
+  const words = (name || '').trim().split(/\s+/).filter((word, i) => !i || !/^(jr|sr|i{2,3}|iv)\.?$/i.test(word));
+  return words.length > 1 ? `${words[0]} ${[...words.at(-1)][0].toUpperCase()}.` : words[0] || '';
+};
 const numberOnly = number => number === '' || number == null ? 'Player' : `#${number}`;
+// The rule answers false for the full name, 'short' for "Alex E.", or true for the jersey number.
+const shownName = (rule, name, number) => !rule ? name : rule === 'short' ? shortName(name) : numberOnly(number);
 export const isNumberOnly = name => /^#\d+$/.test(name || '');
 // "#12 Alex Ellis", or just "#12" when the name is hidden.
 export const numberAndName = (number, name) => isNumberOnly(name) || number === '' || number == null ? name : `#${number} ${name}`;
@@ -72,7 +79,7 @@ export const numberAndName = (number, name) => isNumberOnly(name) || number === 
 export function shownScoring(game) {
   const scoring = scoringState(game), hidden = { home: namesHidden(game.home), away: namesHidden(game.away) };
   if (!hidden.home && !hidden.away) return scoring;
-  return { ...scoring, events: scoring.events.map(event => hidden[event.side] && event.playerName ? { ...event, playerName: numberOnly(event.jersey) } : event) };
+  return { ...scoring, events: scoring.events.map(event => hidden[event.side] && event.playerName ? { ...event, playerName: shownName(hidden[event.side], event.playerName, event.jersey) } : event) };
 }
 export function scoringEvents(game) {
   return shownScoring(game).events.filter(event => !event.voided);
@@ -94,10 +101,10 @@ export function periodScores(game) {
 }
 
 export function rosterFor(team) {
-  const hidden = Boolean(team?.id) && namesHidden(team.id);
+  const hidden = team?.id ? namesHidden(team.id) : false;
   return (team?.roster || []).map((player, index) => ({
     id: player.playerId || `${team.id}:${player.num}:${player.name.toLowerCase()}:${index}`,
-    name: hidden ? numberOnly(player.num) : player.name,
+    name: shownName(hidden, player.name, player.num),
     number: player.num,
   }));
 }
