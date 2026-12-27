@@ -1,6 +1,7 @@
 // One isolated store per enrolled court owner. The writer can publish scores
 // and issue one-use invitations. Only a linked browser can read the library.
 import {change,create,settled} from '../src/play.js';
+import {connectPath,exposure} from './exposure.mjs';
 
 const cookie='__Host-fh-player',day=86400000;
 const json=(value,status=200,headers={})=>Response.json(value,{status,headers:{
@@ -18,6 +19,14 @@ export default {
   async fetch(req,env){
     const url=new URL(req.url),action=url.pathname.split('/').at(-1);
     if(url.pathname==='/profile-api/status')return json({service:'fieldhouse-profile-v1'});
+    // The director's keys pass through to Exposure Events and are never stored.
+    if(url.pathname===connectPath){
+      if(req.method!=='POST'||req.headers.get('content-type')!=='application/json'||req.headers.get('origin')!==url.origin)return fail('Open Fieldhouse directly.',403);
+      const body=await req.text();
+      if(body.length>2000)return fail('Check both keys and try again.');
+      try{return json(await exposure(JSON.parse(body)))}
+      catch(error){return fail(error.status?error.message:'Check both keys and try again.',error.status||400)}
+    }
     if(!url.pathname.startsWith('/profile-api/'))return fail('Not found',404);
     if(req.method!=='POST'||req.headers.get('content-type')!=='application/json')return fail('Invalid request',403);
     let id,proof;

@@ -40,7 +40,7 @@ export function snapshot(db,user){
   for(const t of Object.values(data.tours)){
     if(t.archive)continue;
     const count=Object.values(data.tix).filter(x=>x.tour===t.id).length;
-    view.tours[t.id]={...pick(t,['id','sport','name','city','start','end','venues','days','gameLen','buffer','minRest','maxPerDay','guarantee','basis','bracket','bracketStart','tiebreakers','fee','regClose','allowReg','status','tix']),sold:count};
+    view.tours[t.id]={...pick(t,['id','sport','name','city','start','end','venues','days','gameLen','buffer','minRest','maxPerDay','guarantee','basis','bracket','bracketStart','tiebreakers','fee','regClose','allowReg','status','tix','source']),sold:count};
     if(data.sports[t.sport])view.sports[t.sport]=pick(data.sports[t.sport],['id','name','allowTies']);
   }
   for(const name of ['teams','games','leagues','tix'])for(const x of Object.values(data[name])){
@@ -49,7 +49,7 @@ export function snapshot(db,user){
     let item=x;
     if(name==='teams'&&x.coach!==user.owner)item=pick(x,['id','tour','league','name','club','pool',...(user.role?['roster']:[])]);
     if(name==='leagues')item=pick(x,['id','name','tour','sport','status','order','noSeason','noPlayoffs','brackets','maxTeams','poolSize','bracket','basis','guarantee','advance','wild']);
-    if(name==='games'&&!user.role)item=pick(x,['id','league','tour','home','away','status','when','location','stage','pool','hs','as','round','slot','bracket','hSeed','aSeed','hBye','aBye','cross','forfeit']);
+    if(name==='games'&&!user.role)item=pick(x,['id','league','tour','home','away','status','when','location','stage','pool','hs','as','round','slot','bracket','hSeed','aSeed','hBye','aBye','cross','forfeit','label','homeText','awayText']);
     view[name][x.id]=item;
   }
   return {version,account,owner:user.owner,data:view};

@@ -1,5 +1,6 @@
 import { advanceText, BEST_RECORDS, placesPerPool, bracketDefs, estGames, feasibility, groupAgenda, includesBracket, nextGameFor, poolChoices, poolCount, poolTarget, poolText, reservations, restorePlaces, rulesFor, targetPairs } from './tournament-planner.js';
 import { statsPanel, teamReport, teamStatsPanel } from './tournament-stats.js';
+import { importPage, sourceName } from './import-page.js';
 import { followTeam, followingStore, pickPlayer, unfollowTeam } from './following.js';
 import { startScanner, serviceFee, feeLabel, ticketAlphabet } from './tickets.js';
 import { NEW_TIEBREAKERS, TIEBREAKERS, rankRows, advanceOrder, tieOrder, tieText } from './standings.js';
@@ -148,6 +149,7 @@ const bkey=g=>g.bracket||'';
 // Before a schedule is published, the director's Pools & brackets tab draws brackets from this plan (set only while rendering).
 let bracketPlan=null;
 function bracketsOf(lid,L=S.leagues[lid],fixtures){if(bracketPlan?.[lid])return bracketPlan[lid].brk;if(L?.brackets?.length)return L.brackets;
+  if(S.tours[L?.tour]?.source)return [];
   const ps=(fixtures||lgGames(lid)).filter(g=>g.stage==='playoff');if(!ps.length)return [];
   return [{id:'',name:'Playoffs',teams:Math.max(2**Math.max(...ps.map(g=>+g.round)),2*ps.filter(g=>+g.round===1).length)}]}
 const bGames=(lid,bid)=>(bracketPlan?.[lid]?.games||lgGames(lid)).filter(g=>g.stage==='playoff'&&bkey(g)===bid);
@@ -175,7 +177,7 @@ function bracketSeedPositions(round,slot,layout){
 const gameNo=g=>shape(bdef(g)).num[g.round+'_'+g.slot];
 // Seeds count across a division's brackets, so an eight-team division's Silver bracket starts at seed 5.
 const seedBase=(lid,bid,brackets=bracketsOf(lid))=>{const at=brackets.findIndex(b=>b.id===bid);return at>0?brackets.slice(0,at).reduce((sum,b)=>sum+(+b.teams||0),0):0};
-function teamLabel(g,side,bracket){const id=g[side];if(id)return tName(id);if(g.stage!=='playoff')return 'TBD';
+function teamLabel(g,side,bracket){const id=g[side];if(id)return tName(id);if(g[side+'Text'])return g[side+'Text'];if(g.stage!=='playoff')return 'TBD';
   const sd=g[side==='home'?'hSeed':'aSeed'];if(+g.round===1||g[side==='home'?'hBye':'aBye'])return sd?`Seed ${+sd+seedBase(g.league,bkey(g),draftBrackets(g)||undefined)}`:'TBD';
   const n=shape(bracket||bdef(g)).num[(+g.round-1)+'_'+(2*g.slot+(side==='home'?0:1))];return n?`Winner of Game ${n}`:'TBD'}
 const champOf=(lid,bid='')=>{const b=bracketsOf(lid).find(x=>x.id===bid);if(!b)return null;const R=shape(b).R,f=bGames(lid,bid).find(g=>+g.round===R);return f&&done(f)?result(f)?.winner:null};
@@ -230,7 +232,8 @@ function standings(lid,teams=lgTeams(lid),games=lgGames(lid)){
     .sort((a,b)=>b.pct-a.pct||b.w-a.w||b.diff-a.diff||a.t.name.localeCompare(b.t.name));
 }
 function leagueSeedOrder(league,teams,games,event=S.tours[league.tour]){
-  if(league.noSeason)return {teams,problem:''};
+  // The other system decides when an imported bracket starts and who is in it.
+  if(league.noSeason||event?.source)return {teams,problem:''};
   const regular=games.filter(game=>game.stage!=='playoff');
   const waiting=regular.filter(game=>!done(game)).length;
   const phase=league.tour?'pool play':'the regular season';
@@ -550,7 +553,7 @@ function gameRow(g,{showOfficials=true,openResult=false,showLeague=true}={}){
     const id=g[key],won=Boolean(r?.winner&&r.winner===id),lost=Boolean(r?.loser&&r.loser===id);
     return {id,name:teamLabel(g,key),won,lost,score:g.status==='forfeit'?(lost?'FF':''):g.status==='final'||live?g[key==='home'?'hs':'as']??0:''};
   };
-  const stageNote=g.stage==='playoff'?`${bracketsOf(g.league).length>1?bdef(g).name:'Playoffs'}, ${roundName(+g.round,shape(bdef(g)).R)}`:'';
+  const stageNote=g.stage==='playoff'&&S.tours[g.tour]?.source?g.label||'Bracket':g.stage==='playoff'?`${bracketsOf(g.league).length>1?bdef(g).name:'Playoffs'}, ${roundName(+g.round,shape(bdef(g)).R)}`:'';
   const unstaffed=!over&&g.home&&g.away&&!(g.officials||[]).length;
   const officials=!showOfficials||!offish()?'':(g.officials||[]).length?g.officials.map(o=>esc(nm(o))).join(', '):unstaffed?'<span class="needs">No official</span>':'';
   const matchup=`${teamLabel(g,'home')} vs ${teamLabel(g,'away')}`;
@@ -758,8 +761,8 @@ function accountPages(){
   ];
 }
 /* A page inside another one keeps its parent lit, so it's always clear where you are. */
-const placeOf=page=>['games','schedule','standings','gameDay'].includes(page)?gamesPlace():page;
-const pageOpens=page=>places().some(([key])=>key===placeOf(page))&&(page!=='standings'||leagueSpace())||page==='tours'||accountPages().some(([key])=>key===page);
+const placeOf=page=>page==='import'?'tours':['games','schedule','standings','gameDay'].includes(page)?gamesPlace():page;
+const pageOpens=page=>page==='import'?role()==='admin'&&!leagueSpace():places().some(([key])=>key===placeOf(page))&&(page!=='standings'||leagueSpace())||page==='tours'||accountPages().some(([key])=>key===page);
 
 function pendingCampusInvites(){
   const joined=new Set(myTeams().map(team=>team.league));
@@ -1327,6 +1330,14 @@ let playTarget;
 const quick=quickPlay({hosted,unit:!!document.querySelector('meta[name=fieldhouse-camera]'),staff:()=>Boolean(account),toast,
   navigate:()=>{if(tab==='play')gameRoute('',{push:true,view:currentView()})}});
 
+// Tournaments that live in another system. Fieldhouse copies the schedule and adds the scores and stats.
+const importer=importPage({S,esc,icon,infoTip:(...args)=>infoTip(...args),goIcon:()=>goIcon(),dayName:day=>dayName(day),clock:time=>hm(time),today,now:()=>nowS(),newId:()=>rid(),toast,message:error=>errMsg(error),
+  save:build=>store.editCollections(['tours','leagues','teams','games','sports'],records=>{
+    const known=Object.values(records.sports).find(item=>/^basketball$/i.test(item.name)&&!item.sample)?.id,sport=known||rid();
+    return build(records,sport,known?{}:{sports:{[sport]:{name:'Basketball',minRoster:5,maxRoster:15,minToPlay:5,ejectionGames:1,allowTies:false}}});
+  }),
+  open:id=>{ctx.eventFilter='all';A.tOpen({id});ctx.tt='board';render();saveCurrentView()},
+  leave:id=>A.tOpen({id:id||''})});
 function changeAccount(next){
   const viewingTournament=next&&!next.workspace&&tab==='tours';
   const viewed=viewingTournament?tournamentContext():null;
@@ -1631,6 +1642,14 @@ function render(){
     if(!node){main.innerHTML='<div data-play-view></div>';node=main.firstElementChild}
     quick.mount(node,playTarget===undefined?quick.view():playTarget);
     playTarget=undefined;
+    nameBar(main);
+    slide();remember();
+    return;
+  }
+  if(tab==='import'){
+    let node=main.querySelector('[data-import-view]');
+    if(!node){main.innerHTML='<div class="import-page" data-import-view></div>';node=main.firstElementChild}
+    importer.mount(node);
     nameBar(main);
     slide();remember();
     return;
@@ -4214,7 +4233,11 @@ function tProgress(T){const order=['registration','pool','bracket','complete'],c
 const tSteps=(T,sm)=>`<div class="steps${sm?' sm':''}" aria-label="Tournament progress">${tProgress(T).map(x=>`<div class="st ${x.cls}"><div class="pbar" role="progressbar" aria-valuenow="${x.p}" aria-valuemin="0" aria-valuemax="100" aria-label="${TST[x.k]}"><i style="width:${x.p}%"></i></div><b>${TST[x.k]}</b>${sm?'':`<small>${esc(x.sub)}</small>`}</div>`).join('')}</div>`;
 const poolsDone=lid=>{const p=lgGames(lid).filter(g=>g.stage!=='playoff');return p.length&&p.every(done)};
 const bSeeded=lid=>bracketsOf(lid).every(b=>bGames(lid,b.id).some(g=>g.home||g.away));
-function tNext(T){const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T),divs=tDivs(T.id);
+// What a tournament from another system needs next. Its schedule, sign-ups and brackets are handled over there.
+const sourceNext=T=>{const left=tGames(T.id).filter(g=>!done(g)).length;return T.status==='complete'?{t:'Tournament complete',s:'Results stay up for teams and families.'}:
+  left?{t:`${pl1(left,'game')} left`,s:''}:{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}};
+const sourceCard=T=>!T.source||T.status==='complete'?'':`<section class="card source-card"><div><h2>Schedule from ${esc(sourceName(T.source))}${infoTip('Make schedule changes there, then update here. Games you’ve already scored in Fieldhouse stay as they are.','How updates work')}</h2><p class="muted">Updated ${esc(fmtWhen(T.source.at))}${T.source.name?` · ${esc(T.source.name)}`:''}</p></div><button type="button" class="btn" data-act="tImport" data-id="${esc(T.id)}">Update schedule</button></section>`;
+function tNext(T){if(T.source)return sourceNext(T);const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T),divs=tDivs(T.id);
   if(st==='complete'){if(T.status==='complete')return{t:'Tournament complete',s:'Results and brackets stay up for teams and families.'};return{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}}
   if(!gs.length){
     if(T.scheduleDraft&&!eventEnded(T))return{t:'Schedule draft in progress',s:'Only you can see it until you publish.',a:'tGen',l:'Open schedule draft'};
@@ -4785,13 +4808,13 @@ V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))
     <section class="card"><p>This link may be out of date. Browse published tournaments to find the current event.</p><button type="button" class="pri" data-act="tOpen" data-id="">Browse tournaments</button></section>`;
   const ts=arr('tours').filter(tournamentVisible).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||(a.start||'').localeCompare(b.start||''));
   if(!ts.length)return `<section class="card empty"><h1>No tournaments</h1>
-    ${A?`<div class="row" style="justify-content:center"><button class="pri" data-act="tNew">${newTourLabel()}</button>
+    ${A?`<div class="row" style="justify-content:center"><button class="pri" data-act="tNew">${newTourLabel()}</button><button class="btn" data-act="tImport">Import tournament</button>
       ${hosted?'':`<button class="btn" data-act="${ctx.showSample===false?'toggleSamples':'demoTour'}">${ctx.showSample===false?'Show sample tournaments':'Load sample tournament'}</button>`}</div>`:''}</section>`;
   const more=moreMenu([
     ts.filter(t=>!t.sample).length>=2&&{act:'tShared',icon:'games',label:'Schedule shared courts'},
     !hosted&&!isSample('tours').length&&{act:'demoTour',icon:'trophy',label:'Load a sample tournament'},
   ],{name:'More tournament actions'});
-  return `<div class="gd-heading directory-heading"><h1 tabindex="-1">Tournaments</h1>${A?`<div class="row director-actions"><button class="pri" data-act="tNew">${icon('plus')}${newTourLabel()}</button>${more}</div>`:''}</div>${directory(ts)}`};
+  return `<div class="gd-heading directory-heading"><h1 tabindex="-1">Tournaments</h1>${A?`<div class="row director-actions"><button class="pri" data-act="tNew">${icon('plus')}${newTourLabel()}</button><button class="btn" data-act="tImport">${icon('download')}Import</button>${more}</div>`:''}</div>${directory(ts)}`};
 
 // Existing events can still have registration open when the estimated field no longer fits.
 function capacityAlert(T,teams,games,admin){
@@ -4821,13 +4844,13 @@ function tourPage(T){
   const tabs=[
     infoFirst?info:null,
     ['board','Schedule',()=>drafting?draftBar(T)+(boardGames.length?tBoard(T,boardGames,schedule):''):tBoard(T,games,schedule)],
-    staff?['door','Door check-in',()=>tDoor(T)]:null,
-    ['divs',allFormat(T,'only')?'Bracket':'Pools & brackets',()=>tDivView(T)],
+    staff&&!T.source?['door','Door check-in',()=>tDoor(T)]:null,
+    ['divs',T.source?'Standings':allFormat(T,'only')?'Bracket':'Pools & brackets',()=>tDivView(T)],
     /^basketball$/i.test(S.sports[T.sport]?.name?.trim()) && games.length ?
       ['stats','Stats',()=>tStats(T,games)] : null,
     admin?['teams',`Teams (${teams.length})`,()=>tTeamsAdmin(T)]:mine.length?['teams','My teams',()=>tTeamsCoach(T)]:null,
-    admin?['tickets','Tickets',()=>tTixAdmin(T)]:tickets.length?['mytix','My tickets',()=>tMyTix(T)]:null,
-    admin?['door','Door check-in',()=>tDoor(T)]:null,
+    admin&&!T.source?['tickets','Tickets',()=>tTixAdmin(T)]:tickets.length?['mytix','My tickets',()=>tMyTix(T)]:null,
+    admin&&!T.source?['door','Door check-in',()=>tDoor(T)]:null,
     infoFirst?null:info,
   ].filter(Boolean);
   if(!tabs.some(([key])=>key===ctx.tt))ctx.tt=!admin&&games.length?'board':'info';
@@ -4856,8 +4879,9 @@ function tourPage(T){
   }
   const share=published&&!admin&&!staff;
   const more=admin?moreMenu([
-    games.some(game=>!done(game))&&{act:'tLate',id:T.id,icon:'timeline',label:'Running late',hint:'Push back upcoming games'},
-    {act:'tEdit',id:T.id,icon:'pencil',label:'Edit tournament'},
+    T.source&&T.status!=='complete'&&{act:'tImport',id:T.id,icon:'download',label:'Update schedule',hint:`From ${sourceName(T.source)}`},
+    !T.source&&games.some(game=>!done(game))&&{act:'tLate',id:T.id,icon:'timeline',label:'Running late',hint:'Push back upcoming games'},
+    !T.source&&{act:'tEdit',id:T.id,icon:'pencil',label:'Edit tournament'},
     published?{act:'tShare',id:T.id,icon:'share',label:'Share event'}:
       {icon:'user',label:'Open guest tab',href:guestTabUrl(T),attrs:{target:'_blank',rel:'noopener'}},
     T.status==='complete'&&{act:'tReopen',id:T.id,icon:'lock',label:'Reopen tournament'},
@@ -4899,7 +4923,7 @@ function divChips(T){const ds=tDivs(T.id);if(ctx.tdiv&&!ds.some(l=>l.id===ctx.td
   if(ds.length>3)return `<label class="tour-filter"><span>Division</span><select id="tour-division" data-ctl="tourDivision">
     <option value="">All divisions</option>${ds.map(l=>`<option value="${esc(l.id)}"${l.id===ctx.tdiv?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>`;
   return `<div class="seg division-filter" role="group" aria-label="Division">${[['','All divisions'],...ds.map(l=>[l.id,l.name])].map(([id,nmx])=>`<button data-act="tdiv" data-id="${id}" aria-pressed="${(ctx.tdiv||'')===id}">${id?`<i style="background:${dColor(id)}"></i>`:''}${esc(nmx)}</button>`).join('')}</div>`}
-function gTag(g,brackets=draftBrackets(g)){if(g.stage==='playoff'){const b=brackets?.find(item=>item.id===bkey(g))||bdef(g),R=shape(b).R;return `${(brackets||bracketsOf(g.league)).length>1?b.name.replace(' bracket',''):'Bracket'} · ${roundName(+g.round,R).replace('Semifinals','Semi').replace('Quarterfinals','Quarter')}`}return g.cross?'Crossover':`Pool ${g.pool||''}`}
+function gTag(g,brackets=draftBrackets(g)){if(S.tours[g.tour]?.source)return g.stage==='playoff'?g.label||'Bracket':g.pool?`Pool ${g.pool}`:'Pool play';if(g.stage==='playoff'){const b=brackets?.find(item=>item.id===bkey(g))||bdef(g),R=shape(b).R;return `${(brackets||bracketsOf(g.league)).length>1?b.name.replace(' bracket',''):'Bracket'} · ${roundName(+g.round,R).replace('Semifinals','Semi').replace('Quarterfinals','Quarter')}`}return g.cross?'Crossover':`Pool ${g.pool||''}`}
 function tournamentGameAction(game){
   if(role()==='admin')return 'tGame';
   if(gameDay.canOpen(game))return 'gdOpen';
@@ -5152,7 +5176,8 @@ function tDivView(T){if(role()==='admin'&&!tournamentHasSchedule(T.id)&&T.status
     :`<ul class="team-rows">${ts.map(t=>`<li><button class="team-row-button" type="button" data-act="tTeam" data-id="${esc(t.id)}">${crest(t.id,t.name)}<span><b>${esc(t.name)}</b>${t.club?`<small>${esc(t.club)}</small>`:''}</span>${A?entryPill(T,t):''}${icon('right')}</button></li>`).join('')||'<li class="muted">No teams registered yet.</li>'}</ul>`}</section>`;
     // Once pools are settled the bracket is what everyone came for, so it moves to the top.
     const bracketFirst=gs.length&&brackets&&(straightBracket(T,L.id)||poolsDone(L.id)&&bSeeded(L.id));
-    const tree=gs.length?bracket(L.id):'';
+    const finals=T.source?gs.filter(g=>g.stage==='playoff').sort(byWhen):[];
+    const tree=T.source?finals.length?`<section class="schedule-list"><h2>Bracket games</h2>${courtAgenda(finals,'')}</section>`:'':gs.length?bracket(L.id):'';
     const title=all.length>1?`<h2 class="division-title"><i style="background:${dColor(L.id)}" aria-hidden="true"></i>${esc(L.name)}</h2>`:'';
     return title+(bracketFirst?tree+standings:standings+tree)}).join('')||'<div class="card"><p class="muted">No divisions yet.</p></div>'}`}
 
@@ -5280,7 +5305,7 @@ function tTeamsAdmin(T){
   const dense=all.length>8,query=dense?ctx.tTeamQuery||'':'';
   const terms=teamSearchTerms(query),shown=teams.filter(t=>matchesTeamSearch(teamSearchText(t),terms)).length;
   const ended=eventEnded(T),canToggle=!scheduled&&!ended,registrationAction=open?'Close registration':deadlinePassed(T)?'Reopen registration':'Open registration';
-  const status=open?hasSpots?`Registration open${T.regClose?' until '+fmtDate(T.regClose):''}`:'All divisions are full':
+  const status=T.source?`From ${sourceName(T.source)}`:open?hasSpots?`Registration open${T.regClose?' until '+fmtDate(T.regClose):''}`:'All divisions are full':
     `Registration closed${!scheduled&&!ended&&deadlinePassed(T)?' '+fmtDate(T.regClose):''}`;
   const capacity=canToggle?scheduleFit(T,tDivs(T.id),all):null;
   const addTeam=!canToggle||!hasSpots?'':`<button class="${all.length>=2||capacity?.over?'btn':'pri'}" type="button" data-act="tAddTeam" data-id="${esc(T.id)}">${icon('plus')}Add team</button>`;
@@ -5289,7 +5314,7 @@ function tTeamsAdmin(T){
     all.some(team=>team.email)&&{act:'tCopyCoachEmails',id:T.id,icon:'share',label:'Copy coach emails'},
     ...(hosted||scheduled?[]:testTeamItems(T)),
   ],{name:'More team actions'});
-  const facts=[status,fee?`${money(fee)} per team`:'Free to enter',hosted||!hasFees?'':'Demo payments'].filter(Boolean).join(' · ');
+  const facts=T.source?status:[status,fee?`${money(fee)} per team`:'Free to enter',hosted||!hasFees?'':'Demo payments'].filter(Boolean).join(' · ');
   return `${filter?`<section class="card team-filter-note" aria-live="polite"><div><h2>${esc(filter.label)}</h2><p class="muted">${teams.length?`Showing ${teams.length} of ${all.length} teams`:'All caught up. No teams match.'}${teams.length?infoTip(esc(filter.hint),'What to do next'):''}</p></div>
     <div class="row">${teams.length?`<button class="btn" type="button" data-act="tCopyCoachEmails" data-id="${esc(T.id)}">Copy coach emails</button>`:''}<button class="btn" type="button" data-act="tTeamFilter" data-id="">Show all teams</button></div></section>`:''}
   <section class="card tour-team-list" data-tour-roster="${esc(T.id)}"><header class="tour-team-head"><div><h2 tabindex="-1">Teams</h2><p class="muted">${esc(facts)}</p></div>
@@ -5336,8 +5361,9 @@ function tOverview(T,games,next){
   const shown=groups.reduce((n,{games:list})=>n+Math.min(3,list.length),0);
   const closed=T.status==='complete';
   return `<section class="card tour-event-status" data-tournament="${esc(T.id)}"><h2>${closed?'Results are locked':esc(next.t)}</h2>
-    ${tSteps(T)}
+    ${T.source?'':tSteps(T)}
     ${closed?'':tWarn(T).map(item=>`<div class="warn"><div><b>${esc(item.t)}${item.tip?infoTip(esc(item.tip),'What to do about it'):''}</b>${item.s?`<p class="muted">${esc(item.s)}</p>`:''}</div>${stepBtn(item,T.id,'btn')}</div>`).join('')}</section>
+  ${sourceCard(T)}
   ${groups.length?`<section class="schedule-list tour-next-up">${agendaGroups(groups,{limit:3,day:true})}
     ${shown<games.length?`<button class="btn show-all" type="button" data-act="ttab" data-tab="board">View all ${games.length} games</button>`:''}</section>`:''}
   <details class="card tour-event-info" data-keep-open${games.length?'':' open'}><summary>Event details</summary>${eventFacts(T)}</details>`;
@@ -5370,8 +5396,8 @@ function eventFacts(T){
       several?'':detail('Courts',(venues[0]?.courts||[]).map(esc).join(', ')||'To be announced'),
       ...(several?venues.map(v=>detail(esc(v.name),(v.courts||[]).map(esc).join(', ')||'Courts to be announced')):[]),T.city?detail('City',esc(T.city)):''])}
     ${fact('people','Teams',capped&&capacities.length?`${filled} of ${tCap(T)} teams`:pl1(filled,'team'),[
-      detail(capacities.length===1?'Division':'Divisions',capacities.join('')||'None'),detail('Entry fee',+T.fee?`${esc(fee)} per team`:'Free'),signUp?'':detail('Registration',regText)],crests?`<ul class="crest-wall">${crests}</ul>`:'')}
-    ${fact('trophy','Format',sameFormat?`${pl1(g.total,'game')} guaranteed`:'By division',[
+      detail(capacities.length===1?'Division':'Divisions',capacities.join('')||'None'),T.source?'':detail('Entry fee',+T.fee?`${esc(fee)} per team`:'Free'),signUp||T.source?'':detail('Registration',regText)],crests?`<ul class="crest-wall">${crests}</ul>`:'')}
+    ${T.source?fact('trophy','Format',capacities.length>1?`${capacities.length} divisions`:'Pool play',[detail('Time per game',esc(+T.gameLen||50)+' minutes')]):fact('trophy','Format',sameFormat?`${pl1(g.total,'game')} guaranteed`:'By division',[
       ...(!sameFormat?formats.map(f=>detail(esc(f.name),`${f.label}<small>${esc(pl1(f.g.total,'game'))} guaranteed${f.advance?`. ${esc(f.advance)}`:''}</small>`)):
         [detail('Format',`${esc(formats[0]?.label||'Pool play to bracket')}${formats[0]?.advance?`<small>${esc(formats[0].advance)}</small>`:''}`),g.bracket&&g.pool?detail('Games',`${pl1(g.pool,'pool game')} and ${pl1(g.bracket,'bracket game')}`):'']),
       detail('Time per game',esc((+T.gameLen||50)+(+T.buffer||0))+' minutes'),detail('Team rest','At least '+esc(T.minRest||0)+' minutes'),
@@ -6730,7 +6756,7 @@ function tGameModal(id){const g=S.games[id],L=S.leagues[g.league],T=S.tours[g.to
   const sh=modal(`<h3>${esc(teamLabel(g,'home'))} vs ${esc(teamLabel(g,'away'))}</h3><p class="muted game-actions-meta">${[esc(gTag(g)),esc(L?.name||''),esc(fmtWhen(g.when)),esc(courtText(g))].filter(Boolean).join(' · ')}${outcome?`<br><b>${esc(outcome)}</b>`:''}</p>
     ${conflict?`<p class="err">${esc(conflict)} Move this game to fix it.</p>`:''}
     ${admin&&agendaWarnings.get(id)?.length?`<p class="fixture-warn">${esc(agendaWarnings.get(id).join(' '))}</p>`:''}
-    <div class="game-actions">${live?scorer+sheet:sheet+scorer}${row('gm','Move game',blocked||'Change the day, time or court.',Boolean(blocked))}${admin?row('gw','Swap with another game',blocked||(g.when?'Trade times and courts.':'Give this game a time first.'),Boolean(blocked)||!g.when):''}</div>
+    <div class="game-actions">${live?scorer+sheet:sheet+scorer}${T.source?'':row('gm','Move game',blocked||'Change the day, time or court.',Boolean(blocked))}${admin&&!T.source?row('gw','Swap with another game',blocked||(g.when?'Trade times and courts.':'Give this game a time first.'),Boolean(blocked)||!g.when):''}</div>
     <div class="row end"><button class="ghost" data-act="close">Close</button></div>`);
   const on=(key,action)=>{const button=sh.querySelector('#'+key);if(button)button.onclick=action};
   on('gk',()=>A.gdOpen({id}));
@@ -6919,6 +6945,7 @@ Object.assign(A,{
     announce(`${pl1(count,'tournament')} shown.`);
   },
   tNew:()=>tourWizard(),
+  tImport:({id=''})=>{importer.begin(id);goCampus(()=>{tab='import';$('#main').replaceChildren()})},
   tShared:()=>sharedCourts(),
   tEdit:d=>tourWizard(S.tours[d.id],d.b),
   tRegister:d=>{const T=S.tours[d.id];if(!canStartPurchase(d.id)||!T)return;const registration=tournamentRegistration(T);if(registration!=='open')return toast(registration==='full'?'All divisions are full.':'Registration is closed.');teamForm(T)},
@@ -7723,6 +7750,8 @@ async function start(){
       tab='play';playTarget=params.get('play').length>8?params.get('play'):null;
     }else if(screen==='tournaments'||screen==='setup'){
       tab='tours';ctx.tp='';ctx.tt='';
+    }else if(screen==='import'){
+      tab='import';importer.begin();
     }else if(screen==='history'&&account?.children?.length)tab='playerHistory';
     render();
     saveCurrentView();
