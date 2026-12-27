@@ -4642,12 +4642,12 @@ const followStore=followingStore(()=>localStorage);
 const canFollow=()=>role()==='player'&&!leagueSpace();
 const following=()=>canFollow()?followStore.read(me).filter(({team})=>S.teams[team]&&tournamentVisible(S.tours[S.teams[team].tour])):[];
 const followsTeam=id=>following().some(item=>item.team===id);
-// Fans, parents and coaches see player names for the teams they follow, coach or have a child on. Other teams show
-// jersey numbers. Directors and staff see every name.
+// Coaches see full names on their own team, and so do parents with a child linked to it. Anyone can follow a team
+// without approval, so followers see "Alex E." Every other team shows jersey numbers. Directors and staff see every name.
 hideNames(id=>{
   const team=S.teams[id];
-  return Boolean(team?.tour)&&role()==='player'&&!mineT(team)&&!followsTeam(id)&&
-    !(team.roster||[]).some(player=>(account?.children||[]).includes(player.playerId));
+  if(!team?.tour||role()!=='player'||mineT(team)||(team.roster||[]).some(player=>(account?.children||[]).includes(player.playerId)))return false;
+  return followsTeam(id)?'short':true;
 });
 const isBasketballEvent=T=>/^basketball$/i.test(S.sports[T.sport]?.name?.trim());
 const canPickPlayer=T=>isBasketballEvent(T)&&canSeeTournamentStats(gameDayAccount(),T.id);

@@ -1,6 +1,6 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { hideNames, numberAndName, rosterFor, scoringEvents } from '../src/scoring.js';
+import { hideNames, numberAndName, rosterFor, scoringEvents, shortName } from '../src/scoring.js';
 import { tournamentTotals } from '../src/tournament-stats.js';
 
 const team = (id, name) => ({ id, name: id, tour: 't', roster: [{ playerId: `${id}-1`, num: '12', name }, { num: '', name: 'No Number' }] });
@@ -29,4 +29,13 @@ test('a number is never shown twice', () => {
   assert.equal(numberAndName('12', '#12'), '#12');
   assert.equal(numberAndName('12', 'Alex Ellis'), '#12 Alex Ellis');
   assert.equal(numberAndName('', 'Alex Ellis'), 'Alex Ellis');
+});
+
+test('followers see a first name and last initial', () => {
+  hideNames(id => id === 'us' ? 'short' : true);
+  assert.deepEqual(rosterFor(teams.us).map(player => player.name), ['Alex E.', 'No N.']);
+  assert.deepEqual(scoringEvents(game).map(event => event.playerName), ['Alex E.', '#12']);
+  assert.ok(!JSON.stringify(tournamentTotals([game], teams, true).players).includes('Ellis'));
+  assert.equal(game.scoring.events[0].playerName, 'Alex Ellis');
+  assert.deepEqual(['Mary Ann Smith', 'Ken Griffey Jr.', ' Neymar ', 'Ana de la cruz', ''].map(shortName), ['Mary S.', 'Ken G.', 'Neymar', 'Ana C.', '']);
 });
