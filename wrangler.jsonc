@@ -1,9 +1,9 @@
-// The app is static. Only the private Quick Play API runs on the worker.
+// The app is static. Only the private Quick Play API and connections to other tournament systems run on the worker.
 {
   "name": "fieldhouse",
   "compatibility_date": "2026-12-01",
   "main": "server/profile-worker.mjs",
-  "assets": { "directory": ".", "run_worker_first": ["/profile-api/*"] },
+  "assets": { "directory": ".", "run_worker_first": ["/profile-api/*", "/connect/*"] },
   "durable_objects": { "bindings": [{ "name": "PROFILES", "class_name": "PlayerProfile" }] },
   "migrations": [{ "tag": "profile-v1", "new_sqlite_classes": ["PlayerProfile"] }],
   // Public fingerprints only. Each unit keeps its own random writing key.

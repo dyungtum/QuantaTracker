@@ -8,6 +8,7 @@ import {extname} from 'node:path';
 import {openDatabase,session,authenticate} from './accounts.mjs';
 import {requireValue,register,snapshot,transaction,update} from './store.mjs';
 import {access,add,addable,addLogin,check,claimed,finish,fresh,issue,leave,presence,rename,unitName,unitPlace,unpair} from './pairing.mjs';
+import {connectPath,exposure} from './exposure.mjs';
 import {checkout,webhook} from './checkout.mjs';
 import {practiceReview,practiceSession,reviewId} from './practice-review.mjs';
 
@@ -83,7 +84,7 @@ export function makeServer(db,env){
         res.writeHead(302,{Location:'/pair'});
         return res.end();
       }
-      if(!path.startsWith('/api/'))return await serve(res,path,camera,unitPlace(db));
+      if(!path.startsWith('/api/')&&path!==connectPath)return await serve(res,path,camera,unitPlace(db));
       if(path==='/api/webhook'&&req.method==='POST'){
         await webhook(db,await body(req),req.headers['stripe-signature'],env);
         return send(res,{ok:true});
@@ -114,6 +115,11 @@ export function makeServer(db,env){
         return send(res,{ok:true});
       }
       const user=session(db,req,res,secure);
+      if(path===connectPath){
+        requireValue(user.role==='organizer');
+        throttle(req,'connect',30);
+        return send(res,await exposure(input));
+      }
       if(path.startsWith('/api/pair/')){
         const action=path.slice('/api/pair/'.length);
         if(action==='begin'){

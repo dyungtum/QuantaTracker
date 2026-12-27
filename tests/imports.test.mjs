@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { addRosters, buildImport, findTable, isPlaceholder, missingColumns, parseDelimited, planFromExposure, planProblem, readDate, readTable, readTime, rosterFields, scheduleFromTable, usualLength } from '../src/imports.js';
+import { sampleExposure, sampleSchedule } from '../src/import-samples.js';
+import { exposure } from '../server/exposure.mjs';
+import worker from '../server/profile-worker.mjs';
+
+const today = '2026-12-27', file = async name => new Blob([await readFile(new URL(name, import.meta.url))]);
+const read = text => { const table = findTable(parseDelimited(text)); return scheduleFromTable(table, table.columns, today); };
+let made = 0;
+const build = (plan, records = {}, tour = '', details = { name: 'Cup', city: '' }) => buildImport(plan, { tour, records: { tours: {}, leagues: {}, teams: {}, games: {}, ...records }, details,
+  source: { type: 'file' }, sport: 'ball', now: '2026-12-27T10:00', newId: () => `id${++made}` });
+const apply = (records, changes) => Object.fromEntries(Object.entries(changes).map(([kind, rows]) =>
+  [kind, Object.fromEntries(Object.entries({ ...records[kind], ...rows }).filter(([, row]) => row))]));
+
+test('dates and times are read the ways people and Excel write them', () => {
+  for (const [text, want] of [['1/9/2027', '2027-01-09'], ['01/09/27', '2027-01-09'], ['2027-01-09', '2027-01-09'], ['Sat 1/9', '2027-01-09'], ['Saturday, January 9, 2027', '2027-01-09'],
+    ['Dec 28', '2026-12-28'], ['46396', '2027-01-09'], ['1/9/2027 9:00 AM', '2027-01-09'], ['2/30/2027', ''], ['soon', '']]) assert.equal(readDate(text, today), want, text);
+  for (const [text, want] of [['9:00 AM', '09:00'], ['12:15 PM', '12:15'], ['12:00 am', '00:00'], ['1:30p', '13:30'], ['9 AM', '09:00'], ['14:05', '14:05'], ['0.375', '09:00'], ['9:00 AM - 10:00 AM', '09:00'], ['Noon', '12:00'], ['TBD', '']])
+    assert.equal(readTime(text), want, text);
+});
+test('bracket places are told apart from team names', () => {
+  for (const name of ['TBD', 'Winner of Game 5', 'Loser Game 2', 'W12', '1st Pool A', '2nd Place', 'Seed 3', '#4 Seed', 'A1', 'Pool B #2']) assert.ok(isPlaceholder(name), name);
+  for (const name of ['3rd Street Ballers', 'Winners Circle Elite'.replace('Winners ', 'Champion '), 'Team 1', 'Hawks 2', 'All In', 'Open Gym Premier', 'A1 Hoops', '4th Quarter Elite']) assert.ok(!isPlaceholder(name), name);
+});
+test('a spreadsheet becomes divisions, teams and games', () => {
+  const plan = read('\uFEFFSpring Cup\n\nGame #,Date,Time,Division,Pool,Home,Visitor,Venue,Court\n1,1/9/2027,9:00 AM,14U,Pool A,"Hawks, Red",Bulls,Main Gym,1\n2,1/9/2027,10:00 AM,14U,A,Bulls,Kings,Main Gym,Court 2\n3,1/10/2027,9:00 AM,14U,,Winner of Game 1,Seed 2,Main Gym,1\n4,1/10/2027,11:00 AM,14U,A,Kings,BYE,Main Gym,1\n5,,,14U,A,Kings,,,\n');
+  assert.deepEqual(plan.teams.map(team => [team.name, team.pool]), [['Hawks, Red', 'A'], ['Bulls', 'A'], ['Kings', 'A']]);
+  assert.deepEqual(plan.games.map(game => [game.key, game.when, game.court, game.bracket, game.homeText]), [['#1', '2027-01-09T09:00', 'Court 1', false, ''],
+    ['#2', '2027-01-09T10:00', 'Court 2', false, ''], ['#3', '2027-01-10T09:00', 'Court 1', true, 'Winner of Game 1']]);
+  assert.match(plan.issues.join(' '), /1 row left out.*row 8/);
+  assert.match(plan.issues.join(' '), /1 bye left out: row 7/);
+});
+test('other layouts work: tabs, one matchup column, days on their own line, repeated game numbers', () => {
+  const plan = read('Date\tTime\tMatchup\tLocation\nSaturday 1/9/2027\t\t\t\n\t9:00\tHawks vs Bulls\tEast Gym - Court 3\n\t10:00\tKings @ Hawks\tEast Gym Court 4\n');
+  assert.deepEqual(plan.games.map(game => [game.when, game.venue, game.court]), [['2027-01-09T09:00', 'East Gym', 'Court 3'], ['2027-01-09T10:00', 'East Gym', 'Court 4']]);
+  assert.equal(plan.divisions[0].name, 'All teams');
+  const twice = read('Game,Date,Time,Division,Home,Away\n1,1/9/2027,9:00,14U,A Team,B Team\n1,1/9/2027,9:00,16U,A Team,B Team\n');
+  assert.deepEqual(twice.games.map(game => game.key), ['14u#1', '16u#1']);
+  assert.equal(twice.teams.length, 4);
+});
+test('missing columns, long seasons and likely typos are pointed out', () => {
+  assert.deepEqual(missingColumns(findTable(parseDelimited('Day,Host,Guest\n1/9,A,B')).columns), ['Home team']);
+  assert.match(planProblem(read('Date,Home,Away\n1/9/2027,Hawks,Bulls\n2/9/2027,Hawks,Bulls\n')), /32 days/);
+  assert.match(planProblem(read('Date,Home,Away\n')), /No games/);
+  const plan = read('Date,Time,Home,Away\n1/9/2027,9:00,Lakeside Lightning,Bulls A\n1/9/2027,10:00,Lakeside Lightnin,Bulls B\n');
+  assert.equal(plan.issues.filter(issue => /same team/.test(issue)).length, 1);
+});
+test('an Excel file is read from whichever sheet holds the schedule', async () => {
+  const table = await readTable(await file('schedule.xlsx')), plan = scheduleFromTable(table, table.columns, today);
+  assert.deepEqual(plan.teams.map(team => team.name), ['Tigers & Co', 'Bears', 'Lions']);
+  assert.deepEqual(plan.games.map(game => [game.when, game.venue, game.court, game.hs, game.label]), [['2027-03-06T09:00', 'Main Gym', 'Court 1', null, ''],
+    ['2027-03-06T13:30', 'Main Gym', 'Court 2', 41, ''], ['2027-03-07T10:15', 'Main Gym', 'Court 1', null, 'Championship']]);
+  await assert.rejects(readTable(new Blob(['%PDF-1.4'])), /PDF/);
+});
+test('rosters match by team and division, with or without names', () => {
+  const plan = read('Date,Division,Home,Away\n1/9/2027,14U,Hawks,Bulls\n1/9/2027,16U,Hawks,Kings\n');
+  const table = findTable(parseDelimited('Team,Division,First Name,Last Name,Jersey #\nHawks,16U,Ana,Lee,4\nBulls,,Jo,Kim,12\n,,,,7\nGhosts,,A,B,1\nHawks,,No,Division,9\n'), rosterFields);
+  const { players, matched, unknown, teams } = addRosters(plan, table);
+  assert.deepEqual([players, matched, unknown], [3, 2, ['Ghosts', 'Hawks']]);
+  const { changes } = build({ ...plan, teams });
+  assert.deepEqual(Object.values(changes.teams).filter(team => team.roster.length).map(team => team.roster.map(player => [player.num, player.name])), [[['12', 'Jo Kim'], ['7', '#7']], [['4', 'Ana Lee']]]);
+});
+test('bringing a schedule in again moves games without touching anything recorded here', () => {
+  const rows = 'Game,Date,Time,Division,Home,Away,Court\n1,1/9/2027,9:00 AM,14U,Hawks,Bulls,1\n2,1/9/2027,10:00 AM,14U,Kings,Hawks,1\n3,1/9/2027,11:00 AM,14U,Bulls,Kings,1\n4,1/10/2027,9:00 AM,14U,Winner,Seed 2,1\n';
+  const first = build(read(rows));
+  assert.deepEqual([first.summary.added, Object.keys(first.changes.teams).length], [4, 3]);
+  let records = apply({ sports: {} }, first.changes);
+  const again = build(read(rows), records, first.id);
+  assert.deepEqual([again.summary.same, again.summary.added, Object.keys(again.changes.games).length], [4, 0, 0]);
+  const [one, , three] = Object.values(records.games);
+  one.scoring = { version: 2, period: 1, opening: { home: 0, away: 0 }, audit: [], events: [{ id: 'x' }] }; one.status = 'live'; one.hs = 9;
+  Object.values(records.teams)[0].roster = [{ playerId: 'p', num: '4', name: 'Kept Player' }];
+  const next = build(read(rows.replace('9:00 AM,14U,Hawks', '8:00 AM,14U,Hawks').replace('10:00 AM', '1:00 PM').replace(/3,.*\n/, '').replace('Winner,Seed 2', 'Hawks,Kings')), records, first.id);
+  assert.deepEqual([next.summary.kept, next.summary.moved, next.summary.removed, next.summary.changed], [1, 1, 1, 1]);
+  assert.equal(next.changes.games[one.id], undefined);
+  assert.equal(next.changes.games[three.id], null);
+  records = apply(records, next.changes);
+  assert.equal(Object.values(records.teams)[0].roster[0].name, 'Kept Player');
+  assert.equal(records.games[one.id].hs, 9);
+  assert.ok(Object.values(records.games).find(game => game.stage === 'playoff').home);
+});
+test('a result entered here survives an update that has no score for it', () => {
+  const rows = 'Game,Date,Time,Type,Home,Away\n1,1/9/2027,9:00,Final,Seed 1,Seed 2\n2,1/9/2027,8:00,Pool,Hawks,Bulls\n';
+  const first = build(read(rows)), records = apply({}, first.changes), final = Object.values(records.games).find(game => game.stage === 'playoff'), [hawks, bulls] = Object.values(records.teams);
+  Object.assign(final, { home: hawks.id, away: bulls.id, status: 'final', hs: 40, as: 38 });
+  const next = build(read(rows), records, first.id);
+  assert.deepEqual([next.summary.kept, next.changes.games[final.id]], [1, undefined]);
+  const scored = build(read(rows.replace('Away\n', 'Away,Home Score,Away Score\n').replace('Seed 1,Seed 2', 'Hawks,Bulls,41,38')), records, first.id);
+  assert.equal(scored.changes.games[final.id].hs, 41);
+});
+test('without game numbers, a game is still found by its teams', () => {
+  const rows = 'Date,Time,Home,Away\n1/9/2027,9:00,Hawks,Bulls\n1/9/2027,12:00,Hawks,Bulls\n';
+  const first = build(read(rows)), records = apply({}, first.changes), next = build(read(rows.replace('12:00', '14:00')), records, first.id);
+  assert.deepEqual([next.summary.same, next.summary.moved, next.summary.added, next.summary.removed], [1, 1, 0, 0]);
+});
+test('the sample file and the sample event describe the same tournament', () => {
+  const plan = read(sampleSchedule(today)), other = planFromExposure(sampleExposure(today));
+  for (const each of [plan, other]) assert.deepEqual([each.divisions.length, each.teams.length, each.games.length, each.games.filter(game => game.bracket).length, each.issues.length], [2, 10, 16, 4, 0]);
+  assert.deepEqual(plan.games.map(game => game.when), other.games.map(game => game.when));
+  assert.equal(usualLength(plan), 60);
+  const booked = new Set();
+  for (const game of plan.games) for (const team of [game.home, game.away].filter(Boolean)) { assert.ok(!booked.has(team + game.when)); booked.add(team + game.when); }
+});
+
+/* A stand-in for Exposure Events, built from its published documentation. */
+const keys = { key: '999a99he0TR297', secret: 'topsecret/Key+1=' };
+function exposureSite({ games = 3, calls = [] } = {}) {
+  const page = (name, all, url) => { const at = +url.searchParams.get('page'), size = +url.searchParams.get('pagesize'); return { [name]: { Results: all.slice((at - 1) * size, at * size), Page: at, PageSize: size, Total: all.length } }; };
+  const team = (Id, Name) => ({ Id, Name, Division: { Id: 120, Name: '14U' }, Pools: [{ Pool: { Name: 'Pool A' }, Number: 1 }], Coaches: [{ Email: 'coach@private.test' }],
+    Players: [{ Id: Id * 10, PlayerId: Id * 100, Number: '12', FirstName: 'Alex', LastName: 'Ellis', Birthdate: '1/2/2013', Email: 'kid@private.test', HomePhone: '555', Address: { StreetAddress: '1 Private Rd' }, Guardian: { Phone: '555' } }] });
+  const list = Array.from({ length: games }, (_, i) => ({ Id: 64 + i, Date: '1/9/2027', Time: '9:00 AM', Division: { Id: 120, Name: '14U' }, VenueCourt: { Court: { Name: 'Main' }, Venue: { Name: 'High School' } },
+    HomeTeam: { Name: 'Hawks', TeamId: 1, Pool: 'A', Score: i ? undefined : 58 }, AwayTeam: { Name: 'Bulls', TeamId: 2, Pool: 'A', Score: i ? undefined : 57 }, ...(i === 2 ? { BracketName: 'Championship', HomeTeam: { Name: 'Winner Game 1' } } : {}) }));
+  return async (address, { headers }) => {
+    const url = new URL(address);
+    calls.push(url.pathname);
+    assert.equal(url.host, 'basketball.exposureevents.com');
+    const message = `${keys.key}&GET&${headers.Timestamp}&${url.pathname}`.toUpperCase();
+    if (headers.Authentication !== `${keys.key}.${createHmac('sha256', keys.secret).update(message).digest('base64')}`) return Response.json({}, { status: 401 });
+    if (url.pathname.endsWith('/events')) return Response.json(url.searchParams.has('id') ? { Event: { Id: 30, Name: 'Hoops Fest', StartDate: '1/9/2027', Address: { City: 'Gilbert' } } } :
+      page('Events', [{ Id: 30, Name: 'Hoops Fest', StartDate: '1/9/2027', EndDate: '1/10/2027' }, { Id: 31, Name: 'Old', Archive: true }], url));
+    if (url.pathname.endsWith('/teams')) return Response.json(page('Teams', [team(1, 'Hawks'), team(2, 'Bulls')], url));
+    return Response.json(page('Games', list, url));
+  };
+}
+test('Exposure Events: signed requests, every page, and nothing private passed on', async () => {
+  const calls = [], send = exposureSite({ games: 120, calls });
+  assert.deepEqual((await exposure({ ...keys, action: 'events' }, { send })).events.map(event => event.name), ['Hoops Fest']);
+  const result = await exposure({ ...keys, action: 'event', event: 30 }, { send });
+  assert.equal(result.games.length, 120);
+  assert.equal(calls.filter(path => path.endsWith('/games')).length, 3);
+  assert.doesNotMatch(JSON.stringify(result), /private|2013|555|topsecret|999a99/);
+  const plan = planFromExposure(result);
+  assert.deepEqual(plan.teams.map(team => [team.name, team.pool, team.roster]), [['Hawks', 'A', [{ key: '100', num: '12', name: 'Alex Ellis' }]], ['Bulls', 'A', [{ key: '200', num: '12', name: 'Alex Ellis' }]]]);
+  assert.deepEqual(plan.games.slice(0, 3).map(game => [game.key, game.when, game.hs, game.bracket, game.homeText]), [['64', '2027-01-09T09:00', 58, false, ''], ['65', '2027-01-09T09:00', null, false, ''], ['66', '2027-01-09T09:00', null, true, 'Winner Game 1']]);
+});
+test('Exposure Events: wrong keys and outages say what to do', async () => {
+  const send = exposureSite();
+  await assert.rejects(exposure({ ...keys, secret: 'wrongkey', action: 'events' }, { send }), { status: 400, message: /didn’t accept/ });
+  await assert.rejects(exposure({ key: '', secret: '', action: 'events' }, { send }), { status: 400 });
+  await assert.rejects(exposure({ ...keys, action: 'event', event: '30/../x' }, { send }), /Choose/);
+  await assert.rejects(exposure({ ...keys, action: 'events' }, { send: async () => { throw Error('down'); } }), { status: 502 });
+  await assert.rejects(exposure({ ...keys, action: 'events' }, { send: async () => new Response('<html>') }), { status: 502 });
+});
+test('the live site only connects for its own pages', async () => {
+  const call = (origin, body) => worker.fetch(new Request('https://site.test/connect/exposure', { method: 'POST', headers: { 'content-type': 'application/json', origin }, body }), {});
+  assert.equal((await call('https://elsewhere.test', '{}')).status, 403);
+  const refused = await call('https://site.test', '{"key":"","secret":""}');
+  assert.deepEqual([refused.status, (await refused.json()).error], [400, 'Paste both keys from your Exposure Events dashboard.']);
+  assert.equal((await call('https://site.test', 'x'.repeat(3000))).status, 400);
+});
+test('the hosted server connects only for a signed-in organizer', async t => {
+  const { openDatabase } = await import('../server/accounts.mjs'), { makeServer } = await import('../server/main.mjs');
+  const db = openDatabase(':memory:'), env = { PUBLIC_ORIGIN: 'http://127.0.0.1' }, server = makeServer(db, env);
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => { server.close(); server.closeAllConnections(); db.close(); });
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/connect/exposure`, { method: 'POST', headers: { 'content-type': 'application/json', origin: env.PUBLIC_ORIGIN }, body: JSON.stringify({ ...keys, action: 'events' }) });
+  assert.ok([401, 403].includes(response.status), String(response.status));
+});
