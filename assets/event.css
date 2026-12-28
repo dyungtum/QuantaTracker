@@ -118,7 +118,7 @@ main:has(> .tour-heading) { padding-top: 0; }
 .event-title { padding-block: 6px 22px; background: var(--card); }
 .tour-heading .event-title .back { margin: 0 0 4px -4px; }
 .event-hub .event-title .back { color: #e0e8f6; }
-.event-hub .event-title .back:hover { text-decoration: underline; }
+.event-hub .event-title .back:hover { color: #fff; text-decoration: underline; }
 .event-hub .back:focus-visible { outline-color: #fff; }
 .tour-heading .tour-tabs { margin-top: 0; background: var(--card); gap: clamp(14px,2vw,32px); }
 .tour-heading .tour-tabs button { min-height: 56px; }
