@@ -4,7 +4,7 @@
 
 The Amplify Gen 3 build uses email sign-in and private PostgreSQL history for Quick Play. The static demo keeps guest games on the current device. League and tournament accounts are still demonstrations. Keep the backend configuration and migrations with the application when deploying to AWS.
 
-**Design rules:** see [DESIGN.md](DESIGN.md) for colors, fonts, buttons and badges. AI assistants are pointed there by [AGENTS.md](AGENTS.md).
+**Style guide:** read [DESIGN.md](DESIGN.md) before designing or changing any screen. It covers the logo, colors, fonts, buttons and wording. AI assistants are sent there first by [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md).
 
 **Court camera.** See the [Raspberry Pi operator guide](docs/court-device.md) for installation, calibration, live scoring and comparison mode. The [browser test panel](docs/camera-feed.md) is available separately for demos.
 
