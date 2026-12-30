@@ -14,4 +14,5 @@ device
 *.sqlite*
 DESIGN.md
 AGENTS.md
+CLAUDE.md
 docs

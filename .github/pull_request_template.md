@@ -5,3 +5,4 @@
 Review screen: ?event=demo-hoops-classic&signin=organizer&tab=board
 
 ## Checks
+- [ ] If people will see this change: I read DESIGN.md first and went through its checklist.

@@ -1,8 +1,22 @@
-# Quanta Tracker design rules
+# Quanta Tracker style guide
 
-How Quanta Tracker should look and feel. **Read this before building or changing any screen.** It is written for people and for AI coding assistants alike. Match these rules instead of inventing new colors, fonts or components.
+**Read all of this before you design, build or change anything people will see.** This is the one official style guide, for people and AI assistants alike. Match it instead of inventing colors, fonts or components. To change the design, change this file in the same pull request.
 
-The visual reference is [`docs/style-guide.png`](docs/style-guide.png). Where the picture and this file disagree, this file wins.
+![The Quanta Tracker style guide: logo, colors, fonts, buttons and scoreboard](docs/style-guide.png)
+
+Where the picture and this file disagree, this file wins.
+
+## At a glance
+
+| | |
+|---|---|
+| **Name** | Quanta Tracker in a sentence. QuantaTracker beside the logo, with Quanta in orange. |
+| **Brand colors** | Orange `#E56717`, charcoal `#171A1F`, off-white `#F7F6F2`, silver `#ADB3B9`, white `#FFFFFF` |
+| **Game colors** | Stadium navy `#0C1628`, Home blue `#2262E9`, Away red `#DB334D` |
+| **Fonts** | Manrope 800 for headings, Barlow Condensed 700 for scores, Inter 400 and 600 for everything else |
+| **Buttons** | Navy with white words for the main step. Orange `#FF7128` with charcoal words to start, play or buy. |
+| **Page** | Off-white page, white cards, white top bar, navy scoreboards |
+| **Always** | Use the CSS variables, not hex codes. Check light mode, dark mode, a phone and a computer. |
 
 ## The feel
 
@@ -180,7 +194,7 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 
 A page is made of blocks (`block(title, body, more)` in `src/app.js`). The heading stands on the page and the cards sit under it. Never put cards inside a card with its own heading.
 
-- Cards are white with 16px rounded corners and a soft shadow (`--lift`), on the light gray page. Leave 26 to 40px between blocks.
+- Cards are white with 16px rounded corners and a soft shadow (`--lift`), on the off-white page. Leave 26 to 40px between blocks.
 - **The game card** (`gameTile()`, used by `gameRow()` and the schedule) is the only way to show a game in a list: both crests, names and scores, then when and where after a thin line. The winner is ink, the other team is gray. A live game is a small scoreboard: each team on its own color, cut at the slant, with the clock on the dark end. Alone on its row it becomes one wide line.
 - **Standings** look the same everywhere: position, crest, name, then wins and losses in the score font. Points are gray. Teams that advance have a green position and a green line under the last one in.
 - **Tournament so far** (`matchup()` in `src/game-day.js`) fills a game page before the first play and after a game without stats. It only uses real results.
