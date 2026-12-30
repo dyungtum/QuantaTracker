@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hideNames } from '../src/scoring.js';
 import { playerGames, playerTeams, seasonHighs, seasonName, seasonOf, totalOf } from '../src/player-season.js';
+import { areaOf, areas, byArea, heat } from '../src/shot-map.js';
 import { playerPage } from '../src/player-page.js';
 
 const player = (playerId, num, name) => ({ playerId, num, name });
@@ -72,4 +73,19 @@ test('sample plays add up to the final score', () => {
       for (const event of row.scoring.events) if (event.side === side && event.playerId) assert.ok(teams[row[side]].roster.some(entry => entry.playerId === event.playerId), id);
     }
   }
+});
+
+test('each shot lands in one area, on the shooter’s own side at either basket', () => {
+  const at = (x, y, value = 2) => areaOf({ spot: { x, y }, value, basket: x > 47 ? 'right' : 'left' });
+  assert.deepEqual([at(6, 26), at(18, 25), at(8, 1.5, 3), at(28, 25, 3), at(33, 25, 3), at(24, 44, 3)], ['rim', 'mid', at(8, 1.5, 3), 'top', 'top', at(24, 44, 3)]);
+  assert.notEqual(at(8, 1.5, 3), at(8, 48.5, 3));
+  assert.equal(at(8, 1.5, 3), at(86, 48.5, 3), 'the same corner after switching ends');
+  assert.match(at(8, 1.5, 3), /^corner/);
+  const { games } = JSON.parse(readFileSync(new URL('../data/prototype.json', import.meta.url))).collections;
+  const shots = Object.values(games).flatMap(row => row.scoring?.events || []).filter(event => event.type === 'shot').map(event => ({ ...event, basket: event.spot?.x > 47 ? 'right' : 'left' }));
+  const found = byArea(shots), sum = key => Object.values(found).reduce((total, line) => total + line[key], 0), field = shots.filter(shot => shot.spot && shot.value > 1);
+  assert.equal(sum('attempts'), field.length);
+  assert.equal(sum('makes'), field.filter(shot => shot.made).length);
+  assert.ok(Object.keys(found).every(key => areas[key]));
+  assert.ok(heat(shots).every(cell => cell.heat > 0 && cell.heat <= 1));
 });
