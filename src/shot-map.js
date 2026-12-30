@@ -3,18 +3,17 @@
 import { floorHalf, halfPoint } from './court.js';
 import { youthCourt as c } from './gamecast.js';
 
+const n = value => value.toFixed(2);
 const middle = c.width / 2, join = c.rim + Math.sqrt(c.arc ** 2 - c.corner ** 2);
 const rimRange = 5, midEdge = 40, topEdge = 32;
 const at = shot => halfPoint(shot.spot, 'home', shot.court || c, c, shot.basket);
 const degrees = ([x, y]) => Math.atan2(y - middle, x - c.rim) * 180 / Math.PI;
 export const fieldShots = shots => shots.filter(shot => shot.spot && shot.value > 1);
 
-// Sides are the shooter's own left and right, facing the basket. The label sits at x, y.
+// Sides are the shooter's own left and right, facing the basket.
 export const areas = {
-  rim: { name: 'At the rim', x: c.rim + .4, y: middle },
-  midRight: { name: 'Right side', x: 11.6, y: middle - 12 }, mid: { name: 'Middle', x: c.rim + 13, y: middle }, midLeft: { name: 'Left side', x: 11.6, y: middle + 12 },
-  cornerRight: { name: 'Right corner', x: 7, y: 1.5 }, cornerLeft: { name: 'Left corner', x: 7, y: c.width - 1.5 },
-  wingRight: { name: 'Right wing', x: 27.5, y: middle - 18.5 }, top: { name: 'Top of the arc', x: 35, y: middle }, wingLeft: { name: 'Left wing', x: 27.5, y: middle + 18.5 },
+  rim: 'At the rim', midLeft: 'Left side', mid: 'Middle', midRight: 'Right side',
+  cornerLeft: 'Left corner', wingLeft: 'Left wing', top: 'Top of the arc', wingRight: 'Right wing', cornerRight: 'Right corner',
 };
 // The scorebook decides whether a shot was a 2 or a 3. Its spot only decides which area of those.
 export function areaOf(shot) {
@@ -32,10 +31,15 @@ export function byArea(shots) {
   return out;
 }
 
-const n = value => value.toFixed(2);
+// Every view is the same picture: the basket at the top and the floor down to 42 feet. A longer heave sits at the edge.
+const deepest = 41;
+export const onChart = shot => {
+  if (!shot.spot) return shot;
+  const far = shot.basket ? shot.basket === 'right' : shot.spot.x > 47;
+  return { ...shot, spot: { ...shot.spot, x: far ? Math.max(shot.spot.x, 94 - deepest) : Math.min(shot.spot.x, deepest) } };
+};
 const wrap = (team, marks) => `<div class="gc-court" data-show="home">${floorHalf(c, 'home', team, marks)}</div>`;
 const inside = `M0 ${middle - c.corner}H${n(join)}A${c.arc} ${c.arc} 0 0 1 ${n(join)} ${middle + c.corner}H0Z`;
-const ring = `M${c.rim - rimRange} ${middle}a${rimRange} ${rimRange} 0 1 0 ${2 * rimRange} 0a${rimRange} ${rimRange} 0 1 0 ${-2 * rimRange} 0Z`;
 const arc = `<path d="${inside}"/>`, lane = `<path d="M0 ${middle - c.lane / 2}H${c.ft}V${middle + c.lane / 2}H0M${c.ft} ${middle - 6}a6 6 0 0 1 0 12M${c.rim - 1.25} ${middle - 3}v6"/><circle cx="${c.rim}" cy="${middle}" r=".75"/>`;
 // A percentage from one or two shots says little, so an area gets its color from its third.
 export const enough = 3;
@@ -56,22 +60,42 @@ export function heatMap(shots, team) {
     `<path transform="translate(${n(cell.x)} ${n(cell.y)})" style="--n:${n(cell.heat)}" d="M${hex}Z"/>`).join('')}</g><g class="shot-lines">${arc}${lane}</g>`);
 }
 
-export function zoneMap(shots, team) {
-  const found = byArea(shots), far = (degree, length = 90) => { const r = degree * Math.PI / 180; return `${n(c.rim + length * Math.cos(r))} ${n(middle + length * Math.sin(r))}`; };
-  const center = `M${c.rim} ${middle}`;
-  const fan = (from, to) => `${center}L${far(from)}L${far((from + to) / 2)}L${far(to)}Z`;
-  const wing = sign => `${center}L${far(sign * topEdge)}L${n(join)} ${middle + sign * 90}L${n(join)} ${middle + sign * c.corner}Z`;
-  const shapes = {
-    rim: [ring, ''], mid: [fan(-midEdge, midEdge), 'near'], midRight: [fan(-180, -midEdge), 'near'], midLeft: [fan(midEdge, 180), 'near'],
-    top: [fan(-topEdge, topEdge), 'deep'], wingRight: [wing(-1), 'deep'], wingLeft: [wing(1), 'deep'],
-    cornerRight: [`M0 0H${n(join)}V${middle - c.corner}H0Z`, ''], cornerLeft: [`M0 ${c.width}H${n(join)}V${middle + c.corner}H0Z`, ''],
+// The zone picture is drawn like a transit map, not to scale: the corners and the rim are wider than on a real floor, so
+// every number has room. Which area a shot belongs to always comes from the real distances above.
+const cut = 6.8, bowl = 7.2, floorEnd = 42;
+const flip = x => c.width - x;
+const polar = (radius, degree) => { const r = degree * Math.PI / 180; return [middle - radius * Math.sin(r), c.rim + radius * Math.cos(r)]; };
+const bend = [cut, c.rim + Math.sqrt(c.arc ** 2 - (middle - cut) ** 2)];
+const zones = (() => {
+  const near = polar(bowl, midEdge), far = polar(c.arc, midEdge), split = polar(c.arc, topEdge);
+  const bowlTop = middle - Math.sqrt(bowl ** 2 - c.rim ** 2), end = middle - (floorEnd - c.rim) * Math.tan(topEdge * Math.PI / 180);
+  // One side is drawn, and the other is its mirror. `turn` keeps each curve bending the right way.
+  const side = (m, turn) => {
+    const at = ([x, y]) => `${n(m(x))} ${n(y)}`;
+    return {
+      corner: `M${at([0, 0])}L${at([cut, 0])}L${at(bend)}L${at([0, bend[1]])}Z`,
+      wing: `M${at([0, bend[1]])}L${at(bend)}A${c.arc} ${c.arc} 0 0 ${turn} ${at(split)}L${at([end, floorEnd])}L${at([0, floorEnd])}Z`,
+      mid: `M${at([cut, 0])}L${at([bowlTop, 0])}A${bowl} ${bowl} 0 0 ${turn} ${at(near)}L${at(far)}A${c.arc} ${c.arc} 0 0 ${1 - turn} ${at(bend)}Z`,
+    };
   };
-  const floor = `M0 0H${c.length / 2}V${c.width}H0Z`;
-  const rate = line => Math.round(line.makes / line.attempts * 100);
-  return wrap(team, `<clipPath id="shot-near"><path clip-rule="evenodd" d="${inside}${ring}"/></clipPath><clipPath id="shot-deep"><path clip-rule="evenodd" d="${floor}${inside}"/></clipPath>
-    <clipPath id="shot-floor"><path d="${floor}"/></clipPath><g clip-path="url(#shot-floor)">${Object.entries(shapes).map(([key, [path, clip]]) => { const line = found[key];
-      return `<g ${clip ? `clip-path="url(#shot-${clip})"` : ''}><path class="shot-zone${!line || line.attempts < enough ? ' few"' : `" style="--n:${n(line.makes / line.attempts)}"`} d="${path}"/></g>`; }).join('')}</g><g class="shot-lines">${arc}</g>
-    ${Object.entries(found).map(([key, line]) => { const { name, x, y } = areas[key], corner = key.startsWith('corner');
-      return `<g class="shot-label" role="img" aria-label="${name}, ${line.makes} of ${line.attempts} made, ${rate(line)}%" transform="translate(${n(x)} ${n(y)})">${corner
-        ? `<text class="one" y=".8">${rate(line)}% · ${line.makes}/${line.attempts}</text>` : `<text y=".5">${rate(line)}%</text><text class="small" y="3.1">${line.makes}/${line.attempts}</text>`}</g>`; }).join('')}`);
+  const left = side(x => x, 0), right = side(flip, 1), pair = ([x, y]) => `${n(x)} ${n(y)}`, mirror = ([x, y]) => pair([flip(x), y]);
+  return {
+    cornerLeft: [left.corner, cut / 2, 9.6], cornerRight: [right.corner, flip(cut / 2), 9.6],
+    wingLeft: [left.wing, 4.9, 25.4], wingRight: [right.wing, flip(4.9), 25.4],
+    midLeft: [left.mid, 12.4, 12.6], midRight: [right.mid, flip(12.4), 12.6],
+    top: [`M${pair(split)}A${c.arc} ${c.arc} 0 0 0 ${mirror(split)}L${n(flip(end))} ${floorEnd}L${n(end)} ${floorEnd}Z`, middle, 35],
+    mid: [`M${pair(near)}A${bowl} ${bowl} 0 0 0 ${mirror(near)}L${mirror(far)}A${c.arc} ${c.arc} 0 0 1 ${pair(far)}Z`, middle, 20.6],
+    rim: [`M${n(bowlTop)} 0A${bowl} ${bowl} 0 1 0 ${n(flip(bowlTop))} 0Z`, middle, 6.9],
+  };
+})();
+export function zoneMap(shots) {
+  const found = byArea(shots), rate = line => Math.round(line.makes / line.attempts * 100);
+  return `<svg class="shot-zones" viewBox="-1.5 -1.5 ${c.width + 3} ${floorEnd + 3}" role="group" aria-label="Shooting by area">
+    <rect class="shot-gaps" width="${c.width}" height="${floorEnd}"/>
+    ${Object.entries(zones).map(([key, [path, x, y]]) => {
+      const line = found[key], few = !line || line.attempts < enough, tight = /^(corner|wing)/.test(key);
+      return `<g class="shot-zone${few ? ' few' : ''}${tight ? ' tight' : ''}"${line ? ` role="img" aria-label="${areas[key]}, ${line.makes} of ${line.attempts} made, ${rate(line)}%"` : ' aria-hidden="true"'}>
+        <path${few ? '' : ` style="--n:${n(line.makes / line.attempts)}"`} d="${path}"/>${line ? `<text x="${n(x)}" y="${n(y + 1)}">${rate(line)}<tspan>%</tspan></text><text class="small" x="${n(x)}" y="${n(y + 4)}">${line.makes}/${line.attempts}</text>` : ''}</g>`;
+    }).join('')}
+    <g class="shot-rim" aria-hidden="true"><path d="M${middle - 2.6} .9h5.2"/><circle cx="${middle}" cy="2.1" r=".85"/></g></svg>`;
 }

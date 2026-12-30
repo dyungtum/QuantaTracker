@@ -2,7 +2,7 @@
 import { court, legend } from './gamecast.js';
 import { arenaMark, crest, icon, matchColors } from './identity.js';
 import { isNumberOnly, rosterFor } from './scoring.js';
-import { byArea, enough, fieldShots, heatMap, zoneMap } from './shot-map.js';
+import { byArea, enough, fieldShots, heatMap, onChart, zoneMap } from './shot-map.js';
 import { fieldGoals, playerGames, seasonHighs, seasonName, seasonOf, totalOf } from './player-season.js';
 
 const names = { points: 'Points', rebounds: 'Rebounds', assists: 'Assists' };
@@ -58,29 +58,29 @@ export function playerPage({ records, esc, infoTip, day, visible, canOpen, canRe
       }).join('')}</div></div>`;
   }
 
-  // All games, or one at a time. The arrows step through them in order.
+  // The arrows go through the games in order, and All games comes after the latest one.
   function picker({ games, picked }) {
     if (games.length < 2) return '';
-    const at = picked ? games.indexOf(picked) : games.length, older = games[at - 1], newer = picked && games[at + 1];
-    const step = (row, label, way) => `<button type="button" class="shot-step ${way}" data-act="playerGame" data-id="${row ? esc(row.game.id) : ''}" data-b="${way}" aria-label="${label}"${row ? '' : ' disabled'}>${icon('right')}</button>`;
+    const at = picked ? games.indexOf(picked) : games.length, older = games[at - 1];
+    const step = (row, label, way) => `<button type="button" class="shot-step ${way}" data-act="playerGame" data-id="${row ? esc(row.game.id) : ''}" data-b="${way}" aria-label="${label}"${way === 'older' ? older ? '' : ' disabled' : picked ? '' : ' disabled'}>${icon('right')}</button>`;
     return `<div class="shot-picker">${step(older, 'Previous game', 'older')}<select data-ctl="playerPick" id="player-pick" aria-label="Show shots from"><option value="">All games</option>${games.slice().reverse().map(row =>
-      `<option value="${esc(row.game.id)}"${row === picked ? ' selected' : ''}>${esc(`${versus(row)} · ${row.outcome === 'live' ? 'Live' : day(row.game.when)}`)}</option>`).join('')}</select>${step(newer, 'Next game', 'newer')}</div>`;
+      `<option value="${esc(row.game.id)}"${row === picked ? ' selected' : ''}>${esc(`${versus(row)} · ${row.outcome === 'live' ? 'Live' : day(row.game.when)}`)}</option>`).join('')}</select>${step(games[at + 1], games[at + 1] || !picked ? 'Next game' : 'All games', 'newer')}</div>`;
   }
 
-  // The season's shots, or one game's. Many shots start as a heat map, one game starts as its shots.
+  // The season's shots, or one game's, in the view the person chose last.
   function shooting(data, chosen) {
     const { team, games, picked } = data, rows = picked ? [picked] : games, total = totalOf(rows);
     // Teams trade ends and sides, so every shot goes on the same basket.
-    const shots = rows.flatMap(row => row.events.filter(event => event.type === 'shot').map(event => ({ ...event, side: 'home', basket: event.basket || (event.spot?.x > 47 ? 'right' : 'left'), from: row.game })));
+    const shots = rows.flatMap(row => row.events.filter(event => event.type === 'shot').map(event => ({ ...event, side: 'home', basket: event.basket || (event.spot?.x > 47 ? 'right' : 'left'), from: row.game })).map(onChart));
     const placed = shots.filter(shot => shot.spot), missing = shots.length - placed.length, field = fieldShots(shots).length;
-    const view = !field ? 'shots' : views[chosen] ? chosen : picked ? 'shots' : 'heat';
+    const view = !field ? 'shots' : views[chosen] ? chosen : 'heat';
     const lines = [['2-pointers', total.byValue[2]], ['3-pointers', total.byValue[3]], ['Free throws', total.byValue[1]]].filter(([, line]) => line.attempts);
     const key = { heat: '<span class="shot-scale"><span>Fewer shots</span><i aria-hidden="true"></i><span>More shots</span></span>', zones: '<span class="shot-scale"><span>0%</span><i aria-hidden="true"></i><span>100% made</span></span>', shots: legend }[view];
-    const chart = !placed.length ? '' : view === 'heat' ? heatMap(shots, team.name) : view === 'zones' ? zoneMap(shots, team.name) : court({ shots: placed, teams: { home: team.name, away: '' }, side: 'home',
+    const chart = !placed.length ? '' : view === 'heat' ? heatMap(shots, team.name) : view === 'zones' ? zoneMap(shots) : court({ shots: placed, teams: { home: team.name, away: '' }, side: 'home',
       action: shot => canReplay(shot.from) ? `data-act="gdShotReplay" data-id="${esc(shot.id)}" data-b="${esc(shot.from.id)}"` : 'aria-disabled="true"' });
     const few = view === 'zones' && Object.values(byArea(shots)).some(line => line.attempts < enough) ? `Gray: under ${enough} shots` : '';
     const picture = chart ? `<div class="player-court ${view}${placed.length > 25 ? ' many' : ''}">${field ? `<div class="seg" role="group" aria-label="Shot chart view">${Object.entries(views).map(([id, label]) =>
-        `<button type="button" data-act="playerShots" data-id="${id}" aria-pressed="${id === view}">${label}</button>`).join('')}</div>` : ''}${chart}
+        `<button type="button" data-act="playerShots" data-id="${id}" aria-pressed="${id === view}">${label}</button>`).join('')}</div>` : ''}<div class="shot-court">${chart}</div>
       <div class="gc-under">${few || missing ? `<span class="gd-feet">${few || `${missing} without a location`}</span>` : ''}${key}</div></div>` : '';
     return `<section class="block player-shooting-block"><header class="block-head"><h2>Shooting</h2>${picker(data)}</header>
       <div class="card">${picked ? `<p class="player-line">${Object.keys(names).map(name => `<span><b>${picked[name]}</b> ${picked[name] === 1 ? name.slice(0, -1) : name}</span>`).join('')}<small>${esc(result(picked))} · ${esc(day(picked.game.when))}</small></p>` : ''}
