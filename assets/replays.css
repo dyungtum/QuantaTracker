@@ -60,7 +60,7 @@ dialog.fh-replays{color-scheme:dark;--panel:color-mix(in srgb,white 8%,var(--sta
 .rp-marks .gap{background:repeating-linear-gradient(90deg,var(--stadium) 0 3px,var(--on-stadium) 3px 6px);height:12px;top:-3px;border-radius:2px}
 .rp-marks .rim{width:3px;height:18px;top:-6px;margin-left:-1.5px;border-radius:2px;background:white}
 .rp-play{display:flex;align-items:center;gap:4px}
-.fh-replays .rp-main{width:52px;height:52px;background:var(--brand);color:var(--stadium)}
+.fh-replays .rp-main{width:52px;height:52px;background:var(--go);color:var(--on-go)}
 .fh-replays .rp-main:not(:disabled):hover{background:var(--brand-hover)}
 .rp-main .ui-icon{width:24px;height:24px;fill:currentColor}
 .rp-play .rp-icon:not(.rp-main) .ui-icon{fill:currentColor}
@@ -83,7 +83,7 @@ dialog.fh-replays{color-scheme:dark;--panel:color-mix(in srgb,white 8%,var(--sta
 .rp-save input:focus-visible+span{outline:3px solid white;outline-offset:1px}
 .rp-save fieldset:disabled{opacity:.5}
 .rp-save p{margin:0;color:var(--on-stadium);font-size:13px;line-height:1.45}
-.rp-save .pri{min-height:44px;border:0;background:var(--brand);color:var(--stadium)}
+.rp-save .pri{min-height:44px;border:0;background:var(--go);color:var(--on-go)}
 .rp-progress{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 12px;font-size:14px}
 .rp-progress progress{grid-column:1/-1;width:100%;height:6px;appearance:none;border:0;border-radius:3px;overflow:hidden;background:var(--edge)}
 .rp-progress progress::-webkit-progress-bar{background:var(--edge)}

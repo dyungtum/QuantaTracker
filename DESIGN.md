@@ -1,6 +1,6 @@
-# Fieldhouse design rules
+# Quanta Tracker design rules
 
-How Fieldhouse should look and feel. **Read this before building or changing any screen.** It is written for people and for AI coding assistants alike. Match these rules instead of inventing new colors, fonts or components.
+How Quanta Tracker should look and feel. **Read this before building or changing any screen.** It is written for people and for AI coding assistants alike. Match these rules instead of inventing new colors, fonts or components.
 
 The visual reference is [`docs/style-guide.png`](docs/style-guide.png). Where the picture and this file disagree, this file wins.
 
@@ -12,7 +12,7 @@ Game night at a gym: a dark navy arena, bright orange energy, clean white cards.
 
 ## Show less first
 
-A person should know what a screen is for, and what to press, within a second. Fieldhouse has a lot of features. Most of them wait one tap away instead of all standing on the screen at once.
+A person should know what a screen is for, and what to press, within a second. Quanta Tracker has a lot of features. Most of them wait one tap away instead of all standing on the screen at once.
 
 - **One screen answers one question.** Put that answer first and biggest: the score, the next game, what needs attention.
 - **One main action, at most two others.** Anything more goes in a **More menu** (below). Things people press many times in a game, such as Make and Miss, always stay out.
@@ -25,26 +25,36 @@ A person should know what a screen is for, and what to press, within a second. F
 - **Go deeper.** A screen with a lot of data shows one picture and one list. The charts, breakdowns and 3D replays wait underneath in closed rows under the heading "Go deeper." Gamecast and Quick play both work this way.
 - Underlined text is for links inside sentences. An action is always a button or a menu item.
 
+## Logo
+
+The QT mark stands beside QuantaTracker in one word, with Quanta in orange. In a sentence the name is two words: Quanta Tracker. In the page, use `<span class="logo"></span><span class="wordmark"><b>Quanta</b>Tracker</span>`; it follows light and dark mode by itself.
+
+**A new logo changes four files:** `assets/logo.svg`, `assets/logo-on-dark.svg`, `assets/mark.svg` (the browser tab) and `src/logo.js` (3D replays, saved videos and the camera setup). `assets/favicon.png` is the phone's home screen icon.
+
 ## Colors
 
 Use the CSS variables, never raw hex codes, so light and dark mode both work. They are all defined once, in `:root` at the top of `assets/fieldhouse.css`. `assets/styles.css` holds the shared controls that use them.
 
 | Name | Hex | Variable | Use it for |
 |---|---|---|---|
-| Stadium | `#0C1628` | `--stadium` | The top bar, event headers, scoreboards. Looks the same in light and dark mode. |
-| Orange | `#FF6035` | `--brand` | The brand accent: the selected tab underline, the logo, and the **one** button that gets someone playing or in the door (Start, Shoot again, Buy tickets, Register a team). |
+| Orange | `#E56717` | `--brand` | The logo, the selected tab underline and the marks on charts. |
+| Start orange | `#FF7128` | `--go` | The **one** button that gets someone playing or in the door (Start, Shoot again, Buy tickets, Register a team), always with charcoal words (`--on-go`). |
+| Charcoal | `#171A1F` | `--ink` | The logo and main text. |
+| Off-white | `#F7F6F2` | `--bg` | The page. |
+| Silver | `#ADB3B9` | `--silver` | Quiet dots and dividers, and secondary text in dark mode. It is too light for words on white. |
+| White | `#FFFFFF` | `--card` | Cards and the top bar. |
+| Stadium | `#0C1628` | `--stadium` | Event headers, scoreboards and the footer. Looks the same in light and dark mode. |
 | Home | `#2262E9` | `--home` | The home team (left side of a scoreboard). |
 | Away | `#DB334D` | `--away` | The away team (right side of a scoreboard). |
-| Ink | `#111B2C` | `--ink` | Main text. |
-| Secondary | `#586578` | `--mut` | Labels, hints, supporting text. |
+| Secondary | `#5C6269` | `--mut` | Labels, hints, supporting text. |
 
 **Surfaces**
 
 | | Light | Dark | Variable |
 |---|---|---|---|
-| Page background | `#F2F4F8` | `#0A101C` | `--bg` |
+| Page background | `#F7F6F2` | `#0A101C` | `--bg` |
 | Cards | `#FFFFFF` | `#131D2D` | `--card` |
-| Lines and borders | `#E0E5EC` | `#2B374B` | `--line` |
+| Lines and borders | `#E3E1DB` | `#2B374B` | `--line` |
 
 **Status colors:** `--ok` (green) for Paid, done and success. `--bad` (red) for errors, Unpaid and warnings that block something. `--warn` (amber) for something that needs attention but blocks nobody yet. `--hot` for urgent attention, such as LIVE.
 
@@ -64,14 +74,15 @@ Rules:
 
 | Font | Weights | Use it for |
 |---|---|---|
-| **Barlow Condensed** (`--display`) | Bold 700 (Semibold 600 at most) | Page titles (`h1`), event titles, scores, team names on scoreboards, and every heading: page, block, card and dialog. All of these are uppercase. |
+| **Manrope** (`--heading`) | ExtraBold 800 | The name QuantaTracker, and every heading: page, block, card and dialog. Written as typed, never in capitals. |
+| **Barlow Condensed** (`--display`) | Bold 700 (Semibold 600 at most) | Scores and stat numbers, and team and player names on a scoreboard or team band. Names there are uppercase. |
 | **Inter** (`--sans`) | Regular 400, Semibold 600 | Everything else: navigation, tables, forms, buttons, body text. |
 
 Rules:
-- Every heading speaks with one voice, Barlow Condensed: 44px for a page, 30px for a block, 28px for a dialog, 24px for a card. A row's title, a form label, a tab and a full sentence, such as the unit's status, use Inter.
+- Every heading speaks with one voice, Manrope: 37px for a page, 23px for a block, 22px for a dialog, 20px for a card. A row's title, a form label, a tab and a full sentence, such as the unit's status, use Inter.
 - Body text is 15px. Never go below 13px for anything a person has to read.
 - Score numbers use tabular figures (`font-variant-numeric: tabular-nums`) so they don't jump as they change.
-- Both fonts are bundled in `assets/fonts`. Don't load fonts from the internet.
+- All three fonts are bundled in `assets/fonts`. Don't load fonts from the internet.
 
 ## Buttons
 
@@ -147,7 +158,7 @@ Keep badge text to one or two words. Most badges are neutral; save the solid col
 
 ## Keep screens short: info bubbles
 
-Fieldhouse should look clean and professional, so screens don't carry paragraphs of explanation.
+Quanta Tracker should look clean and professional, so screens don't carry paragraphs of explanation.
 - Keep the key fact on screen, as a short heading plus numbers. For example: **Not enough court time** · 19 games needed · 18 court slots · 3 won't fit.
 - Put the *why* and *how to fix it* in an **info bubble**: a small ⓘ button right after the heading. It opens on hover, keyboard focus or tap. In code: `infoTip(text, label)`.
 - One bubble per heading, a few sentences at most.
@@ -209,7 +220,7 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 ## Scoreboard
 
 The stage (`src/stage.js`) is the signature piece. Home, a league's home and every game page open with it, edge to edge.
-- Two solid fields, home on the left and away on the right, cut at the slant of the Fieldhouse mark. The dark gap between them holds the period, Final or the start time. The slant is the site's own shape: live cards, team bands and the champion's card use it too.
+- Two solid fields, home on the left and away on the right, cut at the slant of the scoreboard. The dark gap between them holds the period, Final or the start time. The slant is the site's own shape: live cards, team bands and the champion's card use it too.
 - Crest, name and score stand in one line on a computer. A phone stacks them, and both teams share the same rows. A name shrinks to fit its longest word and never breaks inside one.
 - Text never crosses a slant.
 - The score is the biggest thing on the screen, with the red live dot and the period between or under the numbers. A game that hasn't started shows its time there. The losing score is dimmed.
@@ -256,7 +267,7 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 ## Writing
 
 - Plain words a coach or parent understands. "Registration closes Dec 30," not "Reg. deadline: 12/30."
-- Sentence case for headings and buttons ("Record payment"). Uppercase only in Barlow Condensed display text.
+- Sentence case for headings and buttons ("Record payment"). Uppercase only for names in Barlow Condensed.
 - Say what happened and what to do next: "Short by 2 slots. Add courts or hours." Don't stop at "Error."
 - Prices always show the dollar sign: $60.
 - No em dashes in the interface. Use a period, a comma or a middle dot.
@@ -272,7 +283,7 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 ## Checklist before opening a pull request
 
 - [ ] Colors come from the variables above. No new hex codes.
-- [ ] Only Barlow Condensed and Inter are used.
+- [ ] Only Manrope, Barlow Condensed and Inter are used, each for its own job.
 - [ ] At most one orange action per area.
 - [ ] Checked in light **and** dark mode, on a phone-width screen and a desktop.
 - [ ] New buttons, badges and icons reuse the existing classes.

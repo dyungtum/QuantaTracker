@@ -73,7 +73,7 @@ export function startScanner(modal, onTicket) {
     if (!result) return false;
     const code = ticketCode(result.data);
     if (!code) {
-      status.textContent = 'This isn’t a Fieldhouse ticket. Try another code.';
+      status.textContent = 'This isn’t a Quanta Tracker ticket. Try another code.';
       return true;
     }
     stop();

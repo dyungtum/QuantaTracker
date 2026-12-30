@@ -3,7 +3,7 @@
 // A shot with no camera track only marks where it was taken. Nothing here invents a flight.
 import {basketball,frameAt} from './court.js';
 
-const logo=new URL('../assets/mark.svg',import.meta.url).href;
+const logo=new URL('../assets/logo-on-dark.svg',import.meta.url).href;
 const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];

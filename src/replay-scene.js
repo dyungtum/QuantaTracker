@@ -1,4 +1,5 @@
 // Runtime renderer. The hoop is the origin in the track. The scene uses feet.
+import { drawLogo } from './logo.js';
 import {replayMotion} from './replay-motion.js';
 import * as T from './three.js';
 
@@ -32,7 +33,7 @@ function build(render,track,look){
 const c=track.court;
 const vec=(...args)=>new T.Vector3(...args);
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(33,16/9,.05,220);
-const night=0x0b1426,team=look.color||'#1d335c',brand=look.brand||'#ff6236';
+const night=0x0b1426,team=look.color||'#1d335c',brand=look.brand||'#e56717';
 scene.background=new T.Color(night);
 scene.fog=new T.FogExp2(night,.0085);
 const surface=(color,extra={})=>new T.MeshStandardMaterial({color,...extra});
@@ -103,16 +104,11 @@ paint(ink,.15,()=>wood.arc(0,0,4,0,pi));
 wood.setLineDash([.95,.8]);paint(ink,.15,()=>wood.arc(0,line,6,pi,tau));wood.setLineDash([]);
 paint(ink,.18,()=>{wood.moveTo(-half,mid);wood.lineTo(half,mid)});
 paint(ink,.18,()=>wood.arc(0,mid,6,0,tau));
-// The Fieldhouse bars at midcourt and lettering out of bounds, read from the floor.
-wood.fillStyle=brand;
-for(const [y,w,x] of [[0,34,10],[12,27,7],[24,12,2]]){
-  wood.beginPath();
-  const s=.17,X=v=>(22-v)*s*-1,Y=v=>mid+(v-18)*s;
-  wood.moveTo(X(x),Y(y));wood.lineTo(X(x+w),Y(y));wood.lineTo(X(x+w-7*(w>20)),Y(y+8));wood.lineTo(X(x-2),Y(y+8));wood.fill();
-}
+// The logo at midcourt and lettering out of bounds, read from the floor.
+wood.save();wood.translate(0,mid);wood.rotate(pi);drawLogo(wood,-5.5,-3,6,brand,'#fff');wood.restore();
 wood.save();wood.translate(0,-c.rim-1.35);wood.textAlign='center';wood.textBaseline='middle';
 wood.font='700 2.5px "Barlow Condensed"';wood.fillStyle='rgba(214,226,250,.2)';
-for(const x of [-15.5,15.5])wood.fillText('FIELDHOUSE',x,0);
+for(const x of [-16.5,16.5])wood.fillText('QUANTA TRACKER',x,0);
 wood.restore();
 const pool=wood.createRadialGradient(0,9,6,0,9,40);
 pool.addColorStop(0,'rgba(255,244,222,.14)');pool.addColorStop(.42,'rgba(120,80,30,0)');pool.addColorStop(1,'rgba(6,12,26,.62)');
@@ -142,8 +138,8 @@ for(let x=0;x<2048;x+=80){wall.fillStyle='#23396a';wall.fillRect(x+2,574,76,194)
 const wash=wall.createRadialGradient(1024,420,40,1024,420,820);
 wash.addColorStop(0,'rgba(150,186,255,.3)');wash.addColorStop(1,'rgba(150,186,255,0)');
 wall.fillStyle=wash;wall.fillRect(0,0,2048,768);
-wall.font='700 128px "Barlow Condensed"';wall.fillStyle='rgba(236,242,255,.2)';wall.textAlign='center';
-for(const x of [330,1718])wall.fillText('FIELDHOUSE',x,392);
+wall.font='700 112px "Barlow Condensed"';wall.fillStyle='rgba(236,242,255,.2)';wall.textAlign='center';
+for(const x of [330,1718])wall.fillText('QUANTA TRACKER',x,392);
 const far=mesh(new T.PlaneGeometry(wide,27.75),plain(0xffffff,{map:texture(wall),fog:false}),0,floorY+13.8,back,scene,false);
 far.castShadow=false;
 const endWall=far.clone();endWall.position.z=2*mid-back;endWall.rotation.y=pi;scene.add(endWall);
@@ -256,8 +252,8 @@ const strands=runs.map(run=>{
     return {o,radius};
   };
   return {from:run[0][0],to:run.at(-1)[0],layers:[
-    make(.049,plain(0xff8646,{fog:false})),
-    make(.105,plain(0xff6236,{transparent:true,opacity:.14,depthWrite:false,blending:T.AdditiveBlending,fog:false}))]};
+    make(.049,plain(0xff8a45,{fog:false})),
+    make(.105,plain(0xe56717,{transparent:true,opacity:.14,depthWrite:false,blending:T.AdditiveBlending,fog:false}))]};
 });
 function trace(strand,from,to,scale){
   const a=Math.max(from,strand.from),b=Math.min(to,strand.to),on=b-a>1;
@@ -324,8 +320,8 @@ const lit=(radius,r,m)=>{
   return o;
 };
 lit(.75,.05,plain(0xffffff,{fog:false}));
-lit(.75,.13,plain(0xff6236,{transparent:true,opacity:.42,depthWrite:false,blending:T.AdditiveBlending,fog:false}));
-const fan=mesh(new T.RingGeometry(.86,1.62,64,1,-sectorAt-reach/2,reach),plain(0xff6236,{transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false,fog:false}),0,0,0,contact,false);
+lit(.75,.13,plain(0xe56717,{transparent:true,opacity:.42,depthWrite:false,blending:T.AdditiveBlending,fog:false}));
+const fan=mesh(new T.RingGeometry(.86,1.62,64,1,-sectorAt-reach/2,reach),plain(0xe56717,{transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false,fog:false}),0,0,0,contact,false);
 fan.rotation.x=-pi/2;
 const anchor=polar(sectorAt,.75,10);
 

@@ -1345,7 +1345,7 @@ let playTarget;
 const quick=quickPlay({hosted,unit:!!document.querySelector('meta[name=fieldhouse-camera]'),staff:()=>Boolean(account),toast,
   navigate:()=>{if(tab==='play')gameRoute('',{push:true,view:currentView()})}});
 
-// Tournaments that live in another system. Fieldhouse copies the schedule and adds the scores and stats.
+// Tournaments that live in another system. Quanta Tracker copies the schedule and adds the scores and stats.
 const importer=importPage({S,esc,icon,infoTip:(...args)=>infoTip(...args),goIcon:()=>goIcon(),dayName:day=>dayName(day),clock:time=>hm(time),today,now:()=>nowS(),newId:()=>rid(),toast,message:error=>errMsg(error),
   save:build=>store.editCollections(['tours','leagues','teams','games','sports'],records=>{
     const known=Object.values(records.sports).find(item=>/^basketball$/i.test(item.name)&&!item.sample)?.id,sport=known||rid();
@@ -1433,7 +1433,7 @@ function hostedMenu(){
   sheet.classList.add('gd-sign-in','account-menu');
 }
 function staffSignIn({note=''}={}){
-  const sheet=modal(`<div class="gd-sign-head"><h2><img alt="" width="27" height="22" src="./assets/mark.svg">Staff sign-in</h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>
+  const sheet=modal(`<div class="gd-sign-head"><h2><span class="logo" aria-hidden="true"></span>Staff sign-in</h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>
     ${note?`<p class="muted">${esc(note)}</p>`:''}<form id="staff-login">
       <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
@@ -1497,7 +1497,7 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
     if(tab!=='tours'||ctx.tp!==id)A.tOpen({id});
     A[intent==='ticket'?'tBuy':'tRegister']({id});
   };
-  const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title"><img alt="" width="27" height="22" src="./assets/mark.svg">Sign in</h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>
+  const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title"><span class="logo" aria-hidden="true"></span>Sign in</h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>
     ${pending?`<p class="muted gd-sign-context">${intent==='ticket'?'Buy tickets':'Register a team'} · ${esc(pending.name)}</p>`:
       guestEvent?`<p class="muted gd-sign-context">${esc(guestEvent.name)}</p>`:''}
     <div class="gd-demo-accounts"><p>${gameSection?'Choose a demo account to view '+(gameSection==='plays'?'Gamecast':'the box score')+'.':'Choose a demo account. Changes stay in this browser.'}</p>
@@ -1617,7 +1617,7 @@ function render(){
   // A league has no single game to show without a link, so it opens the list.
   if(!pageOpens(tab)||tab==='gameDay'&&leagueSpace()&&!new URL(location.href).searchParams.has('game'))tab=tab==='gameDay'?gamesPlace():places()[0][0];
   const place=placeOf(tab),setupPage=accountPages().find(([key])=>key===tab);
-  document.title=(places().find(([key])=>key===place)?.[1]||setupPage?.[1]||'Tournaments')+' | Fieldhouse';
+  document.title=(places().find(([key])=>key===place)?.[1]||setupPage?.[1]||'Tournaments')+' | Quanta Tracker';
   const ae=document.activeElement;
   const main=$('#main');
   const nav=$('#nav');
@@ -1751,7 +1751,7 @@ function render(){
 function siteFoot(){
   const foot=$('#foot');
   if(!foot)return;
-  const html=`<div><span class="brand"><img src="./assets/mark.svg" width="39" height="32" alt=""><span class="wordmark">Fieldhouse</span></span>
+  const html=`<div><span class="brand"><span class="logo" aria-hidden="true"></span><span class="wordmark"><b>Quanta</b>Tracker</span></span>
     <nav aria-label="More pages">${places().map(([id,label])=>`<button type="button" data-act="tab" data-id="${id}">${label}</button>`).join('')}</nav>
     ${hosted?'':'<p>Teams, players and games are samples. Changes stay in this browser.</p>'}</div>`;
   if(foot._html!==html){foot._html=html;foot.innerHTML=html}
@@ -4278,7 +4278,7 @@ const bSeeded=lid=>bracketsOf(lid).every(b=>bGames(lid,b.id).some(g=>g.home||g.a
 // What a tournament from another system needs next. Its schedule, sign-ups and brackets are handled over there.
 const sourceNext=T=>{const left=tGames(T.id).filter(g=>!done(g)).length;return T.status==='complete'?{t:'Tournament complete',s:'Results stay up for teams and families.'}:
   left?{t:`${pl1(left,'game')} left`,s:''}:{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}};
-const sourceCard=T=>!T.source||T.status==='complete'?'':`<section class="card source-card"><div><h2>Schedule from ${esc(sourceName(T.source))}${infoTip('Make schedule changes there, then update here. Games you’ve already scored in Fieldhouse stay as they are.','How updates work')}</h2><p class="muted">Updated ${esc(fmtWhen(T.source.at))}${T.source.name?` · ${esc(T.source.name)}`:''}</p></div><button type="button" class="btn" data-act="tImport" data-id="${esc(T.id)}">Update schedule</button></section>`;
+const sourceCard=T=>!T.source||T.status==='complete'?'':`<section class="card source-card"><div><h2>Schedule from ${esc(sourceName(T.source))}${infoTip('Make schedule changes there, then update here. Games you’ve already scored in Quanta Tracker stay as they are.','How updates work')}</h2><p class="muted">Updated ${esc(fmtWhen(T.source.at))}${T.source.name?` · ${esc(T.source.name)}`:''}</p></div><button type="button" class="btn" data-act="tImport" data-id="${esc(T.id)}">Update schedule</button></section>`;
 function tNext(T){if(T.source)return sourceNext(T);const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T),divs=tDivs(T.id);
   if(st==='complete'){if(T.status==='complete')return{t:'Tournament complete',s:'Results and brackets stay up for teams and families.'};return{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}}
   if(!gs.length){
@@ -4937,7 +4937,7 @@ function tourPage(T){
   const visitor=!admin&&!staff;
   const cover=eventCover(T);
   const quote=visitor&&canStart&&tixOn(T)&&tixLeft(T)>0&&ctx.tt!=='mytix'?ticketQuote(T):'';
-  document.title=T.name+' · '+current[1]+' | Fieldhouse';
+  document.title=T.name+' · '+current[1]+' | Quanta Tracker';
   return `<header class="tour-heading${compact?' compact':''}${ctx.tt==='door'?' tour-door-heading':''}${visitor?' event-hub':''} ${cover}">
     <div class="event-title">
       <div class="event-links">
@@ -6769,7 +6769,7 @@ function publishDraft(T){
 const buildChoices=T=>`<section class="card schedule-start" data-tour-schedule="${esc(T.id)}"><h2>Build the schedule</h2>
   <p class="muted">Start either way, then change anything you like. Only you see it until you publish.</p>
   <div class="schedule-start-options">
-    <button class="preset" type="button" data-act="tBuild" data-id="${esc(T.id)}" data-b="random"><b>${icon('games')}Random build</b><span>Fieldhouse ${allFormat(T,'only')?'sets the bracket':'draws the pools'} and gives every game a court and time.${allFormat(T,'only')?'':' Pools you set yourself are kept.'}</span></button>
+    <button class="preset" type="button" data-act="tBuild" data-id="${esc(T.id)}" data-b="random"><b>${icon('games')}Random build</b><span>Quanta Tracker ${allFormat(T,'only')?'sets the bracket':'draws the pools'} and gives every game a court and time.${allFormat(T,'only')?'':' Pools you set yourself are kept.'}</span></button>
     <button class="preset" type="button" data-act="tBuild" data-id="${esc(T.id)}" data-b="manual"><b>${icon('list')}Manual build</b><span>Get the list of games that need to be played, and place each one yourself.</span></button>
   </div></section>`;
 function draftBar(T){
@@ -7129,7 +7129,7 @@ Object.assign(A,{
 /* ---------- tickets ----------
    One ticket type per tournament: T.tix = {on, price, cap}. Each ticket admits its holder once, on any event day.
    Each ticket is its own doc in "tix" so the door can mark it used: {tour, order, code, holder, buyer, price, fee, status:'valid'|'used', usedAt, usedBy, created}.
-   The fan pays face value plus a Fieldhouse service fee; the director keeps face value. Payments are simulated until a processor is connected. */
+   The fan pays face value plus a Quanta Tracker service fee; the director keeps face value. Payments are simulated until a processor is connected. */
 const ticketQuote=T=>`${money(+T.tix.price+serviceFee(+T.tix.price))} per ticket including fees`;
 const tTix=tid=>arr('tix').filter(x=>x.tour===tid);
 const myTix=tid=>tTix(tid).filter(x=>x.buyer===walletOwner()).sort((a,b)=>(a.created||'').localeCompare(b.created||'')||a.code.localeCompare(b.code));
@@ -7828,7 +7828,7 @@ async function start(){
       signIn({id:linkedEvent,guestOnly:true});
     }
   }catch(error){
-    console.warn('Fieldhouse data could not load',error);
+    console.warn('Quanta Tracker data could not load',error);
     const message=navigator.onLine===false?'Reconnect to load the games.':'Game data is temporarily unavailable.';
     $('#main').innerHTML=`<div class="gd-page"><div class="gd-heading"><h1>Home</h1></div><div class="gd-layout"><section class="gd-panel gd-load-error"><h2>Games didn’t load</h2><p class="muted">${esc(message)}</p><button class="pri" data-act="retryLoad"><span data-retry-label>Try again</span></button></section></div></div>`;
   }

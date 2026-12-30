@@ -3,7 +3,7 @@
 .showcase > header{background:var(--stadium);color:white;padding:0}
 .showcase > header div,.showcase main{width:min(1152px,95vw);margin:auto}
 .showcase > header div{display:flex;align-items:center;gap:12px;height:58px}
-.showcase > header b{font:700 27px var(--display);text-transform:uppercase}
+.showcase > header b{font:800 22px var(--heading);letter-spacing:-.045em}.showcase > header b i{color:var(--brand);font-style:normal}
 .showcase > header span{border-left:1px solid var(--mut);padding-left:16px;margin-left:6px;font-size:14px}
 .showcase > header small{color:var(--on-stadium);margin-left:auto}
 .showcase > header a{display:inline-flex;align-items:center;height:44px;font-weight:600;font-size:14px;color:white}
@@ -105,7 +105,7 @@
 @media(max-width:345px){.lt-nav #watch:before{display:none}.showcase .lt-nav{gap:8px}}
 @media(max-width:395px){.showcase .lt-nav{gap:9px}.lt-nav #watch:before{display:none}.showcase .lt-nav #hits{display:none}}
 
-#play{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--brand);border-color:var(--brand);color:var(--stadium)}
+#play{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--go);border-color:var(--go);color:var(--on-go)}
 #play .ui-icon{width:15px;height:15px;fill:currentColor}
 .transport-row button:not(.pri){min-width:44px;min-height:44px}
 .showcase .lt-nav #watch{border:0}

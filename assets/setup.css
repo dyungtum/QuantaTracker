@@ -26,7 +26,7 @@
 .su-panel{position:relative;min-height:0;max-height:calc(100dvh - 60px);overflow-y:auto;overscroll-behavior:contain;border-radius:24px 24px 0 0;background:var(--card);color:var(--ink);box-shadow:0 60dvh 0 60dvh var(--card);clip-path:inset(0 0 -100dvh 0 round 24px 24px 0 0);border-top:1px solid light-dark(transparent,var(--line))}
 .su-in{display:flex;flex-direction:column;gap:24px;min-height:100%;padding:28px 22px calc(20px + env(safe-area-inset-bottom))}
 .su-text{display:grid;gap:14px;align-content:start;flex:1}
-.su :is(h1,h2){margin:0;font:700 36px/1 var(--display);text-transform:uppercase;letter-spacing:-.005em;outline:none!important;overflow-wrap:anywhere;text-wrap:balance}
+.su :is(h1,h2){margin:0;font: 800 28.1px/1.18 var(--heading);outline:none!important;overflow-wrap:anywhere;text-wrap:balance; letter-spacing: -.03em; }
 .su p{margin:0}
 .su-lead{font-size:17px;line-height:1.45;color:var(--mut)}
 .su-lead b{color:var(--ink);font-weight:600;overflow-wrap:anywhere}

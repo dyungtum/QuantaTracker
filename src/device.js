@@ -60,10 +60,10 @@ async function call(action,input={},area='camera'){
   try{
     r=await fetch('/api/'+area+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),
       signal:AbortSignal.timeout(action==='calibrate'?35000:8000)});
-  }catch{throw Error('This device could not reach Fieldhouse. Check the Wi-Fi and try again.')}
+  }catch{throw Error('This device could not reach Quanta Tracker. Check the Wi-Fi and try again.')}
   if(!r.ok){
     const body=await r.json().catch(()=>({}));
-    throw Object.assign(Error(body.error||'Fieldhouse could not do that. Try again.'),{status:r.status});
+    throw Object.assign(Error(body.error||'Quanta Tracker could not do that. Try again.'),{status:r.status});
   }
   return action==='frame'?createImageBitmap(await r.blob()):r.json();
 }
@@ -148,9 +148,9 @@ async function resume(team){
 function describe(){
   const c=data.config,g=trackedGame(),on=tracking.includes(c.mode),paused=c.mode==='pause';
   if(link==='signedout')return {pill:'Signed out',tone:'bad',title:'Your staff sign-in ended',
-    detail:'Sign in on Fieldhouse, then reload this page. The unit keeps running.',link:['/','Go to Fieldhouse']};
+    detail:'Sign in on Quanta Tracker, then reload this page. The unit keeps running.',link:['/','Go to Quanta Tracker']};
   if(link==='lost')return {pill:'Reconnecting',tone:'bad',title:'This device lost its connection',
-    detail:`Fieldhouse may still be tracking. This page last heard from it at ${clock(updated)}. Check the Wi-Fi.`};
+    detail:`Quanta Tracker may still be tracking. This page last heard from it at ${clock(updated)}. Check the Wi-Fi.`};
   if(!data.connected)return {pill:'Cameras offline',tone:'bad',title:'The camera service is not answering',controls:on,
     detail:'Score by hand. This page reconnects by itself, and shots the unit already saved arrive for review.'};
   if(on&&c.quick)return {pill:'Quick play',tone:'hot',title:'Quick play is using the cameras',alerts:cameraAlerts(),controls:true,
@@ -269,7 +269,7 @@ function drawSetup(){
   $('scorebook').hidden=!g||g.status==='live';
   $('scorebook').href=$('gameLink').href=g?'/?game='+encodeURIComponent(g.id)+'&section=gamecast':'/';
   const elsewhere=c.game&&c.game!==selected&&c.mode!=='stop'&&trackedGame();
-  const note=!g?'Add a basketball game in Fieldhouse to begin.':g.status!=='live'?'This game is not open for scoring. Open it in the scorebook first.':
+  const note=!g?'Add a basketball game in Quanta Tracker to begin.':g.status!=='live'?'This game is not open for scoring. Open it in the scorebook first.':
     elsewhere?`Tracking is set to ${elsewhere.home} vs ${elsewhere.away}. Starting here moves it to this game.`:'';
   $('gameNote').hidden=!note;$('gameNote').firstChild.textContent=note;
   drawEnds();
@@ -904,7 +904,7 @@ function verdict(errors){
   if(lost.length)return {bad:true,title:lost.length===2?'Both cameras have no signal':`Camera ${lost[0]+1} has no signal`,note:`Check ${lost.length===2?'the cables. If they stay off':'its cable. If it stays off'}, ${last}`,...restart};
   if(!s.cameras.every(c=>c.synchronized))return {bad:true,title:'The cameras are not in step',note:`Shots wait for review until they are. If this lasts, ${last}`,...restart};
   if(s.temperature>=80)return {bad:true,title:'The unit is too hot',note:`It is at ${Math.round(s.temperature)} °C. Make sure nothing covers it.`};
-  if(s.pending>5)return {bad:true,title:'Shots are slow to arrive',note:`${s.pending} shots are waiting to reach Fieldhouse.`};
+  if(s.pending>5)return {bad:true,title:'Shots are slow to arrive',note:`${s.pending} shots are waiting to reach Quanta Tracker.`};
   if(data.rejected?.count&&data.now-data.rejected.at<12*3600000)return {bad:true,title:'Check the score by hand',note:`The cameras sent ${data.rejected.count} unreadable ${data.rejected.count===1?'detection':'detections'}.`};
   const note='Both cameras are on and in step.'+(errors?` ${errors===1?'One recent error is':errors+' recent errors are'} listed below.`:'');
   if(!s.ready)return {title:'Working, but not calibrated',note,...organizer()&&{go:'Calibrate cameras',run:()=>show('align')}};
@@ -919,7 +919,7 @@ function drawVerdict(errors){
 function drawDiagnostics(){
   const s=status,lost=data.rejected?.count&&data.now-data.rejected.at<12*3600000;
   rows($('deliveryRows'),[['Camera service',data.connected?'Connected':'Offline',data.connected?'good':'attn'],
-    ...(s?[['Shots waiting to reach Fieldhouse',s.pending,s.pending>5?'attn':'']]:[]),['Shots waiting for review',pendingShots().length],
+    ...(s?[['Shots waiting to reach Quanta Tracker',s.pending,s.pending>5?'attn':'']]:[]),['Shots waiting for review',pendingShots().length],
     ...(lost?[['Unreadable detections skipped',data.rejected.count+'. Check the score by hand.','attn']]:[])]);
   const logs=[data.error,...(s?.errors||[]),...(s?.cameras||[]).map((c,j)=>c.error&&`Camera ${j+1}: ${c.error}`)].filter(Boolean);
   const key=logs.join('\n');

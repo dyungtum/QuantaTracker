@@ -1,4 +1,4 @@
-// Isolated localhost game with its own in-memory Fieldhouse and temporary Python outbox.
+// Isolated localhost game with its own in-memory Quanta Tracker and temporary Python outbox.
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {readFileSync} from 'node:fs';

@@ -8,14 +8,14 @@ let html=read('assets/demo.html').replace(/<link rel="stylesheet" href="\.\.\/as
   const css=read('assets/'+file).replace(/url\(["']?([-\w./]+)["']?\)/g,(_,path)=>
     path.startsWith('fonts/')||path==='arena.webp'&&file==='live-tracker.css'?'url('+asset(path)+')':'none');
   return '<style>'+css+'</style>';
-}).replaceAll('../assets/mark.svg',asset('mark.svg'));
+}).replaceAll('../assets/mark.svg',asset('mark.svg')).replaceAll('../assets/logo-on-dark.svg',asset('logo-on-dark.svg'));
 
 // Each module is embedded once. An import map resolves the names between them.
 const modules={},queue=['demo'];
 while(queue.length){
   const file=queue.pop();
   if(modules[file])continue;
-  let src=read('src/'+file+'.js').replaceAll("new URL('../assets/mark.svg',import.meta.url).href","'"+asset('mark.svg')+"'");
+  let src=read('src/'+file+'.js').replaceAll("new URL('../assets/logo-on-dark.svg',import.meta.url).href","'"+asset('logo-on-dark.svg')+"'");
   if(file==='identity'){
     if(!src.includes('./assets/${club}.svg'))throw Error('Team art hook moved');
     src='const embedded='+JSON.stringify({bolt:asset('bolt.svg'),summit:asset('summit.svg')})+';\n'+

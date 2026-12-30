@@ -290,7 +290,7 @@ async function check(browser, { name, width, height, colorScheme }) {
   await page.locator('.tcard', { hasText: event }).locator('[data-act=tOpen]').click();
   await openTab('door');
   await present(codes[1], 'Wrong event');
-  assert.match(await page.innerText('.dres'), /Fieldhouse Hoops Classic/);
+  assert.match(await page.innerText('.dres'), /Quanta Hoops Classic/);
   // The Tournaments tab always leads back to the list.
   await page.click('.top [data-act=tab][data-id=tours]');
   await page.locator('.tcard', { hasText: event }).waitFor();

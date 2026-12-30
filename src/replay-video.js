@@ -1,5 +1,6 @@
 // Shared compositor for Gamecast, the standalone demo and silent video exports.
 // Live playback draws the picture and its callouts. Exports add the broadcast graphics.
+import { drawLogo } from './logo.js';
 import {createScene} from './replay-scene.js';
 import {crest} from './identity.js';
 
@@ -13,7 +14,7 @@ export const resultText=p=>(p.made?'Made ':'Missed ')+shotName[p.value];
 function palette(){
   const styles=getComputedStyle(document.documentElement);
   const read=(key,fallback)=>styles.getPropertyValue('--'+key).match(/#[\da-f]{6}/i)?.[0]||fallback;
-  return {home:read('home','#2262e9'),away:read('away','#db334d'),brand:read('brand','#ff6035'),
+  return {home:read('home','#2262e9'),away:read('away','#db334d'),brand:read('brand','#e56717'),
     navy:read('stadium','#0c1628'),silver:read('on-stadium','#c1ccde')};
 }
 const art=new Map();
@@ -42,21 +43,13 @@ export function video(output,{simulation=false}={}){
     }else ctx.fillText(str,x,y);
   }
   const measure=(str,size,face='title')=>{ctx.font=font(size,face);return ctx.measureText(str).width};
-  // The bars in the Fieldhouse mark lean forward. Every plate shares that slant.
+  // The logo leans forward. Every plate shares that slant.
   function plate(x,y,w,h,fill,{left=true,right=true}={}){
     const s=h*SLANT;
     ctx.fillStyle=fill;ctx.beginPath();
     ctx.moveTo(x+(left?s:0),y);ctx.lineTo(x+w,y);ctx.lineTo(x+w-(right?s:0),y+h);ctx.lineTo(x,y+h);ctx.fill();
   }
-  function logo(x,y,h,fill=tone.brand){
-    const k=h/36;
-    ctx.fillStyle=fill;
-    for(const bar of [[10,1,44,1,37,9,8,9],[7,13,34,13,27,21,5,21],[4,25,16,25,12,25,0,36]]){
-      ctx.beginPath();
-      for(let i=0;i<bar.length;i+=2)ctx.lineTo(x+bar[i]*k,y+bar[i+1]*k);
-      ctx.fill();
-    }
-  }
+  const logo=(x,y,h,fill=tone.brand)=>drawLogo(ctx,x,y,h,fill,'#fff');
   function badge(side,x,y,size){
     const image=marks?.[side];
     if(image?.naturalWidth){ctx.drawImage(image,x,y,size,size);return}
@@ -105,11 +98,11 @@ export function video(output,{simulation=false}={}){
 
   function brandTag(x,y,k){
     const tag=simulation?'Simulation':'3D reconstruction';
-    const w=64*k+measure('FIELDHOUSE',38*k)+18*k,extra=measure(tag,20*k,'text')+44*k;
+    const w=78*k+measure('QUANTA TRACKER',38*k)+18*k,extra=measure(tag,20*k,'text')+44*k;
     plate(x,y,w+10*k,54*k,tone.navy,{left:false});
     plate(x+w,y,extra,54*k,simulation?'#fff':'#1d2c48');
     logo(x+14*k,y+15*k,24*k);
-    text('FIELDHOUSE',x+54*k,y+41*k,38*k);
+    text('QUANTA TRACKER',x+68*k,y+41*k,38*k);
     text(tag,x+w+(extra)/2,y+34*k,20*k,{face:'text',align:'center',fill:simulation?tone.navy:'#fff'});
   }
   const before=()=>{
@@ -185,9 +178,9 @@ export function video(output,{simulation=false}={}){
     }
     ctx.globalAlpha=show;
     logo(x,y-(tall?330:250)*k,60*k);
-    text('FIELDHOUSE',x+88*k,y-(tall?281:201)*k,58*k);
+    text('QUANTA TRACKER',x+130*k,y-(tall?281:201)*k,58*k);
     if(simulation){
-      const at=x+(88+20)*k+measure('FIELDHOUSE',58*k),w2=measure('Simulation',24*k,'text')+40*k;
+      const at=x+(130+20)*k+measure('QUANTA TRACKER',58*k),w2=measure('Simulation',24*k,'text')+40*k;
       plate(at,y-(tall?325:245)*k,w2,46*k,'#fff');
       text('Simulation',at+w2/2,y-(tall?293:213)*k,24*k,{face:'text',align:'center',fill:tone.navy});
     }

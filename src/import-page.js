@@ -26,7 +26,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
     <div class="gd-heading"><h1 tabindex="-1">${title}</h1></div>${lead ? `<p class="muted import-lead">${lead}</p>` : ''}`;
 
   const panels = {
-    sourcePanel: () => `${top('Import a tournament', 'Keep running it where you do now. Fieldhouse adds the live scores and stats.')}
+    sourcePanel: () => `${top('Import a tournament', 'Keep running it where you do now. Quanta Tracker adds the live scores and stats.')}
       <ul class="rows card import-sources">${sources.map(source => `<li><button type="button" class="row-open" data-import="source" data-id="${source.id}" aria-label="${esc(source.name)}"></button>
         <span class="with-icon"><i>${icon(source.icon)}</i><span><span class="who-name">${esc(source.name)}</span><span class="sub-line">${esc(source.hint)}</span></span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>
       <p class="muted">Use something else? Save its schedule as a spreadsheet and choose Spreadsheet.</p>`,
@@ -35,7 +35,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       <section class="card import-card"><div class="import-drop"><b>${state.busy ? esc(state.busy) : '<span class="import-can-drop">Drop your file here</span>'}</b>
         <label class="pri">${icon('plus')}Choose a file<input type="file" class="vh" data-import-file="schedule" accept=".xlsx,.csv,.tsv,.txt"></label>
         <span class="muted">Excel (.xlsx) or CSV</span></div>${err('file')}
-        <h2 class="import-needs">One row for each game ${infoTip('Column names don’t have to match these. You can fix any that Fieldhouse gets wrong on the next step.', 'About the columns')}</h2>
+        <h2 class="import-needs">One row for each game ${infoTip('Column names don’t have to match these. You can fix any that Quanta Tracker gets wrong on the next step.', 'About the columns')}</h2>
         <p class="muted"><b>Needed:</b> date, home team, away team. <b>Helpful:</b> time, division, pool, gym, court and game number.</p>
         <details data-keep-open class="import-paste"><summary>Paste it instead</summary><label class="field">Copy the cells in your spreadsheet, then paste them here<textarea rows="6" data-import-paste spellcheck="false"></textarea></label>
           <button type="button" class="btn" data-import="paste">Use this schedule</button>${err('paste')}</details>
@@ -47,7 +47,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
         <span class="row-end">${state.busy && String(state.event) === String(event.id) ? `<span class="muted">${esc(state.busy)}</span>` : goIcon()}</span></li>`).join('')}</ul>` : '<section class="card"><p class="muted">There are no active tournaments on this account.</p></section>'}${err('event')}`
       : `${top(state.tour ? 'Update from Exposure Events' : 'Connect Exposure Events')}
       <form class="card import-card" data-import-form="exposure" autocomplete="off">
-        <p class="muted">In Exposure Events, open your dashboard and choose API. Copy both keys. ${infoTip('Fieldhouse uses the keys to read your schedule, then forgets them. They are never saved. It brings in team names, game times, player names and jersey numbers. Birthdays, addresses and phone numbers stay behind.', 'What happens to the keys')}</p>
+        <p class="muted">In Exposure Events, open your dashboard and choose API. Copy both keys. ${infoTip('Quanta Tracker uses the keys to read your schedule, then forgets them. They are never saved. It brings in team names, game times, player names and jersey numbers. Birthdays, addresses and phone numbers stay behind.', 'What happens to the keys')}</p>
         <label class="field">API key<input data-key="key" value="${esc(keys.key)}" autocomplete="off" autocapitalize="none" spellcheck="false"${invalid('key')}></label>${err('key')}
         <label class="field">Secret key<input data-key="secret" type="password" value="${esc(keys.secret)}" autocomplete="new-password"${invalid('secret')}></label>${err('secret')}
         ${err('connect')}
@@ -131,7 +131,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
   async function ask(input) {
     let response, value;
     try { response = await fetch('/connect/exposure', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...keys, ...input }) }); }
-    catch { throw new Error('Can’t reach Fieldhouse. Check the connection and try again.'); }
+    catch { throw new Error('Can’t reach Quanta Tracker. Check the connection and try again.'); }
     try { value = await response.json(); } catch { throw new Error('Connecting isn’t available here. Use a spreadsheet, or try the sample.'); }
     if (!response.ok) throw new Error(value.error || 'Exposure Events didn’t answer. Try again in a minute.');
     return value;
