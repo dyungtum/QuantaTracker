@@ -24,6 +24,18 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
       document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
     });
     assert.equal(await dialog.locator('.team-roster-player').count(), 6, 'the empty row is used first');
+    // Add player sits under the last player and stays in view.
+    const [last, button, foot] = await Promise.all(['.team-roster-player >> nth=-1', '[data-roster-add]', '.schedule-builder-actions'].map(part => dialog.locator(part).boundingBox()));
+    assert.ok(button.y >= last.y + last.height && button.y + button.height <= foot.y + 1);
+    // Only digits fit in a jersey box, typed or pasted.
+    const jersey = dialog.locator('[data-jersey]').last();
+    for (const [typed, kept] of [['a1 b-2c3', '12'], ['# !', ''], ['00', '00'], ['5', '5']]) {
+      await jersey.fill('');
+      await jersey.pressSequentially(typed);
+      assert.equal(await jersey.inputValue(), kept);
+    }
+    await jersey.fill('# 5');
+    assert.equal(await jersey.inputValue(), '5');
     await saved();
     assert.deepEqual((await names()).slice(0, 3), ['Lennon Cole', 'River Stone', 'Kai Moreno'], 'in jersey order');
 
