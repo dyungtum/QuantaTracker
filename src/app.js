@@ -4865,29 +4865,32 @@ function eventHome(){
   const tours=arr('tours').filter(tournamentVisible),teams=new Set(R==='player'?tours.flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
   const ours=game=>teams.has(game.home)||teams.has(game.away),results=[...over].reverse();
   // Someone with their own team sees that team first, even while other games are on.
-  const lead=live.find(ours)||next.find(ours)||results.find(ours)||live[0]||next[0]||results[0];
+  // Coaches and people with their own account only see their own games here. Everyone else's are under Games.
+  const personal=R==='player'&&!guestPreview()&&(account?.real||account?.role==='coach');
+  const lead=live.find(ours)||next.find(ours)||results.find(ours)||(personal?undefined:live[0]||next[0]||results[0]);
   const rest=[...live,...next,...results].filter(game=>game!==lead),theirs=rest.filter(ours).slice(0,3),shown=new Set([lead,...theirs]);
   // Everything else: what's on, what's next and what just finished. A heading names the day when its games share one.
   const several=new Set(all.map(game=>game.tour)).size>1,tiles=(games,enter=false,day=true)=>courtAgenda(games,'',{day,list:true,several,enter});
-  const wall=[['Also live',live],['Up next',next],['Latest scores',results]].map(([title,list])=>[title,list.filter(game=>!shown.has(game)).slice(0,3)]).filter(([,list])=>list.length);
+  const wall=personal?[]:[['Also live',live],['Up next',next],['Latest scores',results]].map(([title,list])=>[title,list.filter(game=>!shown.has(game)).slice(0,3)]).filter(([,list])=>list.length);
   const allGames=all.length>1?seeAll('games','All games'):'';
   const walls=wall.map(([title,list],i)=>{
     const days=new Set(list.map(game=>(game.when||'').slice(0,10))),[day]=days,one=day&&days.size===1&&title!=='Also live';
     return block(title+(one?` <small>${esc(nearDay(day)||dayName(day))}</small>`:''),tiles(list,false,!one),i?'':allGames);
   }).join('');
-  const phase=T=>{const status=tournamentRegistration(T);return R==='admin'?tNext(T).t:status==='open'&&!eventEnded(T)?'Registration open':T.venues?.[0]?.name||T.city||''};
+  const phase=T=>{const status=tournamentRegistration(T);return (account?.real&&T.sample?'Demo · ':'')+(R==='admin'?tNext(T).t:status==='open'&&!eventEnded(T)?'Registration open':T.venues?.[0]?.name||T.city||'')};
   const open=tours.filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
   const events=(open.length?open:tours).slice(0,3),children=(account?.children||[]).filter(id=>S.people[id]);
   const kids=children.length?block('My player',`<ul class="rows card">${children.slice(0,1).map(id=>`<li><button type="button" class="row-open" data-act="tab" data-id="playerHistory" aria-label="Open ${esc(nm(id))}’s history"></button>
       <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">Games, stats and shots</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`):'';
   return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
     ${lead?leadGame(lead,ours(lead)):''}
-    ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}${kids}
+    ${personal&&!lead&&mySquads().length?`<section class="card empty no-games"><h2>No games yet</h2><p class="muted">${teams.size?'Your games show up here once the schedule is ready.':'Enter a tournament and your games show up here.'}</p>${teams.size?'':'<button class="pri" type="button" data-act="tab" data-id="tours">Find a tournament</button>'}</section>`:''}
+    ${canFollow()&&!(personal&&account.role==='coach')&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}${kids}
     ${offish()&&late.length?block('Needs a result',tiles(late.slice(0,3),true)):''}
     ${theirs.length?block(teams.size===1?`More ${esc(S.teams[[...teams][0]].name)} games`:'More of your teams’ games',tiles(theirs)):''}
     ${walls}
     ${events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''}
-    ${lead||events.length?'':`<section class="card empty"><h2>No games yet</h2><p class="muted">Games and tournaments show up here once they’re scheduled.</p>${R==='admin'?`<button class="pri" data-act="tNew">${newTourLabel()}</button>`:''}</section>`}
+    ${lead||events.length||personal&&mySquads().length?'':`<section class="card empty"><h2>No games yet</h2><p class="muted">Games and tournaments show up here once they’re scheduled.</p>${R==='admin'?`<button class="pri" data-act="tNew">${newTourLabel()}</button>`:''}</section>`}
   </div>`;
 }
 /* Every tournament game on one page: what's on and coming up, or what's finished. */

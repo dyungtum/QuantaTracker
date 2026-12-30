@@ -55,6 +55,12 @@ const fake = who => `export const available=true,ready=Promise.resolve(),unreach
   await save(laptop);
   assert.deepEqual((await names(laptop)).sort(), ['From Laptop', 'From Phone', 'River Stone'], 'both changes are kept');
 
+  // Home holds this coach's own games, and none of the sample ones.
+  await laptop.goto(base);
+  await laptop.getByRole('heading', { name: 'No games yet' }).waitFor();
+  assert.equal(await laptop.locator('.lead-game').count(), 0);
+  assert.doesNotMatch(await laptop.locator('#main').innerText(), /Up next|Latest scores|Cedar Wolves/);
+
   await laptop.goto(base + '?event=demo-river-city');
   await laptop.locator('[data-act=tRegister]').first().click();
   assert.equal(await laptop.locator('[name=name]').inputValue(), 'Lake Hawks');
