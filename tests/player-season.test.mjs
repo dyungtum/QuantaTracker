@@ -89,3 +89,10 @@ test('each shot lands in one area, on the shooter’s own side at either basket'
   assert.ok(Object.keys(found).every(key => areas[key]));
   assert.ok(heat(shots).every(cell => cell.heat > 0 && cell.heat <= 1));
 });
+test('the arrows lead back to all games, and the chosen view stays', () => {
+  const page = playerPage({ records: world(), esc: String, infoTip: () => '', day: String, visible: () => true, canOpen: () => true, canReplay: () => true });
+  const step = (state, way) => page.view({ team: 'a1', id: 'p1', ...state }).match(new RegExp(`shot-step ${way}" data-act="playerGame" data-id="([^"]*)"[^>]*?( disabled)?>`)).slice(1);
+  assert.deepEqual([step({}, 'older'), step({}, 'newer')], [['g1', undefined], ['', ' disabled']]);
+  assert.deepEqual([step({ game: 'g1' }, 'older'), step({ game: 'g1' }, 'newer')], [['g2', undefined], ['', undefined]]);
+  assert.deepEqual([step({ game: 'g2' }, 'older'), step({ game: 'g2' }, 'newer')], [['', ' disabled'], ['g1', undefined]]);
+});

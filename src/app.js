@@ -2326,8 +2326,7 @@ const A={
     ctx.tp=S.teams[person.team]?.tour||'';ctx.tt='';ctx.tdiv='';A.tStatTeam({id:person.team});
   },
   playerGame:({id,b:way})=>{
-    // The view is chosen again, because one game reads best as shots and a season as a heat map.
-    person={...person,game:person.game===id?'':id,view:''};render();saveCurrentView();
+    person={...person,game:person.game===id?'':id};render();saveCurrentView();
     if(way){const step=$('.shot-step.'+way);(step?.disabled?$('#player-pick'):step)?.focus({preventScroll:true});return;}
     // From a season high, the game's shots may be off the screen.
     const shots=$('.player-shooting-block');
@@ -7689,7 +7688,7 @@ addEventListener('popstate',event=>{
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
 });
 document.addEventListener('change',({target})=>{
-  const change={playerSeason:{season:target.value,game:'',view:''},playerPick:{game:target.value,view:''}}[target.dataset?.ctl];
+  const change={playerSeason:{season:target.value,game:''},playerPick:{game:target.value}}[target.dataset?.ctl];
   if(change){person={...person,...change};render();saveCurrentView()}
 });
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='q'){ctx.q=e.target.value;queue()}});
