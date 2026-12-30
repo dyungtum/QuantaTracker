@@ -861,3 +861,23 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
   .player-line { gap: 4px 16px; min-height: 82px; align-content: start; } .player-line small { margin-left: 0; } .player-line .btn { margin-left: auto; }
   .player-page .block-head:has(.seg) { flex-wrap: wrap; }
 }
+
+/* ---------- My teams: a coach's rosters ---------- */
+.squads { display: grid; gap: 28px; }
+.squad .team-band { padding: 22px 28px; }
+.squad-body { display: grid; gap: 28px 44px; padding: 22px 28px 26px; background: var(--card); color: var(--ink); }
+.squad-body > section { min-width: 0; }
+.squad-body .block-head { align-items: center; min-height: 44px; margin: 0; }
+.squad-body h3 { margin: 0; font-size: 20px; }
+.squad-body .coach-roster { columns: 2; column-gap: 40px; }
+.squad-body .coach-roster > li { break-inside: avoid; }
+.squad-body .rows + .btn, .squad-body p + .btn { margin-top: 14px; }
+.keep-roster { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.keep-roster small { display: block; margin-top: 2px; color: var(--mut); font-weight: 400; }
+@media (min-width: 900px) { .squad-body { grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); } }
+@media (max-width: 680px) { .squad .team-band { padding: 18px 16px; } .squad-body { padding: 16px 16px 20px; } .squad-body .coach-roster { columns: 1; } }
+.roster-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.roster-summary p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
+.roster-summary .btn { flex: none; }
+.team-roster-editor.folded > :not(.roster-summary), .team-roster-editor.folded + .keep-roster { display: none; }
+.team-form .two > label:has([name="squad"]) { grid-column: 1 / -1; }

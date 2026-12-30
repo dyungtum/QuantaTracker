@@ -131,7 +131,7 @@ There are four patterns. Don't add a fifth.
 - **Home** answers "what matters now?" The stage shows the live or next game with the one main button. Below it: the teams someone follows (or a row of crests to pick from), three games under Up next, three under Latest scores, and the tournaments as posters.
 - **On a phone the top bar carries the page's name** (`nameBar()` in `src/app.js`), so the page doesn't spend a line on it. The bottom bar is light and the current place has a filled orange icon.
 - **A page inside a place keeps that place lit.** A game sits inside Games, so Games stays underlined and the page has a "‹ Games" link at the top. Tapping a place always opens its list, not the last thing you had open there.
-- **Setup and records live in the account menu:** Staff, Settings and Player history. They are pages people need now and then, so they don't take a place in the bar.
+- **Setup and records live in the account menu:** My teams, Staff, Settings and Player history. They are pages people need now and then, so they don't take a place in the bar.
 - **Games are listed by day.** The day is the heading (Tomorrow, then the date), so a card only says the time and the court.
 - Two views of the same list are a `.seg` beside the page title, such as Schedule and Results, or Schedule and Standings.
 - An event introduces itself with artwork, dates and sign-up buttons on its first tab and Event info. On the other tabs the header shrinks to the name (`.tour-heading.compact`).
@@ -205,7 +205,8 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **The footer** (`siteFoot()` in `src/app.js`) is for computers only: the mark, the same places as the bar, and the line that says teams and games are samples. It sits at the bottom of short pages.
 - **League cards** show the name, the sport and size, the crests of its teams and its stage.
 - **A ticket** (`.event-band`) starts with the event's photo and tears off at a dashed line. Checkout and the ticket in the wallet share it.
-- **Registering a team** shows its crest and color while the name is typed (`.crest-preview`).
+- **Registering a team** shows its crest and color while the name is typed (`.crest-preview`). A coach with saved teams picks one first and everything fills in. Its roster is one line (`.roster-summary`) with an Edit roster button.
+- **My teams** (`V.squads` in `src/app.js`) holds a coach's rosters: the team band, the players in jersey order, and the tournaments that use them. A roster is typed once and changed in one place. Every tournament that isn't over follows it.
 - **The account menu** drops down from its button on a computer, and comes up from the bottom on a phone.
 - A list under the heading Final doesn't say "Final" on every card. The time takes that place.
 - A table that would hold only dashes isn't shown. Before a team has recorded plays, its Players card is the roster.

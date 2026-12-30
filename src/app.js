@@ -8,7 +8,8 @@ import { arenaMark, crest, icon, matchColors, setTeamNames, nameColors } from '.
 import { stageMatch } from './stage.js';
 import { moreMenu } from './menu.js';
 import { calm, enter, fadeAway, slide, tick } from './motion.js';
-import { collections, openPrototypeStore } from './prototype-store.js';
+import { localCollections, openPrototypeStore } from './prototype-store.js';
+import { cleanRoster, readRoster, rosterIssue, saveSquad } from './rosters.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
 import { playerPage } from './player-page.js';
@@ -30,7 +31,7 @@ const rid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slic
 const list=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
 const byWhen=(a,b)=>(a.when||'').localeCompare(b.when||'');
 
-const S=Object.fromEntries(collections.map(name=>[name,{}]));
+const S=Object.fromEntries(localCollections.map(name=>[name,{}]));
 setTeamNames(id=>S.teams[id]?.name||'');
 const preferenceKey='quantatracker-prototype-ui';
 const draftKey='quantatracker-prototype-draft';
@@ -110,7 +111,7 @@ const remember=()=>{
 
 const hidSample=(c,x)=>x.sample||((c==='teams'||c==='games'||c==='fa')&&S.leagues[x.league]?.sample)||(c==='incidents'&&S.games[x.game]?.sample);
 const md=()=>account?.role==='organizer'?S.settings.org?.mode||'tour':account?.workspace||'tour';
-const localGuestEvent=(demo,id)=>demo?.role==='guest'&&Boolean(S.tours[id])&&!store?.hasPublishedTournament(id);
+const localGuestEvent=(demo,id)=>['guest','coach'].includes(demo?.role)&&Boolean(S.tours[id])&&!store?.hasPublishedTournament(id);
 function guestInvitation(id,params=new URL(location.href).searchParams){
   const event=S.tours[id];
   return !account&&params.get('event')===id&&params.get('demo')==='guest'&&event&&!event.archive&&!store.hasPublishedTournament(id)?event:null;
@@ -213,7 +214,7 @@ function checkGameSheetEdit(game,{leagues,tours,roles}){
 const guestPreview=()=>account?.role==='organizer'&&viewAs==='player';
 function gameDayAccount(selected=account){
   if(selected===account&&guestPreview())return {...account,role:'guest',tournaments:Object.keys(S.tours)};
-  if(selected?.role!=='guest')return selected;
+  if(!['guest','coach'].includes(selected?.role))return selected;
   const events=new Set(selected.tournaments);
   for(const team of Object.values(S.teams))if(team.tour&&team.coach===selected.id)events.add(team.tour);
   for(const ticket of Object.values(S.tix))if(ticket.buyer===selected.id)events.add(ticket.tour);
@@ -762,6 +763,7 @@ const gamesPlace=()=>places()[1][0];
 function accountPages(){
   const R=role(),league=leagueSpace();
   return [
+    ...(keepsSquads()?[['squads','My teams','people','Your rosters, ready for any tournament']]:[]),
     ...(account?.children?.length?[['playerHistory','Player history','stats','Every game your player has been in']]:[]),
     ...(hosted||!account?[]:R==='admin'?[...(league?[]:[['staff','Staff','people','Who can keep score and check people in']]),['wset','Settings','gear','Your organization, backups and samples']]:
       R==='official'&&!league&&viewAs?[['work','My games','whistle','Games you’re assigned to']]:[]),
@@ -1389,9 +1391,9 @@ function changeAccount(next){
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
 }
 
-const roleIcons={scorekeeper:'court', guest:'ticket', organizer:'trophy', parent:'family', player:'user', official:'whistle'};
+const roleIcons={scorekeeper:'court', guest:'ticket', coach:'whistle', organizer:'trophy', parent:'family', player:'user', official:'whistle'};
 const roleHints={
-  guest:'Box scores and play-by-play', parent:'Your player’s games and stats',
+  guest:'Box scores and play-by-play', coach:'Your rosters, sign-ups and games', parent:'Your player’s games and stats',
   organizer:'Registration, schedules and staff', scorekeeper:'Live scoring and ticket check-in',
   official:'Assignments and game sheets', player:'Teams and league registration',
 };
@@ -4189,6 +4191,7 @@ function sampleRemovals(current){
     teams:Object.values(current.teams).filter(attached),
     people:sample('people').filter(player=>leagueIds.has(player.league)&&!retainedPlayers.has(player.id)),
     tix:Object.values(current.tix).filter(attached),
+    squads:sample('squads'),
     sports:sample('sports').filter(sport=>!usedSports.has(sport.id)),
     incidents:Object.values(current.incidents).filter(incident=>gameIds.has(incident.game)),
     fa:Object.values(current.fa).filter(agent=>leagueIds.has(agent.league)),
@@ -4196,7 +4199,7 @@ function sampleRemovals(current){
   return Object.fromEntries(Object.entries(removals).filter(([,items])=>items.length)
     .map(([name,items])=>[name,Object.fromEntries(items.map(record=>[record.id,null]))]));
 }
-const clearSample=()=>store.editCollections(['games','leagues','tours','teams','people','tix','sports','incidents','fa'],sampleRemovals);
+const clearSample=()=>store.editCollections(['games','leagues','tours','teams','people','tix','sports','incidents','fa','squads'],sampleRemovals);
 
 /* ---------- tournaments ----------
    A tournament (collection "tours") is a weekend event. Each division is stored as a league with a `tour` field,
@@ -4619,7 +4622,7 @@ function planTour(T,divs,teams,o={}){
 
 /* ----- views ----- */
 const canPurchase=()=>role()==='player'&&!guestPreview();
-const canBuyAs=(demo,tournament)=>['guest','parent'].includes(demo.role)&&
+const canBuyAs=(demo,tournament)=>['guest','coach','parent'].includes(demo.role)&&
   (canSeeTournamentStats(demo,tournament)||localGuestEvent(demo,tournament));
 const canStartPurchase=tournament=>guestPreview()||
   (account?canPurchase()&&canBuyAs(account,tournament):store.hasPublishedTournament(tournament));
@@ -4812,7 +4815,7 @@ function eventHome(){
       <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">Games, stats and shots</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`):'';
   return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
     ${lead?leadGame(lead,ours(lead)):''}
-    ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${followingCard()}${kids}
+    ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}${kids}
     ${offish()&&late.length?block('Needs a result',tiles(late.slice(0,3),true)):''}
     ${theirs.length?block(teams.size===1?`More ${esc(S.teams[[...teams][0]].name)} games`:'More of your teams’ games',tiles(theirs)):''}
     ${walls}
@@ -5397,7 +5400,7 @@ function tTeamsCoach(T){const mine=tTeams(T.id).filter(mineT);
       <p class="muted">${[esc(L?.name||''),t.pool?'Pool '+esc(t.pool):'',t.club?esc(t.club):''].filter(Boolean).join(' · ')}</p></header>
     ${fee&&due>0?`<div class="next"><div><b>${money(due)} entry fee due</b><span class="muted">${paidSoFar>0?`${money(paidSoFar)} of ${money(fee)} paid. `:''}Your spot is held.</span></div>${guestPreview()?'':`<button class="pri" data-act="tPay" data-id="${id}">Pay ${money(due)}<span class="vh"> entry fee balance for ${name}</span></button>`}</div>`:''}
     <div class="coach-cols"><div class="schedule-list" data-tour-coach="${esc(T.id)}"><h3>Games</h3>${gs.length?agendaByDate(gs):'<p class="muted">Games show up here once the director builds the schedule.</p>'}</div>
-    <div><div class="row sp"><h3>Roster</h3>${edit}</div>${(t.roster||[]).length?`<ol class="coach-roster">${t.roster.map(p=>`<li><b>${esc(p.num||'–')}</b><span>${esc(p.name)}</span></li>`).join('')}</ol>`:'<p class="muted">No players yet. Add names and jersey numbers so live stats credit the right player.</p>'}
+    <div><div class="row sp"><h3>Roster</h3>${edit}</div>${(t.roster||[]).length?`<ol class="coach-roster">${byNumber(t.roster).map(p=>`<li><b>${esc(p.num||'–')}</b><span>${esc(p.name)}</span></li>`).join('')}</ol>`:'<p class="muted">No players yet. Add names and jersey numbers so live stats credit the right player.</p>'}
     ${fee&&due<=0&&paidSoFar>0?`<p class="muted coach-paid">Entry fee paid in full${hosted?'':' (demo)'}: ${money(paidSoFar)}</p>`:''}</div></div></section>`}).join('')}
 // The director's first screen: what needs attention, what is live, what is next. The event's details fold away below.
 function tOverview(T,games,next){
@@ -5955,11 +5958,13 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
   draw()}
 
 /* ----- registration, payment, teams ----- */
-function rosterEditor(sheet,players,{fresh=false,onChange=()=>{}}={}){
+// `fresh` starts with empty rows to fill. Rows left empty are dropped, and Enter moves down the list.
+// `folded` shows a saved roster as one line until someone wants to change it.
+function rosterEditor(sheet,players,{fresh=false,folded=false,onChange=()=>{}}={}){
   const section=document.createElement('section');
   section.className='team-roster-editor';
   section.innerHTML=`<div class="row sp"><h4>Roster</h4><button class="btn sm" type="button" data-roster-add>Add player</button></div>
-    <p class="muted">${fresh?'One row per player. Add the jersey number if you know it; live stats credit players by number. Press Enter to move to the next box.':'Edit a row to keep that player’s history. Remove the row and add a player to replace them.'}</p>
+    <p class="muted">${fresh?'Live stats credit players by jersey number. You can paste a whole list into any box.':'Edit a row to keep that player’s history. Remove the row and add a player to replace them.'}</p>
     <div class="team-roster-rows"></div><p class="muted" data-roster-empty>No players on this roster.</p>`;
   sheet.querySelector('#f .two').after(section);
   const rows=section.querySelector('.team-roster-rows'),empty=section.querySelector('[data-roster-empty]');
@@ -5985,6 +5990,29 @@ function rosterEditor(sheet,players,{fresh=false,onChange=()=>{}}={}){
     return row;
   };
   players.forEach(append);
+  if(folded){
+    const summary=document.createElement('div');
+    summary.className='roster-summary';
+    summary.innerHTML=`<div><h4>Roster</h4><p class="muted">${esc(players.map(({name,number})=>[number&&`#${number}`,name].filter(Boolean).join(' ')).join(', '))}</p></div><button class="btn sm" type="button" data-roster-unfold>Edit roster</button>`;
+    section.classList.add('folded');
+    section.prepend(summary);
+    summary.querySelector('button').onclick=()=>{section.classList.remove('folded');summary.remove();rows.querySelector('input').focus()};
+  }
+  // A list copied from a spreadsheet or a message fills one row per player, using up empty rows first.
+  rows.addEventListener('paste',event=>{
+    const text=event.clipboardData?.getData('text/plain')||'',list=/\n/.test(text.trim())?readRoster(text):[];
+    if(list.length<2||!event.target.matches('input'))return;
+    event.preventDefault();
+    const blank=[...rows.children].filter(row=>[...row.querySelectorAll('input')].every(input=>!input.value.trim()));
+    for(const {num,name} of list){
+      const row=blank.shift()||append();
+      row.querySelector('[data-jersey]').value=num;
+      row.querySelector('[data-player-name]').value=name;
+    }
+    announce(`${plural(list.length,'player')} added.`);
+    rows.lastElementChild.querySelector('[data-player-name]').focus();
+    onChange();
+  });
   add.onclick=()=>{append().querySelector(fresh?'[data-jersey]':'[data-player-name]').focus();onChange();};
   rows.addEventListener('input',()=>onChange());
   if(fresh)rows.addEventListener('keydown',event=>{
@@ -6001,6 +6029,91 @@ function rosterEditor(sheet,players,{fresh=false,onChange=()=>{}}={}){
     num:row.querySelector('[data-jersey]').value.trim(),
     name:row.querySelector('[data-player-name]').value.trim(),
   })).filter(player=>!fresh||player.num||player.name);
+}
+
+// The first problem in a roster, and the box to fix it in.
+function rosterProblem(sheet,roster){
+  const issue=rosterIssue(roster);
+  if(issue)sheet.querySelector('[data-roster-unfold]')?.click();
+  return issue&&{message:issue.message,control:sheet.querySelector(`[data-player-id="${CSS.escape(issue.player.playerId)}"] ${issue.field==='name'?'[data-player-name]':'[data-jersey]'}`)};
+}
+// Players in jersey order, with the ones who have no number yet at the end.
+const byNumber=roster=>[...roster||[]].sort((a,b)=>(a.num===''||a.num==null?999:+a.num)-(b.num===''||b.num==null?999:+b.num));
+const emptyRows=count=>Array.from({length:Math.max(0,count)},()=>({}));
+
+/* ----- a coach's own teams: one roster, used by every tournament they enter ----- */
+const mySquads=()=>Object.values(S.squads).filter(squad=>squad.coach===me).sort((a,b)=>a.name.localeCompare(b.name));
+// Coaches always have the page. Anyone else gets it once they have saved a team.
+const keepsSquads=()=>!hosted&&Boolean(account)&&role()==='player'&&!guestPreview()&&!leagueSpace()&&(account.role==='coach'||mySquads().length>0);
+const squadEntries=id=>Object.values(S.teams).filter(team=>team.squad===id&&team.coach===me&&S.tours[team.tour]&&!S.tours[team.tour].archive)
+  .sort((a,b)=>(S.tours[b.tour].start||'').localeCompare(S.tours[a.tour].start||''));
+const takesRoster=tours=>team=>{const event=tours[team.tour];return Boolean(event)&&!event.archive&&event.status!=='complete'&&!eventEnded(event)};
+const blankedNote=names=>names.length?` Add a new number for ${andList(names)} there. Theirs was taken.`:'';
+const saveSquadRecords=(records,options)=>saveSquad(records,{coach:me,at:nowS(),open:takesRoster(records.tours),...options});
+function squadsCard(){
+  if(!keepsSquads())return '';
+  const squads=mySquads();
+  if(!squads.length)return `<section class="card empty"><h2>Add your team once</h2><p class="muted">Its roster fills in every tournament you enter.</p><button class="pri" type="button" data-act="squadNew">Add your team</button></section>`;
+  return block('My teams',`<ul class="rows card">${squads.map(squad=>`<li><button type="button" class="row-open" data-act="tab" data-id="squads" aria-label="Open ${esc(squad.name)}’s roster"></button>
+    <span class="with-crest">${crest(squad.id,squad.name)}<span><span class="who-name">${esc(squad.name)}</span><span class="sub-line">${squad.roster.length?plural(squad.roster.length,'player'):'No players yet'}</span></span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`);
+}
+V.squads=()=>{
+  const squads=mySquads(),canEnter=arr('tours').some(T=>tournamentVisible(T)&&tournamentRegistration(T)==='open'&&canStartPurchase(T.id));
+  const add=`<button class="${squads.length?'btn':'pri'}" type="button" data-act="squadNew">${icon('plus')}Add team</button>`;
+  const cards=squads.map(squad=>{
+    const id=esc(squad.id),name=esc(squad.name),entries=squadEntries(squad.id),open=entries.filter(takesRoster(S.tours));
+    const roster=byNumber(squad.roster);
+    return `<section class="team-hero squad" aria-labelledby="squad-${id}"><header class="team-band" style="${nameColors(squad.name)}"><div class="team-dialog-head">${crest(squad.id,squad.name)}<div><h2 id="squad-${id}">${name}</h2><p>${[squad.club?esc(squad.club):'',plural(roster.length,'player')].filter(Boolean).join(' · ')}</p></div></div></header>
+      <div class="squad-body"><section><header class="block-head"><h3>Roster</h3><span class="row"><button class="btn sm" type="button" data-act="squadEdit" data-id="${id}">Edit roster<span class="vh"> for ${name}</span></button>${moreMenu([{act:'squadDelete',id:squad.id,icon:'close',label:'Delete team',danger:true}],{name:`More actions for ${squad.name}`,look:'ghost sm'})}</span></header>
+        ${roster.length?`<ol class="coach-roster">${roster.map(player=>`<li><b>${esc(player.num||'–')}</b><span>${esc(player.name)}</span></li>`).join('')}</ol>`:'<p class="muted">No players yet. Add them once and they’re ready for every tournament.</p>'}</section>
+      <section><header class="block-head"><h3>Tournaments${infoTip('Changes you make here reach every tournament that isn’t over. Players who already played in one stay on its roster.','How rosters carry over')}</h3></header>
+        ${entries.length?`<ul class="rows">${entries.map(team=>{const T=S.tours[team.tour];return `<li><button type="button" class="row-open" data-act="squadEntry" data-id="${esc(T.id)}" aria-label="Open ${esc(T.name)}"></button><span><span class="who-name">${esc(T.name)}</span><span class="sub-line">${esc(tRange(T))}${open.includes(team)?'':' · Finished'}</span></span><span class="row-end">${goIcon()}</span></li>`}).join('')}</ul>`:'<p class="muted">Not in a tournament yet.</p>'}
+        ${canEnter?`<button class="btn" type="button" data-act="tab" data-id="tours">Find a tournament</button>`:''}</section></div></section>`;
+  }).join('');
+  return `<header class="gd-heading workspace-heading"><h1 tabindex="-1">My teams</h1>${squads.length?add:''}</header>${cards?`<div class="squads">${cards}</div>`:
+    `<section class="card empty"><h2>Add your team once</h2><p class="muted">Its roster fills in every tournament you enter, so you never type it again.</p>${add}</section>`}`;
+};
+function squadForm(squad){
+  const isNew=!squad,before=cleanRoster(squad?.roster);
+  squad=squad||{};
+  let read;
+  const sheet=form(isNew?'Add your team':`Edit ${squad.name}`,[
+    {k:'name',label:'Team name',value:squad.name,req:1,ph:'Lakeside Lightning 14U'},{k:'club',label:'Club, school or city',value:squad.club,ph:'Lakeside, IL'},
+    {type:'heading',label:'Head coach',ph:'Filled in when you register.'},
+    {k:'coachName',label:'Coach name',value:squad.coachName},{k:'email',label:'Email',type:'email',value:squad.email,ph:'coach@example.com'},{k:'phone',label:'Mobile phone',type:'tel',value:squad.phone,ph:'(555) 123-4567'},
+  ],async details=>{
+    const after=read(),issue=rosterProblem(sheet,after);
+    if(issue)return issue;
+    if(mySquads().some(other=>other.id!==squad.id&&other.name.toLowerCase()===details.name.toLowerCase()))return {message:`You already have a team called ${details.name}.`,control:sheet.querySelector('[name="name"]')};
+    const id=squad.id||rid();
+    let saved;
+    await store.editCollections(['squads','teams','tours','games'],records=>{
+      if(!isNew&&!records.squads[id])throw new Error('This team was deleted in another tab.');
+      saved=saveSquadRecords(records,{id,details,before,after});
+      return {squads:saved.squads,teams:saved.teams};
+    });
+    const reached=Object.keys(saved.teams).length;
+    toast(isNew?`${details.name} saved. It’s ready for any tournament.`:`Saved.${reached?` ${plural(reached,'tournament')} updated.`:''}${blankedNote(saved.blanked)}`);
+    if(isNew&&tab!=='squads')A.tab({id:'squads'});
+  },{sub:isNew?'Save team':'Save',intro:hosted?'':'<small>Use fictional names for this demo. Teams stay in this browser.</small>',pinnedActions:true,confirmCancel:true,trackExtraFields:true,discardTitle:isNew?'Discard this team?':`Discard changes to ${squad.name}?`});
+  sheet.classList.add('team-form');
+  crestPreview(sheet,squad.id);
+  read=rosterEditor(sheet,[...byNumber(before).map(player=>({id:player.playerId,number:player.num,name:player.name})),...emptyRows(before.length?0:5)],{fresh:true});
+}
+// The crest and color a name gives, drawn while it is typed.
+function crestPreview(sheet,id){
+  const nameField=sheet.querySelector('[name="name"]'),badge=document.createElement('div');
+  badge.className='team-band crest-preview';
+  badge.setAttribute('aria-hidden','true');
+  nameField.closest('.two').before(badge);
+  const draw=()=>{
+    const name=nameField.value.trim();
+    badge.style.cssText=nameColors(name);
+    badge.innerHTML=`${crest(name&&(id||'new'),name||'Your team')}<span><b>${esc(name||'Your team')}</b><small>${name?'Your crest and color':'Type a name to see your crest'}</small></span>`;
+  };
+  nameField.addEventListener('input',draw);
+  queueMicrotask(draw);
+  return draw;
 }
 
 function unsubmittedTeamDraft(sheet,key){
@@ -6030,15 +6143,19 @@ function teamForm(T,t){
   const draftKey=isNew&&!A&&!preview?`quantatracker-registration-draft:${walletOwner()}:${T.id}`:'';
   let quotedFee=+T.fee||0,updatedFee=null;
   const feeTerms=fee=>fee?`<b>${esc(money(fee))} per team</b> · Pay now or later.`:'Entry is free.';
-  let readRoster,conflicts=[];
+  let readRoster,pickedRoster=null,conflicts=[];
+  // A coach's own registration can start from a saved team, and keeps its roster for the next one.
+  const ownsRoster=!A&&!preview&&!hosted&&Boolean(account),squads=ownsRoster&&isNew?mySquads():[];
+  const entered=new Set(squads.length?tTeams(T.id).filter(mineT).map(team=>team.squad):[]),firstSquad=squads.find(squad=>!entered.has(squad.id));
   const fields=[
+    ...(squads.length?[{k:'squad',label:'Which team?',type:'select',value:firstSquad?.id||'',options:[...squads.map(squad=>[squad.id,`${squad.name} · ${plural(squad.roster.length,'player')}`]),['','A new team']]}]:[]),
     {k:'league',label:'Division',type:'select',value:t.league||open[0].id,options:open.map(l=>[l.id,`${l.name}${l.maxTeams?` · ${spotsLeft(l)} spot${spotsLeft(l)===1?'':'s'} left`:''}`])},
     {k:'name',label:'Team name',value:t.name,req:1,ph:'Lakeside Lightning 14U'},{k:'club',label:'Club, school or city',value:t.club,ph:'Lakeside, IL'},
     {type:'heading',label:'Head coach',ph:'Contact for schedule changes.'},
     {k:'coachName',label:'Coach name',value:t.coachName??(isNew&&!A&&!preview&&me?nm(me)||'':''),req:1},{k:'email',label:'Email',type:'email',value:t.email,req:1,ph:'coach@example.com'},{k:'phone',label:'Mobile phone',type:'tel',value:t.phone,ph:'(555) 123-4567'},
     {k:'notBefore',label:'Earliest start on day one (optional)',type:'time',value:t.notBefore},
   ];
-  const labels={...Object.fromEntries(fields.filter(field=>field.k).map(field=>[field.k,field.label])),roster:'Roster'};
+  const labels={...Object.fromEntries(fields.filter(field=>field.k&&field.k!=='squad').map(field=>[field.k,field.label])),roster:'Roster'};
   const normalValue=(team,key)=>key==='roster'
     ?rosterFor(team).map(player=>({playerId:player.id,num:String(player.number??'').trim(),name:player.name.trim()}))
     :String(team[key]??'').trim();
@@ -6049,22 +6166,18 @@ function teamForm(T,t){
     sheet.querySelector('.team-roster-editor')?.remove();
     readRoster=rosterEditor(sheet,players,options);
   };
-  const sheet=form(isNew?(A?'Add team':'Register a team'):`Edit ${t.name}`,fields,async d=>{
+  const sheet=form(isNew?(A?'Add team':'Register a team'):`Edit ${t.name}`,fields,async ({squad:picked='',...d})=>{
     if(!/^\S+@\S+\.\S+$/.test(d.email))return 'Enter a valid email so the director can reach you.';
     const ro=readRoster();
-    const unnamed=ro.find(player=>!player.name);
-    if(unnamed)return {message:unnamed.num?`Add a name for jersey ${unnamed.num}.`:'Enter a name for every player.',control:sheet.querySelector(`[data-player-id="${CSS.escape(unnamed.playerId)}"] [data-player-name]`)};
-    const numbers=new Set();
-    for(const player of ro){
-      const number=String(player.num??'').trim().replace(/^0+(?=[1-9]\d*$)/,'');
-      if(!number)continue;
-      if(numbers.has(number)){
-        const control=sheet.querySelector(`[data-player-id="${CSS.escape(player.playerId)}"] [data-jersey]`);
-        return {message:`Jersey ${number} is listed twice. Give each player a unique number.`,control};
-      }
-      numbers.add(number);
-    }
+    const issue=rosterProblem(sheet,ro);
+    if(issue)return issue;
     const values={...d,roster:ro};
+    // Saving the roster for next time also updates the coach's other open tournaments.
+    const keep=ownsRoster&&sheet.querySelector('[name="keepRoster"]').checked,linked=isNew?picked:t.squad;
+    if(keep&&!S.squads[linked]&&mySquads().some(squad=>squad.name.toLowerCase()===d.name.toLowerCase()))return {control:sheet.querySelector('[name="keepRoster"]'),
+      message:`${d.name} is already in My teams. ${isNew?'Choose it at the top, or turn this off.':'Turn this off to save this tournament only.'}`};
+    const squad=S.squads[linked]?linked:keep?rid():'';
+    let carried=null;
     const id=isNew?rid():t.id,manager=walletOwner(),fee=quotedFee;
     const teamChanges=(teams,{tours,leagues,games})=>{
       const event=tours[T.id],current=teams[id];
@@ -6103,7 +6216,7 @@ function teamForm(T,t){
       const others=Object.values(teams).filter(team=>team.league===updated.league&&team.id!==id);
       if((isNew||moved)&&+division.maxTeams>0&&others.length>=+division.maxTeams)throw new Error(`${division.name} is full.`);
       if(others.some(team=>team.name.toLowerCase()===updated.name.toLowerCase()))throw new Error(`${division.name} already has a team called ${updated.name}.`);
-      if(isNew)return {[id]:{...updated,tour:T.id,coach:A?null:manager,entryFee:+event.fee||0,paid:'',pool:'',members:[],invites:[],requests:[],visibility:'private',created:nowS(),...(event.sample?{sample:true}:{})}};
+      if(isNew)return {[id]:{...updated,tour:T.id,coach:A?null:manager,...(squad?{squad}:{}),entryFee:+event.fee||0,paid:'',pool:'',members:[],invites:[],requests:[],visibility:'private',created:nowS(),...(event.sample?{sample:true}:{})}};
       const scheduled=Object.values(games).filter(game=>game.tour===event.id);
       const assignments=scheduled.filter(game=>game.home===id||game.away===id);
       if(moved&&assignments.length)throw new Error('This team is on the schedule. Rebuild the schedule before changing divisions.');
@@ -6129,8 +6242,16 @@ function teamForm(T,t){
         fee?`The coach can pay the ${money(fee)} entry fee now or later.`:'Entry is free.');
     }
     if(hosted&&!A)await store.register({tour:T.id,id,fee,form:values});
+    else if(keep)await store.editCollections(['teams','tours','leagues','games','squads'],records=>{
+      const changes=teamChanges(records.teams,records),known=records.squads[squad],{league,notBefore,...contact}=d;
+      if(!known||Object.keys(changes).length)carried=saveSquadRecords(records,{id:squad,before:isNew?pickedRoster:known?baseline.roster:null,after:ro,skip:id,
+        details:Object.fromEntries(Object.entries(contact).filter(([key,value])=>!known||value&&!known[key]))});
+      if(!isNew&&t.squad!==squad)changes[id]={...records.teams[id],...changes[id],squad};
+      return {teams:{...changes,...carried?.teams},squads:carried?.squads||{}};
+    });
     else await store.editMany('teams',teamChanges,['tours','leagues','games']);
-    if(!isNew)toast('Team saved.');
+    const reached=Object.keys(carried?.teams||{}).length;
+    if(!isNew)toast(`Team saved.${reached?` ${plural(reached,'other tournament')} updated.`:''}${blankedNote(carried?.blanked||[])}`);
     else if(A)toast(`${d.name} added.`);
     else{
       clearTeamDraft(draftKey);
@@ -6162,30 +6283,38 @@ function teamForm(T,t){
   });
   sheet.classList.add('team-form');
   sheet.classList.toggle('go',isNew&&!A);
-  const nameField=sheet.querySelector('[name="name"]'),badge=document.createElement('div');
-  badge.className='team-band crest-preview';
-  badge.setAttribute('aria-hidden','true');
-  nameField.closest('.two').before(badge);
-  const drawBadge=()=>{
-    const name=nameField.value.trim();
-    badge.style.cssText=nameColors(name);
-    badge.innerHTML=`${crest(name&&(t.id||'new'),name||'Your team')}<span><b>${esc(name||'Your team')}</b><small>${name?'Your crest and color':'Type a name to see your crest'}</small></span>`;
-  };
-  nameField.addEventListener('input',drawBadge);
-  queueMicrotask(drawBadge);
+  const drawBadge=crestPreview(sheet,t.id);
+  if(ownsRoster){
+    const box=document.createElement('label');
+    box.className='chk keep-roster';
+    box.innerHTML=`<input type="checkbox" name="keepRoster" checked> <span>${S.squads[t.squad]?'Change my roster everywhere':'Keep this roster in My teams'}<small>${!S.squads[t.squad]?'It’s ready to use in your next tournament.':'Other tournaments that aren’t over get the same changes. Turn it off for a guest player.'}</small></span>`;
+    sheet.querySelector('#f .two').after(box);
+  }
   if(isNew&&!draftKey){
-    setRoster(Array.from({length:5},()=>({})),{fresh:true});
+    setRoster(emptyRows(5),{fresh:true});
     return;
   }
   if(isNew){
     /* New registrations edit the roster in rows; a hidden field mirrors them so the unsubmitted draft keeps the roster too. */
     const mirror=Object.assign(document.createElement('input'),{type:'hidden',name:'rosterDraft'});
     sheet.querySelector('#f').append(mirror);
+    let started=false;
+    try{started=Boolean(sessionStorage.getItem(draftKey));}catch{}
     unsubmittedTeamDraft(sheet,draftKey);
     let saved=[];
     try{saved=JSON.parse(mirror.value||'[]').filter(player=>player&&(player.num||player.name));}catch{}
     const sync=()=>{mirror.value=JSON.stringify(readRoster());mirror.dispatchEvent(new Event('input',{bubbles:true}));};
-    setRoster(saved.length?saved.map(player=>({number:player.num,name:player.name})):Array.from({length:5},()=>({})),{fresh:true,onChange:sync});
+    const show=(players,folded=false)=>setRoster(players.length?players.map(player=>({id:player.playerId,number:player.num,name:player.name})):emptyRows(5),{fresh:true,folded:folded&&players.length>0,onChange:sync});
+    const pick=sheet.querySelector('[name="squad"]'),use=()=>{
+      const squad=S.squads[pick.value];
+      for(const key of ['name','club','coachName','email','phone'])sheet.querySelector(`[name="${key}"]`).value=squad?.[key]||(key==='coachName'&&squad?nm(me)||'':'');
+      pickedRoster=squad?cleanRoster(squad.roster):null;
+      show(byNumber(pickedRoster||[]),true);
+      drawBadge();sync();
+    };
+    show(saved);
+    if(pick)pick.onchange=use;
+    if(pick?.value&&!started)use();
     return;
   }
   setRoster(rosterFor(t));
@@ -7041,6 +7170,15 @@ Object.assign(A,{
     toast(`Added ${added} test ${added===1?'team':'teams'}.`);keepFocus('[data-tour-roster] h2');
   }),
   tEditTeam:d=>{const t=S.teams[d.id];teamForm(S.tours[t.tour],t)},
+  squadNew:()=>squadForm(),
+  squadEdit:({id})=>{if(S.squads[id]?.coach===me)squadForm(S.squads[id])},
+  squadEntry:({id})=>{A.tOpen({id});ctx.tt='teams';render();saveCurrentView()},
+  squadDelete:({id})=>run(async()=>{
+    const {id:_,...squad}=S.squads[id]||{};
+    if(squad.coach!==me)return;
+    await del('squads',id);
+    toast(`${squad.name} deleted. Tournaments keep their rosters.`,()=>run(()=>put('squads',id,squad)));
+  }),
   tDelTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{summary:entryPaid(S.tours[team.tour]||{},team)>0?`This team has paid ${money(entryPaid(S.tours[team.tour]||{},team))}. Arrange any refund separately.`:'',submitLabel:'Remove team'})},
   tPay:d=>payModal(d.id),
   tTeam:d=>teamDialog(d.id),
@@ -7800,6 +7938,8 @@ async function start(){
       tab='play';playTarget=params.get('play').length>8?params.get('play'):null;
     }else if(screen==='tournaments'||screen==='setup'){
       tab='tours';ctx.tp='';ctx.tt='';
+    }else if(screen==='teams'&&keepsSquads()){
+      tab='squads';
     }else if(screen==='import'){
       tab='import';importer.begin();
     }else if(screen==='history'&&account?.children?.length)tab='playerHistory';
