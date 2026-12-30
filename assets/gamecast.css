@@ -232,7 +232,7 @@
 .gd-details .gd-box{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:28px 32px}
 .gd-player-link{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .gd-player-link .ui-icon{width:13px;height:13px;margin:-2px 0 0 3px;color:var(--mut)}
-@container (max-width:420px){.gd-player-link .ui-icon{display:none}}
+@container (max-width:420px){.gd-jersey~.gd-player-link .ui-icon{display:none}}
 .gd-player-link::after{content:"";position:absolute;inset:0}
 .gd-team-stats table{border-collapse:collapse;width:100%}
 .gd-team-stats tbody tr{position:relative}

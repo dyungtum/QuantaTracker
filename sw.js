@@ -13,7 +13,7 @@ const shell = [
   'src/court.js', 'src/gamecast.js', 'src/live-tracker.js',
   'src/replays.js', 'src/replay-track.js', 'src/replay-video.js', 'src/replay-scene.js', 'src/replay-motion.js', 'src/three.js',
   'assets/gamecast.css', 'assets/live-tracker.css', 'assets/replays.css',
-  'src/tournament-stats.js', 'src/following.js', 'src/import-page.js', 'src/import-samples.js', 'src/imports.js', 'src/workbook.js', 'src/tickets.js', 'assets/vendor/jsQR.js',
+  'src/tournament-stats.js', 'src/following.js', 'src/player-page.js', 'src/player-season.js', 'src/import-page.js', 'src/import-samples.js', 'src/imports.js', 'src/workbook.js', 'src/tickets.js', 'assets/vendor/jsQR.js',
   'assets/event.css', 'assets/fieldhouse.css', 'assets/fonts/inter.woff2',
   'assets/styles.css',
   'assets/game-day.css',

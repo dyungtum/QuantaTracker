@@ -2,6 +2,7 @@ import {arena,fly,wake} from './arena.js';
 import {contactOf,court,describe,feed,jersey,legend,reels,rimLabel,rimMap,shotDistance,splits,youthCourt} from './gamecast.js';
 import {collections,openReplays,shotBook} from './replays.js';
 import { crest, icon, matchColors } from './identity.js';
+import { playerLink } from './tournament-stats.js';
 import { stageArt, stageMatch, stageStyle } from './stage.js';
 import { calm, tick } from './motion.js';
 import { canScore, canSeeTournamentStats } from './demo-auth.js';
@@ -441,6 +442,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
   }
 
   function boxScore(game) {
+    const bare = game.status !== 'live' && !scoringEvents(game).some(event => event.type === 'shot' || isStat(event.type));
     const table = teamSide => {
       const name = teamName(game[teamSide]);
       const players = playerLines(game, teamSide, roster(game, teamSide));
@@ -452,16 +454,15 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
       };
       return `<section class="gd-team-stats">
         <h3 class="team-band" style="${matchColors(game[teamSide])}">${crest(game[teamSide],name)}<span>${esc(name)}</span><strong>${esc((teamSide==='home'?game.hs:game.as) ?? '–')}</strong></h3>
-        ${players.length ? `<table aria-label="${esc(name)} box score"><thead><tr>
+        ${players.length && bare ? `<ul class="roster-chips">${players.map(p => `<li>${isNumberOnly(p.name) || !p.number ? '' : `<span class="gd-jersey">#${esc(p.number)}</span>`}${playerLink(game[teamSide], p, esc)}</li>`).join('')}</ul>` : players.length ? `<table aria-label="${esc(name)} box score"><thead><tr>
           <th scope="col">Player</th><th scope="col" class="n" aria-label="Points">PTS</th>
           <th scope="col" class="n" aria-label="Rebounds">REB</th><th scope="col" class="n" aria-label="Assists">AST</th>
           <th scope="col" class="n" aria-label="Field goals made and attempted">FG</th>
           <th scope="col" class="n" aria-label="3-pointers made and attempted">3PT</th>
           <th scope="col" class="n" aria-label="Free throws made and attempted">FT</th>
           </tr></thead><tbody>${players.map(p => {
-            const shots = recorded.some(event => event.type === 'shot' && event.playerId === p.id);
-            return `<tr data-player="${esc(p.id)}"><th scope="row">${isNumberOnly(p.name)?'':`<span class="gd-jersey" aria-hidden="true">${esc(p.number || '—')}</span>`}${p.number&&!isNumberOnly(p.name)?`<span class="vh">Number ${esc(p.number)}, </span>`:''}${shots
-              ? `<button type="button" class="gd-player-link" data-act="gdPlayerShots" data-id="${esc(p.id)}" title="See shots on the court">${esc(p.name)}${icon('right')}</button>` : esc(p.name)}</th>${line(p)}</tr>`;
+            const jersey = isNumberOnly(p.name) ? '' : `<span class="gd-jersey" aria-hidden="true">${esc(p.number || '—')}</span>${p.number ? `<span class="vh">Number ${esc(p.number)}, </span>` : ''}`;
+            return `<tr data-player="${esc(p.id)}"><th scope="row">${jersey}<button type="button" class="gd-player-link" data-act="playerOpen" data-id="${esc(p.id)}" data-b="${esc(game[teamSide])}">${esc(p.name)}${icon('right')}</button></th>${line(p)}</tr>`;
           }).join('')}</tbody><tfoot><tr><th scope="row">Team</th>${line(total)}</tr><tr class="gd-rates"><th scope="row" colspan="4"><span class="vh">Shooting percentage</span></th>${[[2, 3], [3], [1]].map(values => {
             const sum = key => values.reduce((n, points) => n + total.byValue[points][key], 0);
             return `<td class="n">${sum('attempts') ? percentage(sum('makes'), sum('attempts')) : '–'}</td>`;
@@ -474,6 +475,8 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
     const adjustments = events.some(event => event.type === 'adjustment');
     const extras = [openingPoints && 'opening points', adjustments && 'team adjustments'].filter(Boolean).join(' and ');
     const unassigned = events.some(event => event.type === 'shot' && !event.playerId);
+    if (bare) return `<p class="gd-note">No plays were recorded for this game, so there are no player stats. Choose a player to see their other games.</p>
+      <div class="gd-box">${sides.map(table).join('')}</div>`;
     return `${extras ? `<p class="gd-note">The scoreboard also includes ${extras}.</p>` : ''}
       ${unassigned ? '<p class="gd-note">Shots without a shooter count toward the team score.</p>' : ''}
       <div class="gd-box">${sides.map(table).join('')}</div>`;
@@ -1562,16 +1565,6 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
       draw();
     },
     gdCourt: ({ id }) => { courtSide = id; draw(); },
-    gdPlayerShots: ({ id }) => {
-      chartPlayer = id;
-      playPeriod = 0;
-      actions.gdSection({ id: 'plays' });
-      const chart = document.querySelector('.gc-chart');
-      if (!chart) return;
-      chart.open = true;
-      chart.scrollIntoView({ block: 'start' });
-      document.getElementById('gdChartPlayer')?.focus({ preventScroll: true });
-    },
     gdPlay: ({ id }) => { pickedPlay = id; flown = ''; draw(); },
     gdEveryPlay: () => { everyPlay = true; draw(); },
     gdShotReplay: ({ id, b }) => showReplay(id, '', b),
