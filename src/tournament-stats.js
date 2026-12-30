@@ -96,13 +96,15 @@ const percent = ({ makes, attempts }) => attempts ? `${Math.round(makes / attemp
 const fieldGoals = line => ({ makes: line.byValue[2].makes + line.byValue[3].makes, attempts: line.byValue[2].attempts + line.byValue[3].attempts });
 const oneDecimal = value => value == null ? '–' : value.toFixed(1);
 
-export function teamStatsPanel(games, teams, id, includePlayers, esc, { playerId = '', pool = '', canOpen = () => false, when = value => value, signedIn = true } = {}) {
+// A player's name, anywhere, opens their season.
+export const playerLink = (team, player, esc) => `<button class="team-link" type="button" data-act="playerOpen" data-id="${esc(player.id)}" data-b="${esc(team)}">${esc(player.name)}</button>`;
+
+export function teamStatsPanel(games, teams, id, includePlayers, esc, { pool = '', canOpen = () => false, when = value => value, signedIn = true } = {}) {
   const report = teamReport(games, teams, id, includePlayers), { team, rows, averages, shooting, players } = report;
   const [wins, losses, ties] = report.record;
   const tile = (label, value, detail = '') => `<div><dt>${label}</dt><dd>${value}</dd>${detail ? `<small>${detail}</small>` : ''}</div>`;
   const head = '<th scope="col" aria-label="Points">PTS</th><th scope="col" aria-label="Rebounds">REB</th><th scope="col" aria-label="Assists">AST</th><th scope="col" aria-label="Field goals made and attempted">FG</th><th scope="col" aria-label="Three-pointers made and attempted">3PT</th><th scope="col" aria-label="Free throws made and attempted">FT</th>';
   const line = stats => `<td><b>${stats.points}</b></td><td>${stats.rebounds}</td><td>${stats.assists}</td><td>${made(fieldGoals(stats))}</td><td>${made(stats.byValue[3])}</td><td>${made(stats.byValue[1])}</td>`;
-  const player = includePlayers && players.find(entry => entry.id === playerId);
   const result = row => row.outcome === 'live' ? `Live ${row.own}–${row.against}` : row.game.status === 'forfeit' ? `${row.outcome} by forfeit` : `${row.outcome} ${row.own}–${row.against}`;
   const opponent = row => `<span class="team-cell">${crest(row.opponent, teams[row.opponent].name)}<span>${canOpen(row.game)
     ? `<button class="team-link" type="button" data-act="gdOpen" data-id="${esc(row.game.id)}">${esc(teams[row.opponent].name)}</button>` : esc(teams[row.opponent].name)}<small>${esc(when(row.game.when))}</small></span></span>`;
@@ -111,12 +113,10 @@ export function teamStatsPanel(games, teams, id, includePlayers, esc, { playerId
     ? (signedIn ? '<p>Player stats are available to tournament participants.</p>' : '<p>Sign in with a tournament account to see player stats.</p><button class="btn" data-act="signIn">Sign in</button>')
     : !players.length ? '<p>This team has no roster yet.</p>'
     // Before any plays are recorded a table would only hold dashes, so this is the roster.
-    : !players.some(row => row.games.length) ? `<ul class="roster-chips">${players.map(row => `<li>${number(row.number, row.name)}${esc(row.name)}</li>`).join('')}</ul><p>Player stats appear once a game’s plays are recorded.</p>`
+    : !players.some(row => row.games.length) ? `<ul class="roster-chips">${players.map(row => `<li>${number(row.number, row.name)}${playerLink(id, row, esc)}</li>`).join('')}</ul><p>Player stats appear once a game’s plays are recorded.</p>`
     : `<div class="scroll"><table class="stat-table" aria-label="Player stats"><thead><tr><th scope="col">Player</th><th scope="col" aria-label="Games with recorded stats">GP</th><th scope="col" aria-label="Points per game">PPG</th>${head}</tr></thead>
-      <tbody>${players.map(row => `<tr${row.id === playerId ? ' class="on"' : ''}><th scope="row">${number(row.number, row.name)}${row.games.length ? `<button class="team-link" type="button" data-act="tStatTeam" data-id="${esc(id)}" data-b="${esc(row.id)}" aria-expanded="${row.id === playerId}">${esc(row.name)}</button>` : esc(row.name)}</th>
-        <td>${row.games.length}</td>${row.games.length ? `<td>${oneDecimal(row.points / row.games.length)}</td>${line(row)}` : '<td>–</td>'.repeat(7)}</tr>${row === player && row.games.length ? `
-        <tr class="player-log"><td colspan="9"><h3>${esc(row.name)}, game by game</h3><table aria-label="${esc(row.name)} game by game"><thead><tr><th scope="col">Opponent</th><th scope="col">Result</th>${head}</tr></thead>
-          <tbody>${row.games.map(entry => `<tr><th scope="row">${opponent(entry.row)}</th><td>${result(entry.row)}</td>${line(entry)}</tr>`).join('')}</tbody></table></td></tr>` : ''}`).join('')}</tbody></table></div>`;
+      <tbody>${players.map(row => `<tr><th scope="row">${number(row.number, row.name)}${playerLink(id, row, esc)}</th>
+        <td>${row.games.length}</td>${row.games.length ? `<td>${oneDecimal(row.points / row.games.length)}</td>${line(row)}` : '<td>–</td>'.repeat(7)}</tr>`).join('')}</tbody></table></div>`;
   // Only numbers there are. A row of dashes says nothing.
   const tiles = [...[['Points', averages.points], ['Allowed', averages.against], ['Rebounds', averages.rebounds], ['Assists', averages.assists]].map(([label, value]) => [label, oneDecimal(value), 'a game']),
     ...[['Field goals', fieldGoals(shooting)], ['3-pointers', shooting.byValue[3]], ['Free throws', shooting.byValue[1]]].map(([label, shots]) => [label, percent(shots), made(shots)])].filter(([, value]) => value !== '–');
@@ -183,7 +183,7 @@ export function statsPanel(games, teams, includePlayers, esc, signedIn, canOpen 
     ${!includePlayers?(signedIn?'<p>Player stats are available to tournament participants.</p>':'<p>Sign in with a tournament account to see player totals.</p><button class="btn" data-act="signIn">Sign in</button>'):
       !players.length?'<p>No player stats have been recorded yet.</p>':`
       <table aria-label="Recorded player totals"><thead><tr><th scope="col">Player</th><th scope="col" aria-label="Games with recorded stats">GP</th>${stats}</tr></thead>
-      <tbody>${players.map(row=>`<tr><th scope="row">${row.number!==''&&row.number!=null&&!isNumberOnly(row.name)?`<span class="gd-jersey">#${esc(row.number)}</span>`:''}<button class="team-link" type="button" data-act="tStatTeam" data-id="${esc(row.team)}" data-b="${esc(row.id)}">${esc(row.name)}</button>
+      <tbody>${players.map(row=>`<tr><th scope="row">${row.number!==''&&row.number!=null&&!isNumberOnly(row.name)?`<span class="gd-jersey">#${esc(row.number)}</span>`:''}${playerLink(row.team, row, esc)}
         <small>${crest(row.team,teams[row.team].name)}${esc(teams[row.team].name)}</small></th><td>${row.games}</td>${totals(row)}</tr>`).join('')}</tbody></table>
       <p>GP counts games with recorded player stats.${partial?' Some points have no player credit.':''}</p>`}
     </section>`;

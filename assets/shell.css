@@ -234,7 +234,10 @@ select:not([multiple], [size]) { appearance: none; padding-right: 34px !importan
 .follow-pick > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .follow-pick > small { color: var(--mut); font-size: 13px; }
 .follow-pick .ui-icon { width: 18px; color: var(--ok); }
+.follow-pick[data-act=playerOpen] .ui-icon { color: var(--mut); }
 .follow-pick[aria-pressed=true] { background: var(--bg); font-weight: 600; }
 @media (hover: hover) { .follow-pick:hover { background: var(--bg); } }
 .roster-numbers { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
-.roster-numbers b { min-width: 44px; padding: 6px 8px; border-radius: 8px; background: var(--bg); text-align: center; font: 700 18px/1.2 var(--display); }
+.roster-numbers button { min-height: 44px; border: 0; color: var(--ink); cursor: pointer; }
+@media (hover: hover) { .roster-numbers button:hover { background: var(--track); } }
+.roster-numbers :is(b, button) { min-width: 44px; padding: 6px 8px; border-radius: 8px; background: var(--bg); text-align: center; font: 700 18px/1.2 var(--display); }

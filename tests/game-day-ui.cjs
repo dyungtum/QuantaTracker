@@ -77,7 +77,7 @@ async function check(browser, width, height) {
   await page.goto(base + '?signin=parent&screen=history');
   const history = page.locator('.player-recent button');
   await history.first().waitFor();
-  assert.equal(await history.count(), 3);
+  assert.equal(await history.count(), 4);
   for (const game of await history.all()) {
     const points = await game.locator('b').textContent();
     await game.click();
