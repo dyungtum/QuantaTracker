@@ -1336,7 +1336,7 @@ V.playerHistory=gameDay.history;
 // A player's numbers are for people who can already see them on this team's box score. Games from other tournaments
 // come along, and only open for people who have access there.
 const seesPlayer=id=>{const team=S.teams[id];return Boolean(team?.tour&&S.tours[team.tour])&&!leagueSpace()&&canSeeTournamentStats(gameDayAccount(),team.tour)};
-const players=playerPage({records:S,esc,infoTip:(...args)=>infoTip(...args),day:when=>fmtDate(when?.slice(0,10)),
+const players=playerPage({records:S,esc,infoTip:(...args)=>infoTip(...args),day:when=>fmtDate(when?.slice(0,10)),when:fmtWhen,today,
   visible:game=>Boolean(S.tours[game.tour])&&(ctx.showSample!==false||!S.tours[game.tour].sample)&&gameDay.isBasketball(game),
   canOpen:game=>!S.tours[game.tour].archive&&gameDay.canOpen(game)&&canSeeTournamentStats(gameDayAccount(),game.tour),
   canReplay:game=>canSeeTournamentStats(gameDayAccount(),game.tour)});
@@ -2326,8 +2326,7 @@ const A={
     ctx.tp=S.teams[person.team]?.tour||'';ctx.tt='';ctx.tdiv='';A.tStatTeam({id:person.team});
   },
   playerGame:({id,b})=>{
-    // A bar turns off when it is chosen again. A row in the list stays chosen.
-    person={...person,game:!b&&person.game===id?'':id};render();saveCurrentView();
+    person={...person,game:id};render();saveCurrentView();
     const list=$('.shot-games ul'),on=list?.querySelector('[aria-pressed=true]');
     if(on){
       const box=list.getBoundingClientRect(),row=on.getBoundingClientRect();
@@ -2335,12 +2334,10 @@ const A={
       list.scrollLeft+=Math.min(0,row.left-box.left)+Math.max(0,row.right-box.right);
     }
     if(b==='list')return;
-    // A season high leads to that game's shots. A bar only does when they are off the screen.
-    const shots=$('.player-shooting-block');
-    if(person.game&&shots&&(b==='high'||shots.getBoundingClientRect().top>innerHeight*.75))shots.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
+    // A season high or one of the last five leads to that game's shots.
+    $('.player-shooting-block')?.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
   },
   playerShots:({id})=>{person={...person,view:id};render();saveCurrentView()},
-  playerStat:({id})=>{person={...person,stat:id};render();saveCurrentView()},
   goHome:()=>A.tab({id:places()[0][0]}),
   tab:d=>{
     if(d.id==='games')d={...d,id:gamesPlace()};

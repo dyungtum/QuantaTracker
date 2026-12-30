@@ -740,44 +740,51 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .player-hero .team-stats { justify-content: space-between; }
 .player-hero .team-stats div:first-child dd { color: var(--brand); }
 
-.player-chart { position: relative; padding: 18px clamp(14px,2vw,26px) 14px; }
-.player-mean { display: flex; align-items: center; justify-content: end; gap: 8px; margin: 0 0 6px; color: var(--mut); font-size: 14px; }
-.player-mean i { width: 20px; border-top: 2px dashed var(--mut); }
-.player-bars { --rise: 170px; position: relative; display: flex; gap: clamp(2px,1vw,14px); }
-.player-bars::before { content: ''; position: absolute; z-index: 0; inset: calc(38px + var(--rise) * (1 - var(--mean))) 0 auto; border-top: 2px dashed color-mix(in srgb, var(--mut) 60%, transparent); pointer-events: none; }
-.player-bars button { position: relative; z-index: 1; --under: var(--card); display: grid; flex: 1 1 0; justify-items: center; gap: 8px; min-width: 0; max-width: 150px; margin-inline: auto; padding: 6px 2px 8px; border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer; }
-.player-bar { display: grid; align-content: end; justify-items: center; gap: 6px; width: 100%; height: calc(var(--rise) + 32px); }
-.player-bar b { padding-inline: 6px; white-space: nowrap; border-radius: 6px; background: var(--under); font: 700 24px/1 var(--display); font-variant-numeric: tabular-nums; }
-.player-bar i { width: min(64%,54px); height: max(3px,calc(var(--rise) * var(--h))); border-radius: 6px 6px 2px 2px; background: var(--action); transition: height 260ms var(--ease), background-color 160ms; }
-.player-bars .club { width: 32px; height: 32px; margin: 0; }
-.player-bars small { max-width: 100%; overflow: hidden; color: var(--mut); font-size: 13px; line-height: 1.2; white-space: nowrap; }
-.player-bars.choosing [aria-pressed=false] .player-bar i { background: color-mix(in srgb, var(--action) 38%, var(--card)); }
-.player-bars [aria-pressed=true] { --under: color-mix(in srgb, var(--ink) 8%, var(--card)); background: var(--under); }
-.player-bars [aria-pressed=true] .player-bar i { background: var(--brand); }
-.player-bars [aria-pressed=true] small { color: var(--ink); font-weight: 600; }
-@media (hover: hover) { .player-bars button:hover { --under: color-mix(in srgb, var(--ink) 8%, var(--card)); background: var(--under); } }
+.player-hero .team-stats em { display: block; margin-top: 3px; color: white; font-size: 14px; font-style: normal; font-weight: 600; }
+.player-now { display: grid; border-top: 1px solid rgba(255,255,255,.12); }
+@media (min-width: 760px) { .player-now:has(> :nth-child(2)) { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); } .player-now > :nth-child(2) { border-left: 1px solid rgba(255,255,255,.12); } }
+.player-form { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 28px; }
+.player-form p { display: grid; gap: 3px; margin: 0; font-size: 15px; } .player-form p small { max-width: 26ch; color: #dbe3f1; font-size: 14px; line-height: 1.35; }
+.player-form > div { display: flex; gap: 4px; }
+.player-form button { --focus: white; display: grid; grid-template-rows: 1fr auto; justify-items: center; align-content: end; gap: 4px; width: 46px; padding: 6px 2px; border: 0; border-radius: 10px; background: none; color: white; cursor: pointer; }
+.player-form button b { align-self: end; font: 700 19px/1 var(--display); font-variant-numeric: tabular-nums; }
+.player-form button i { width: 22px; height: max(3px,calc(30px * var(--h))); border-radius: 4px 4px 1px 1px; background: rgba(255,255,255,.36); }
+.player-form button:last-child i { background: var(--brand); }
+.player-form button small { color: #b8c3d6; font-size: 13px; line-height: 1; } .player-form button .won { color: white; font-weight: 700; }
+.player-next { --focus: white; display: grid; grid-template-columns: 48px minmax(0,1fr) auto; align-items: center; gap: 14px; width: 100%; padding: 14px 24px; border: 0; background: none; color: white; font: 400 15px/1.3 var(--sans); text-align: left; }
+button.player-next { cursor: pointer; outline-offset: -4px; }
+.player-next .club { width: 48px; height: 48px; margin: 0; }
+.player-next > span { display: grid; gap: 2px; } .player-next b { font: 700 24px/1.05 var(--display); text-transform: uppercase; } .player-next small { color: #dbe3f1; font-size: 14px; }
+.on-now { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--brand); }
+@media (hover: hover) { :is(.player-form button, button.player-next):hover { background: rgba(255,255,255,.09); } }
 
 .player-shooting-block > .card { display: grid; gap: 18px; padding: clamp(16px,2vw,24px); }
 .player-shooting-block { scroll-margin-top: 84px; }
 .shot-side { display: grid; align-content: start; gap: 18px; min-width: 0; }
 .shot-games ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.shot-games button { display: grid; grid-template-columns: 34px minmax(0,1fr); align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 7px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 400 15px/1.25 var(--sans); text-align: left; cursor: pointer; }
-.shot-games :is(.club, i) { width: 34px; height: 34px; margin: 0; } .shot-games i { display: grid; place-items: center; border-radius: 50%; background: var(--track); }
+.shot-games p { display: flex; justify-content: space-between; margin: 0; color: var(--mut); font-size: 13px; font-weight: 600; }
+.shot-games button { position: relative; display: grid; grid-template-columns: 34px minmax(0,1fr) auto; align-items: center; gap: 5px 12px; width: 100%; min-height: 58px; padding: 7px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 400 15px/1.25 var(--sans); text-align: left; cursor: pointer; }
+.shot-games :is(.club, i:not(.points)) { width: 34px; height: 34px; margin: 0; } .shot-games i:not(.points) { display: grid; place-items: center; border-radius: 50%; background: var(--track); }
 .shot-games span { display: grid; gap: 2px; min-width: 0; } .shot-games b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .shot-games small { color: var(--mut); white-space: nowrap; }
+.shot-games strong { font: 700 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+.shot-games .points { grid-column: 2 / -1; width: calc(100% * var(--w)); min-width: 3px; height: 4px; border-radius: 4px; background: color-mix(in srgb, currentColor 34%, transparent); }
+.shot-games [aria-pressed=true] .points { background: var(--brand); }
 .shot-games [aria-pressed=true] { background: var(--action); color: var(--on-action); } .shot-games [aria-pressed=true] small { color: inherit; opacity: .8; }
-.shot-games [aria-pressed=true] i { background: color-mix(in srgb, var(--on-action) 18%, transparent); }
+.shot-games [aria-pressed=true] i:not(.points) { background: color-mix(in srgb, var(--on-action) 18%, transparent); }
 @media (hover: hover) { .shot-games [aria-pressed=false]:hover { background: var(--track); } }
 @media (max-width: 979px) {
+  .shot-games p { display: none; }
   .shot-games { min-width: 0; margin-inline: calc(-1 * clamp(16px,2vw,24px)); }
   .shot-games ul { overflow-x: auto; padding: 2px clamp(16px,2vw,24px) 6px; scrollbar-width: none; overscroll-behavior-x: contain; }
   .shot-games li { flex: none; } .shot-games button { width: auto; max-width: 250px; } .shot-games [aria-pressed=false] { background: var(--track); }
 }
 @media (min-width: 980px) {
-  .player-shooting-block > .card:has(> .shot-games) { grid-template-columns: 252px minmax(0,1fr); gap: 0 26px; }
+  .player-shooting-block > .card:has(> .shot-games) { grid-template-columns: 286px minmax(0,1fr); gap: 0 26px; }
   /* The column is as tall as the chart beside it, and scrolls when there are more games than that. */
   .shot-games { position: relative; min-height: 420px; border-right: 1px solid var(--line); }
-  .shot-games ul { position: absolute; inset: -4px 14px -4px -8px; flex-direction: column; gap: 4px; padding: 4px; overflow-y: auto; scrollbar-width: thin; }
+  .shot-games p { padding: 0 30px 0 8px; }
+  .shot-games ul { position: absolute; inset: 22px 14px -4px -8px; flex-direction: column; gap: 4px; padding: 4px; overflow-y: auto; scrollbar-width: thin; }
 }
 .player-shot-grid { display: grid; gap: 22px; align-items: center; }
 @media (min-width: 640px) { .player-shot-grid:not(.plain) { grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); gap: 30px; } }
@@ -845,15 +852,14 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .player-games .opens button::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
 .player-games .opens button:focus-visible { outline: 0; } .player-games .opens button:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (hover: hover) { .player-games .opens:hover { background: var(--track); } }
+.player-log-block .muted { margin: 14px 0 0; font-size: 14px; }
 .player-games tfoot :is(th,td) { height: 56px; border-bottom: 0; border-top: 2px solid var(--line); font-weight: 650; }
 .roster-chips .team-link { min-height: 40px; text-decoration: none; font-weight: 600; }
 @media (hover: hover) { .roster-chips .team-link:hover { text-decoration: underline; } }
 @media (max-width: 680px) {
-  .player-bars { --rise: 120px; } .player-bars .club { width: 26px; height: 26px; }
-  .player-bars::before { inset-block-start: calc(38px + 120px * (1 - var(--mean))); }
+  .player-form, .player-next { padding-inline: 16px; } .player-form { gap: 10px; } .player-form > div { gap: 2px; } .player-form button { width: 38px; }
   .player-games .wide { display: none; } .player-games :is(th,td) { padding-inline: 7px; }
   .player-hero .team-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .player-line { gap: 4px 16px; min-height: 82px; align-content: start; } .player-line small { margin-left: 0; } .player-line .btn { margin-left: auto; }
   .player-page .block-head:has(.seg) { flex-wrap: wrap; }
 }
-@media (max-width: 480px) { .player-bars:has(button:nth-child(8)) small { font-size: 0; } .player-bars:has(button:nth-child(8)) .player-bar b { padding-inline: 1px; font-size: 19px; } }

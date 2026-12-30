@@ -2,7 +2,15 @@
 // on each team they have played for. Nothing here draws anything.
 import { isStat, playerStats, rosterFor, scoringEvents, sides } from './scoring.js';
 
-const plain = text => String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// Names are compared for every teammate on every draw, so each one is only worked out once.
+const known = new Map();
+const plain = text => {
+  if (!known.has(text)) {
+    if (known.size > 5000) known.clear();
+    known.set(text, String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim());
+  }
+  return known.get(text);
+};
 // Saved names, which the screen may show as a number. They decide who is who and never leave this file.
 const entries = team => rosterFor(team).map((player, i) => ({ id: player.id, saved: plain(team.roster[i].name) }));
 const sportOf = (team, { leagues, tours }) => leagues[team.league]?.sport || tours[team.tour]?.sport || '';
@@ -70,4 +78,34 @@ export function seasonHighs(games) {
     const best = finished.reduce((top, game) => !top || game[key] >= top[key] ? game : top, null);
     return best?.[key] ? { key, value: best[key], game: best } : null;
   }).filter(Boolean);
+}
+
+const perGame = (games, key) => totalOf(games)[key] / games.length;
+// Where a player stands among teammates this season, by average. Only the top three are named, and never last place.
+export function teamRanks(records, teamId, playerId, games, visible) {
+  if (!games.length) return {};
+  const year = seasonOf(games[0].game.when);
+  const others = rosterFor(records.teams[teamId]).filter(player => player.id !== playerId)
+    .map(player => playerGames(records, teamId, player.id, visible).filter(row => seasonOf(row.game.when) === year)).filter(rows => rows.length);
+  return Object.fromEntries(['points', 'rebounds', 'assists'].map(key => {
+    const own = perGame(games, key), values = others.map(rows => perGame(rows, key));
+    const better = values.filter(value => value > own + 1e-9).length, worse = values.filter(value => value < own - 1e-9).length;
+    return [key, own && better < 3 && worse ? { place: better + 1, tied: better + worse < values.length } : null];
+  }));
+}
+// Points a game in the latest tournament against the one before it. One game is not enough to call a change.
+export function pointsTrend(games) {
+  const events = new Map();
+  for (const row of games) if (row.outcome !== 'live') events.set(row.game.tour, [...events.get(row.game.tour) || [], row]);
+  const [before, latest] = [...events.values()].sort((a, b) => String(a.at(-1).game.when).localeCompare(String(b.at(-1).game.when))).slice(-2);
+  if (!latest || before.length < 2 || latest.length < 2) return null;
+  return { change: Math.round((perGame(latest, 'points') - perGame(before, 'points')) * 10) / 10, since: before[0].game.tour };
+}
+// The game this player's team is in now, or else the next one from today on.
+export function nextGame(records, teamId, playerId, today, visible = () => true) {
+  const ids = new Set(playerTeams(records, teamId, playerId).map(entry => entry.team));
+  const coming = Object.values(records.games).filter(game => (ids.has(game.home) || ids.has(game.away)) && records.teams[game.home] && records.teams[game.away] && visible(game) &&
+    (game.status === 'live' || (!game.status || game.status === 'scheduled') && String(game.when || '').slice(0, 10) >= today))
+    .sort((a, b) => (b.status === 'live') - (a.status === 'live') || String(a.when).localeCompare(String(b.when)));
+  return coming[0] ? { game: coming[0], opponent: ids.has(coming[0].home) ? coming[0].away : coming[0].home, live: coming[0].status === 'live' } : null;
 }

@@ -2,7 +2,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hideNames } from '../src/scoring.js';
-import { playerGames, playerTeams, seasonHighs, seasonName, seasonOf, totalOf } from '../src/player-season.js';
+import { nextGame, playerGames, playerTeams, pointsTrend, seasonHighs, seasonName, seasonOf, teamRanks, totalOf } from '../src/player-season.js';
 import { areaOf, areas, byArea, heat } from '../src/shot-map.js';
 import { playerPage } from '../src/player-page.js';
 
@@ -44,7 +44,7 @@ test('two people are never added together', () => {
 });
 test('hidden names still join a season, and never reach the page', () => {
   hideNames(() => true);
-  const records = world(), page = playerPage({ records, esc: String, infoTip: () => '', day: String, visible: () => true, canOpen: () => true, canReplay: () => true });
+  const records = world(), page = playerPage({ records, esc: String, infoTip: () => '', day: String, when: String, today: () => '2026-12-05', visible: () => true, canOpen: () => true, canReplay: () => true });
   const html = page.view({ team: 'a1', id: 'p1' });
   assert.match(html, /#12/);
   assert.match(html, /data-id="g2"/);
@@ -55,7 +55,7 @@ test('seasons run September through August', () => {
   assert.equal(seasonName(2099), '2099–00');
   const records = world();
   records.games.g2.when = '2026-05-01T10:00';
-  const page = playerPage({ records, esc: String, infoTip: () => '', day: String, visible: () => true, canOpen: () => true, canReplay: () => true });
+  const page = playerPage({ records, esc: String, infoTip: () => '', day: String, when: String, today: () => '2026-12-05', visible: () => true, canOpen: () => true, canReplay: () => true });
   assert.deepEqual(page.read({ team: 'a1', id: 'p1' }).games.map(row => row.game.id), ['g1']);
   assert.deepEqual(page.read({ team: 'a1', id: 'p1', season: '2025' }).games.map(row => row.game.id), ['g2']);
 });
@@ -90,8 +90,31 @@ test('each shot lands in one area, on the shooter’s own side at either basket'
   assert.ok(heat(shots).every(cell => cell.heat > 0 && cell.heat <= 1));
 });
 test('the games beside the chart start with all games, then the latest', () => {
-  const page = playerPage({ records: world(), esc: String, infoTip: () => '', day: String, visible: () => true, canOpen: () => true, canReplay: () => true });
+  const page = playerPage({ records: world(), esc: String, infoTip: () => '', day: String, when: String, today: () => '2026-12-05', visible: () => true, canOpen: () => true, canReplay: () => true });
   const rows = state => [...page.view({ team: 'a1', id: 'p1', ...state }).matchAll(/data-id="([^"]*)" data-b="list" aria-pressed="(\w+)"/g)].map(match => match.slice(1));
   assert.deepEqual(rows({}), [['', 'true'], ['g1', 'false'], ['g2', 'false']]);
   assert.deepEqual(rows({ game: 'g2' }), [['', 'false'], ['g1', 'false'], ['g2', 'true']]);
+});
+
+test('a place on the team is named for the top three and never for last', () => {
+  const records = world(), extra = ['p3', 'p4', 'p5'].map((id, i) => player(id, String(20 + i), `Player ${id}`));
+  records.teams.a1.roster.push(...extra);
+  records.games.g1.scoring.events.push(shot(20, 'p3', 3, true), shot(21, 'p3', 3, true), shot(22, 'p4', 2, true), shot(23, 'p4', 1, true), shot(24, 'p5', 1, true));
+  const place = id => teamRanks(records, 'a1', id, playerGames(records, 'a1', id), () => true).points;
+  assert.deepEqual([place('p3'), place('p4'), place('p1'), place('p5')], [{ place: 1, tied: false }, { place: 2, tied: true }, { place: 2, tied: true }, null]);
+});
+test('a change in scoring needs two games in each tournament', () => {
+  const row = (tour, when, points) => ({ outcome: 'W', game: { tour, when }, events: [{ type: 'shot', value: points, made: true }] });
+  const rows = [row('a', '1', 2), row('a', '2', 3), row('b', '3', 3)];
+  assert.equal(pointsTrend(rows), null);
+  assert.deepEqual(pointsTrend([...rows, row('b', '4', 3)]), { change: .5, since: 'a' });
+});
+test('the next game skips the past, and a game being played comes first', () => {
+  const records = world();
+  const add = (id, when, status, home = 'a1') => { records.games[id] = { id, tour: 't1', when, home, away: 'b1', status }; };
+  add('old', '2026-12-01T09:00', 'scheduled'); add('later', '2026-12-06T09:00', 'scheduled'); add('soon', '2026-12-05T18:00', 'scheduled'); add('other', '2026-12-05T08:00', 'scheduled', 'b2');
+  const next = () => nextGame(records, 'a1', 'p1', '2026-12-05');
+  assert.deepEqual([next().game.id, next().opponent, next().live], ['soon', 'b1', false]);
+  add('on', '2026-12-05T07:00', 'live');
+  assert.deepEqual([next().game.id, next().live], ['on', true]);
 });
