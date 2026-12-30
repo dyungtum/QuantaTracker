@@ -1,6 +1,7 @@
 export const demoAccounts = [
   { id: 'demo-scorekeeper', username: 'scorekeeper', password: 'scorekeeper1', role: 'scorekeeper', label: 'Scorekeeper' },
   { id: 'demo-guest', username: 'guest', password: 'guest1', role: 'guest', label: 'Tournament guest', tournaments: ['demo-hoops-classic', 'demo-river-city'] },
+  { id: 'demo-coach', username: 'coach', password: 'coach1', role: 'coach', label: 'Coach', tournaments: ['demo-hoops-classic', 'demo-river-city'] },
   { id: 'demo-parent', username: 'parent', password: 'parent1', role: 'parent', label: 'Parent', tournaments: ['demo-hoops-classic'], children: ['demo-athlete-alex'] },
   { id: 'demo-user', username: 'organizer', password: 'organizer1', role: 'organizer', label: 'Organizer' },
   { id: 'demo-player', username: 'morgan', password: 'morgan1', role: 'player', workspace: 'im', label: 'Morgan Player' },

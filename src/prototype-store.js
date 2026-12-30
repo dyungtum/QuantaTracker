@@ -5,6 +5,8 @@ export const collections = [
 ];
 
 let databaseName = 'quantatracker-prototype-v1';
+// Saved in this browser only. The hosted server doesn't keep a coach's own teams yet.
+export const localCollections = [...collections, 'squads'];
 const seedUrl = new URL('../data/prototype.json', import.meta.url);
 const sampleReset = 'published-samples-reset';
 
@@ -163,14 +165,14 @@ export async function openPrototypeStore(onChange, onError) {
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(databaseName) : null;
   if (channel) channel.onmessage = ({ data }) => {
     if (data === sampleReset) {
-      refreshMany(collections, sampleReset).catch(onError);
+      refreshMany(localCollections, sampleReset).catch(onError);
       return;
     }
     const names = Array.isArray(data) ? data : [data];
-    if (names.length && names.every(name => collections.includes(name))) refreshMany(names).catch(onError);
+    if (names.length && names.every(name => localCollections.includes(name))) refreshMany(names).catch(onError);
   };
   try {
-    await refreshMany(collections);
+    await refreshMany(localCollections);
   } catch (error) {
     channel?.close();
     database.close();
@@ -231,7 +233,7 @@ export async function openPrototypeStore(onChange, onError) {
   }
 
   function restoreSamples() {
-    return writeChanges(collections, snapshots => {
+    return writeChanges(localCollections, snapshots => {
       const restored = {};
       for (const [name, previous] of Object.entries(snapshots)) {
         const missing = Object.keys(previous).filter(id => previous[id] === null && seed[name]?.[id]?.sample);
@@ -252,8 +254,8 @@ export async function openPrototypeStore(onChange, onError) {
     } catch {
       throw new Error('Couldn’t load the published samples. Check your connection and try again.');
     }
-    return writeChanges(collections, snapshots => {
-      const records = Object.fromEntries(collections.map(name => [name, recordsFor(name, snapshots[name])]));
+    return writeChanges(localCollections, snapshots => {
+      const records = Object.fromEntries(localCollections.map(name => [name, recordsFor(name, snapshots[name])]));
       const removed = sampleRemovals(records);
       const changes = {};
       for (const [name, previous] of Object.entries(snapshots)) {
@@ -271,7 +273,7 @@ export async function openPrototypeStore(onChange, onError) {
   return {
     get usingSavedSchedule() { return usingSavedSchedule; },
     get scheduleUpdatedAt() { return updatedAt; },
-    retrySeed: async () => refreshMany(collections, await loadSeed(database)),
+    retrySeed: async () => refreshMany(localCollections, await loadSeed(database)),
     refresh,
     refreshMany,
     restoreSamples,
