@@ -2,7 +2,7 @@
 
 [Open the app](https://quantatracker.com/) · [AWS fallback](https://quanta-tracker.amplify.app/)
 
-The Amplify Gen 3 build uses email sign-in and private PostgreSQL history for Quick Play. The static demo keeps guest games on the current device. League and tournament accounts are still demonstrations. Keep the backend configuration and migrations with the application when deploying to AWS.
+The Amplify Gen 3 build uses email sign-in and private PostgreSQL history for Quick Play. The static demo keeps guest games on the current device. Coaches and parents can create an account, and a coach's teams and rosters are stored in PostgreSQL where only that coach can read them. Tournaments, leagues and scorekeeping are still demonstrations kept in the browser. `src/cloud.js` is a stand-in for local use; the AWS build replaces it with `aws/cloud.js`. Keep the backend configuration and migrations with the application when deploying to AWS.
 
 **Style guide:** read [DESIGN.md](DESIGN.md) before designing or changing any screen. It covers the logo, colors, fonts, buttons and wording. AI assistants are sent there first by [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md).
 

@@ -207,6 +207,7 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **A ticket** (`.event-band`) starts with the event's photo and tears off at a dashed line. Checkout and the ticket in the wallet share it.
 - **Registering a team** shows its crest and color while the name is typed (`.crest-preview`). A coach with saved teams picks one first and everything fills in. Its roster is one line (`.roster-summary`) with an Edit roster button.
 - **My teams** (`V.squads` in `src/app.js`) holds a coach's rosters: the team band, the players in jersey order, and the tournaments that use them. A roster is typed once and changed in one place. Every tournament that isn't over follows it.
+- **Signing in** offers a real account first, as the one main button. The demo accounts wait below it. A new account answers one question, coach or parent.
 - **The account menu** drops down from its button on a computer, and comes up from the bottom on a phone.
 - A list under the heading Final doesn't say "Final" on every card. The time takes that place.
 - A table that would hold only dashes isn't shown. Before a team has recorded plays, its Players card is the roster.

@@ -881,3 +881,10 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .roster-summary .btn { flex: none; }
 .team-roster-editor.folded > :not(.roster-summary), .team-roster-editor.folded + .keep-roster { display: none; }
 .team-form .two > label:has([name="squad"]) { grid-column: 1 / -1; }
+
+/* ---------- Real accounts ---------- */
+.real-sign-in { margin: 16px 0 20px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.real-sign-in .pri { width: 100%; }
+.real-sign-in p { margin: 10px 0 0; font-size: 14px; }
+.account-kind { margin: 18px 0 0; padding: 0; border: 0; }
+.account-kind legend { padding: 0; font-weight: 600; }
