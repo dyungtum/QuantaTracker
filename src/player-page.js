@@ -92,7 +92,7 @@ export function playerPage({ records, esc, infoTip, day, visible, canOpen, canRe
   function highs({ games }) {
     const rows = games.length > 1 ? seasonHighs(games) : [];
     return rows.length ? `<section class="block player-highs"><header class="block-head"><h2>Season highs</h2></header>
-      <ul class="rows card">${rows.map(({ key, value, game }) => `<li class="has-open"><button type="button" class="row-open" data-act="playerGame" data-id="${esc(game.game.id)}" aria-label="${esc(`${value} ${names[key].toLowerCase()}, ${versus(game)}`)}"></button>
+      <ul class="rows card">${rows.map(({ key, value, game }) => `<li class="has-open"><button type="button" class="row-open" data-act="playerGame" data-id="${esc(game.game.id)}" data-b="high" aria-label="${esc(`${value} ${names[key].toLowerCase()}, ${versus(game)}`)}"></button>
         <strong>${value}</strong><span><span class="who-name">${names[key]}</span><span class="sub-line">${esc(versus(game))} · ${esc(day(game.game.when))}</span></span><span class="row-end">${crest(game.opponent, teamName(game.opponent))}</span></li>`).join('')}</ul></section>` : '';
   }
 
