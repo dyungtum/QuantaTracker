@@ -17,6 +17,17 @@ test('every table is locked to signed-in people and their own rows', () => {
       assert.match(policy, /auth\.uid\(\)/, table);
     }
   }
-  assert.doesNotMatch(sql, /to anon|using\s*\(true\)|disable row level security/i);
+  // Someone without an account can look up one thing: the team a coach's link is for.
+  const open = 'grant execute on function public.team_invite(text) to anon, authenticated;';
+  assert.ok(sql.includes(open));
+  assert.doesNotMatch(sql.replace(open, ''), /to anon|using\s*\(true\)|disable row level security/i);
 });
 test('migrations have names AWS accepts', () => files.forEach(file => assert.match(file, /^\d{14}_\w+\.sql$/)));
+test('a function that skips the row rules says who can call it', () => {
+  const functions = [...sql.matchAll(/create function public\.(\w+)[\s\S]*?\$\$/g)];
+  assert.ok(functions.length >= 3);
+  for (const [text, name] of functions) {
+    assert.match(text, /security definer set search_path=''/, name);
+    assert.match(sql, new RegExp(`revoke all on function [^;]*public\\.${name}\\([^;]*from public, anon, authenticated`), name);
+  }
+});

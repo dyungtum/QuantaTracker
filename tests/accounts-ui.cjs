@@ -18,7 +18,7 @@ const answer = (who, call, value) => {
 };
 const fake = who => `export const available=true,ready=Promise.resolve(),unreachable=()=>false,user=()=>({id:'${who}',email:'${who}@example.com'}),signInUrl=()=>'/',signOut=async()=>{};
   const call=(name,value)=>window.aws(name,value);
-  export const loadAccount=()=>call('loadAccount'),saveAccount=v=>call('saveAccount',v),loadTeams=()=>call('loadTeams'),saveTeam=v=>call('saveTeam',v),deleteTeam=v=>call('deleteTeam',v),loadGames=()=>call('loadGames'),addGames=v=>call('addGames',v),changeGame=v=>call('changeGame',v),deleteGame=v=>call('deleteGame',v);`;
+  export const loadAccount=()=>call('loadAccount'),saveAccount=v=>call('saveAccount',v),loadTeams=()=>call('loadTeams'),saveTeam=v=>call('saveTeam',v),deleteTeam=v=>call('deleteTeam',v),loadGames=()=>call('loadGames'),addGames=v=>call('addGames',v),changeGame=v=>call('changeGame',v),deleteGame=v=>call('deleteGame',v),loadInvites=async()=>({}),loadMembers=async()=>[],loadPlayers=async()=>[];`;
 
 (async () => {
   const browser = await chromium.launch();

@@ -866,7 +866,8 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .squads { display: grid; gap: 28px; }
 .squad .team-band { padding: 22px 28px; }
 .squad-body { display: grid; gap: 28px 44px; padding: 22px 28px 26px; background: var(--card); color: var(--ink); }
-.squad-body > section { min-width: 0; }
+.squad-body > div { display: grid; gap: 28px; align-content: start; min-width: 0; }
+.squad-body section { min-width: 0; }
 .squad-body .block-head { align-items: center; min-height: 44px; margin: 0; }
 .squad-body h3 { margin: 0; font-size: 20px; }
 .squad-body .coach-roster { columns: 2; column-gap: 40px; }
@@ -885,7 +886,7 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .season-teams { margin-bottom: 16px; max-width: 100%; overflow-x: auto; }
 @media (max-width: 680px) { .sheet [data-another] { flex: 1 1 100%; } }
 .season-us { display: grid; gap: 6px; }
-@media (min-width: 900px) { .squad-body { grid-template-columns: repeat(2,minmax(0,1fr)); } .squad-body > :first-child { grid-row: span 2; } }
+@media (min-width: 900px) { .squad-body { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 680px) { .squad .team-band { padding: 18px 16px; } .squad-body { padding: 16px 16px 20px; } .squad-body .coach-roster { columns: 1; } }
 .roster-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .roster-summary p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
@@ -900,3 +901,20 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .account-kind { margin: 18px 0 0; padding: 0; border: 0; }
 .account-kind legend { padding: 0; font-weight: 600; }
 .child-picker { margin: 0 0 16px; }
+
+/* ---------- Joining a team from the coach's link ---------- */
+.join-page { width: 100%; max-width: 620px; margin-inline: auto; }
+.join-page form { display: grid; gap: 14px; justify-items: start; }
+.join-page form > * { margin: 0; }
+.join-page .field { width: 100%; }
+.join-page .err:empty { display: none; }
+.join-body { display: grid; gap: 14px; justify-items: start; padding: 24px 28px 28px; background: var(--card); color: var(--ink); }
+.join-body > * { margin: 0; }
+.join-body > :is(.rows, form) { width: 100%; }
+.join-body .rows + * + form, .join-body .rows + form { padding-top: 20px; border-top: 1px solid var(--line); }
+.join-page .join-body h2 { margin: 0; font: 700 22px/1.2 var(--sans); letter-spacing: -.01em; text-transform: none; }
+.join-fields { display: grid; grid-template-columns: minmax(0,1fr) 140px; gap: 12px; width: 100%; }
+.join-page h1 { overflow-wrap: anywhere; }
+.join-page .team-band h1 { margin: 0; font: 700 clamp(28px,4vw,40px)/1 var(--display); letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; }
+.invite-more { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 0 -12px; }
+@media (max-width: 680px) { .join-body { padding: 18px 16px 22px; } .join-body > .pri, .join-page form .pri { width: 100%; } }
