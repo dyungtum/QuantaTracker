@@ -1,6 +1,6 @@
 // The teams a fan follows, and the one player on each they care about most. It only changes what this person sees
 // first, so it needs no approval from the team. Kept in this browser, separately for each account.
-const key = id => `fieldhouse-following:${id || 'visitor'}`;
+const key = id => `quantatracker-following:${id || 'visitor'}`;
 const clean = list => (Array.isArray(list) ? list : []).filter(item => item && typeof item.team === 'string' && item.team)
   .map(({team, player}) => ({team, player: typeof player === 'string' ? player : ''}));
 

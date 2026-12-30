@@ -9,7 +9,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {openDatabase} from '../server/accounts.mjs';
 import {transaction,read} from '../server/store.mjs';
 import {bridge,setupCamera,assign,settings,review,dashboard} from '../server/camera.mjs';
-const dir=mkdtempSync(join(tmpdir(),'fieldhouse-trial-'));
+const dir=mkdtempSync(join(tmpdir(),'quantatracker-trial-'));
 const actor={username:'test',role:'organizer'}, filename=join(dir,'test.sqlite'), outbox=join(dir,'out.sqlite');
 const python=process.env.PYTHON||'python';
 const db=openDatabase(filename),token=crypto.randomUUID();

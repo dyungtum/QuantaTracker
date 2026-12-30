@@ -11,7 +11,7 @@ async function check(){
   let browser;
   try{
     await Promise.race([once(createInterface({input:service.stdout}),'line'),once(service,'exit').then(()=>{throw Error('Practice failed to start')})]);
-    const origin='http://127.0.0.1:'+port,home=process.env.FIELDHOUSE_TEST_URL||'http://127.0.0.1:3000/';
+    const origin='http://127.0.0.1:'+port,home=process.env.QUANTATRACKER_TEST_URL||'http://127.0.0.1:3000/';
     browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-gpu','--ignore-gpu-blocklist']});
     const errors=[];
     for(const [width,height,colorScheme] of [[320,640,'light'],[390,844,'dark'],[1440,950,'light']]){
@@ -164,9 +164,9 @@ async function check(){
       await page.locator('[data-fold=rim] summary').click();
       await page.getByText('Estimated from ball tracking').waitFor();
       await act('replay','.btn').first().click();
-      await page.locator('.fh-replays').getByText(/simulat/i).first().waitFor();
+      await page.locator('.qt-replays').getByText(/simulat/i).first().waitFor();
       assert.match(await page.locator('.rp-score').innerText(),/of/);
-      await page.locator('.fh-replays [data-close]').click();
+      await page.locator('.qt-replays [data-close]').click();
       const small=await page.locator('[data-play-view] button:visible').evaluateAll(all=>all.filter(b=>{const r=b.getBoundingClientRect();return r.height<43.5||r.width<43.5}).map(b=>b.outerHTML.slice(0,90)));
       assert.deepEqual(small,[],'every button is easy to hit');
       await context.close();
@@ -201,7 +201,7 @@ async function check(){
     await page.locator('.qp-switch').click();
     await page.locator('.qp-theater').click();
     await page.locator('.rp-picture canvas').waitFor();
-    await page.locator('.fh-replays [data-close]').click();
+    await page.locator('.qt-replays [data-close]').click();
     const device=await context.newPage();
     device.on('pageerror',e=>errors.push(e.message));
     await device.goto(origin+'/device');
@@ -225,7 +225,7 @@ async function check(){
         await page.locator('[data-angle=court]:enabled').click();
         assert.equal(await page.locator('[data-angle=court]').getAttribute('aria-pressed'),'true');
         assert.equal(await page.locator('.rp-compare').isVisible(),false,'no original footage for simulation');
-        await page.locator('.fh-replays [data-close]').click();
+        await page.locator('.qt-replays [data-close]').click();
       }
     }
     await page.getByText('5 of 5',{exact:true}).waitFor();
@@ -240,7 +240,7 @@ async function check(){
     assert.match(await page.locator('.rp-who').innerText(),/Shot 4/i);
     assert.equal(await page.locator('.rp-shots').isVisible(),false);
     assert.equal(await page.locator('.rp-shots [data-clip]').count(),5);
-    await page.locator('.fh-replays [data-close]').click();
+    await page.locator('.qt-replays [data-close]').click();
     await page.waitForFunction(()=>!document.querySelector('.qp-tag'));
     assert.equal(await page.getByText('The cameras stopped counting').count(),0);
     assert.equal(await score(),before,'the scorebook never changes');

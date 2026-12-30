@@ -103,9 +103,10 @@ class RimTracking(unittest.TestCase):
 
 class Tests(unittest.TestCase):
     def test_setup_code(self):
-        reader, flat, text = cv2.QRCodeDetector(), straighten(), 'FH8K2MQ9XD4T7VBN3A'
-        for distance in (15, 20):
-            self.assertEqual(setup_codes(reader, flat, phone(text, distance)), ({text}, True))
+        reader, flat = cv2.QRCodeDetector(), straighten()
+        for text in ('QT8K2MQ9XD4T7VBN3A', 'FH8K2MQ9XD4T7VBN3A'):
+            for distance in (15, 20):
+                self.assertEqual(setup_codes(reader, flat, phone(text, distance)), ({text}, True))
         # Any other QR code in the gym is noticed and never passed on.
         self.assertEqual(setup_codes(reader, flat, phone('WIFI-GYM-PASSWORD', 18)), (set(), True))
         self.assertEqual(setup_codes(reader, flat, np.full((720, 960, 3), 90, np.uint8)), (set(), False))

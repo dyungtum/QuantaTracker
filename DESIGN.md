@@ -1,8 +1,8 @@
-# Quanta Tracker style guide
+# QuantaTracker style guide
 
 **Read all of this before you design, build or change anything people will see.** This is the one official style guide, for people and AI assistants alike. Match it instead of inventing colors, fonts or components. To change the design, change this file in the same pull request.
 
-![The Quanta Tracker style guide: logo, colors, fonts, buttons and scoreboard](docs/style-guide.png)
+![The QuantaTracker style guide: logo, colors, fonts, buttons and scoreboard](docs/style-guide.png)
 
 Where the picture and this file disagree, this file wins.
 
@@ -10,7 +10,7 @@ Where the picture and this file disagree, this file wins.
 
 | | |
 |---|---|
-| **Name** | Quanta Tracker in a sentence. QuantaTracker beside the logo, with Quanta in orange. |
+| **Name** | Write QuantaTracker as one word everywhere. In the logo, Quanta is orange. |
 | **Brand colors** | Orange `#E56717`, charcoal `#171A1F`, off-white `#F7F6F2`, silver `#ADB3B9`, white `#FFFFFF` |
 | **Game colors** | Stadium navy `#0C1628`, Home blue `#2262E9`, Away red `#DB334D` |
 | **Fonts** | Manrope 800 for headings, Barlow Condensed 700 for scores, Inter 400 and 600 for everything else |
@@ -26,7 +26,7 @@ Game night at a gym: a dark navy arena, bright orange energy, clean white cards.
 
 ## Show less first
 
-A person should know what a screen is for, and what to press, within a second. Quanta Tracker has a lot of features. Most of them wait one tap away instead of all standing on the screen at once.
+A person should know what a screen is for, and what to press, within a second. QuantaTracker has a lot of features. Most of them wait one tap away instead of all standing on the screen at once.
 
 - **One screen answers one question.** Put that answer first and biggest: the score, the next game, what needs attention.
 - **One main action, at most two others.** Anything more goes in a **More menu** (below). Things people press many times in a game, such as Make and Miss, always stay out.
@@ -41,13 +41,13 @@ A person should know what a screen is for, and what to press, within a second. Q
 
 ## Logo
 
-The QT mark stands beside QuantaTracker in one word, with Quanta in orange. In a sentence the name is two words: Quanta Tracker. In the page, use `<span class="logo"></span><span class="wordmark"><b>Quanta</b>Tracker</span>`; it follows light and dark mode by itself.
+The QT mark stands beside QuantaTracker in one word, with Quanta in orange. Use the same spelling in every sentence. In the page, use `<span class="logo"></span><span class="wordmark"><b>Quanta</b>Tracker</span>`; it follows light and dark mode by itself.
 
 **A new logo changes four files:** `assets/logo.svg`, `assets/logo-on-dark.svg`, `assets/mark.svg` (the browser tab) and `src/logo.js` (3D replays, saved videos and the camera setup). `assets/favicon.png` is the phone's home screen icon.
 
 ## Colors
 
-Use the CSS variables, never raw hex codes, so light and dark mode both work. They are all defined once, in `:root` at the top of `assets/fieldhouse.css`. `assets/styles.css` holds the shared controls that use them.
+Use the CSS variables, never raw hex codes, so light and dark mode both work. They are all defined once, in `:root` at the top of `assets/quantatracker.css`. `assets/styles.css` holds the shared controls that use them.
 
 | Name | Hex | Variable | Use it for |
 |---|---|---|---|
@@ -172,7 +172,7 @@ Keep badge text to one or two words. Most badges are neutral; save the solid col
 
 ## Keep screens short: info bubbles
 
-Quanta Tracker should look clean and professional, so screens don't carry paragraphs of explanation.
+QuantaTracker should look clean and professional, so screens don't carry paragraphs of explanation.
 - Keep the key fact on screen, as a short heading plus numbers. For example: **Not enough court time** · 19 games needed · 18 court slots · 3 won't fit.
 - Put the *why* and *how to fix it* in an **info bubble**: a small ⓘ button right after the heading. It opens on hover, keyboard focus or tap. In code: `infoTip(text, label)`.
 - One bubble per heading, a few sentences at most.

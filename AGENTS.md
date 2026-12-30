@@ -21,8 +21,8 @@ This covers screens, colors, fonts, icons, spacing, wording, emails, images, cha
 
 ## Names
 
-- The product is **Quanta Tracker**. The logo reads QuantaTracker.
-- "Fieldhouse" is the old name. It remains only inside the code, such as file names, saved-data keys and service names. Never show it to people, and don't rename those keys: saved data depends on them.
+- The product is **QuantaTracker**. The logo reads QuantaTracker.
+- Preserve compatibility with existing saved games, installed devices and service identifiers. Keep legacy names out of the interface.
 
 ## Before you open a pull request
 

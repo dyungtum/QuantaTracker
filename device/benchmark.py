@@ -9,7 +9,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-base = Path.home()/'.local/share/fieldhouse'
+base = Path.home()/'.local/share/quantatracker'
+if not base.is_dir():
+    base = Path.home()/'.local/share/fieldhouse'
 env = dict(line.split('=', 1) for line in (base/'data/unit.env').read_text().splitlines())
 
 

@@ -1,5 +1,5 @@
 /* The frame around every screen: navigation, tabs, the More menu, fold-out sections and motion.
-   Load this after the page's other styles. Colors and type come from fieldhouse.css. */
+   Load this after the page's other styles. Colors and type come from quantatracker.css. */
 :root {
   --bar: 0px;
   --ease: cubic-bezier(.2,.75,.25,1);

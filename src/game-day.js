@@ -11,7 +11,7 @@ import { ScoreConflictError, ScoreMatchupError, periodLabel, periodScores, playe
 const showcase = 'demo-hoops-classic';
 const unassignedId = '__unassigned';
 const unassignedPlayer = side => ({ id: unassignedId, side, name: 'Unassigned shooter', number: '' });
-const hosted=typeof document!=='undefined'&&!!document.querySelector('meta[name=fieldhouse-api]');
+const hosted=typeof document!=='undefined'&&!!document.querySelector('meta[name=quantatracker-api]');
 const statusLabel = { scheduled: 'Scheduled', live: hosted?'Live':'Demo live', final: 'Final', forfeit: 'Forfeit' };
 const shotLabel = { 1: 'Free throw', 2: '2-pointer', 3: '3-pointer' };
 const typeNames = { 1: 'Free throws', 2: 'Two-pointers', 3: 'Three-pointers' };
@@ -56,8 +56,8 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
   let gameId = '';
   let historicalGame = '';
   try {
-    gameId = sessionStorage.getItem('fieldhouse-selected-game') || '';
-    historicalGame = sessionStorage.getItem('fieldhouse-history-game') || '';
+    gameId = sessionStorage.getItem('quantatracker-selected-game') || '';
+    historicalGame = sessionStorage.getItem('quantatracker-history-game') || '';
   } catch {}
   let side = 'home';
   let playerId = '';
@@ -127,7 +127,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
       everyPlay = false;
       lastShooter.home = '';
       lastShooter.away = '';
-      try { sessionStorage.setItem('fieldhouse-selected-game', id); } catch {}
+      try { sessionStorage.setItem('quantatracker-selected-game', id); } catch {}
     }
   }
 
@@ -1595,7 +1595,7 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
     },
     gdHistory: ({ id, b }) => {
       historicalGame = id;
-      try { sessionStorage.setItem('fieldhouse-history-game', id); } catch {}
+      try { sessionStorage.setItem('quantatracker-history-game', id); } catch {}
       if (b !== 'recent') closeDialog();
       draw();
     },

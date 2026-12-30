@@ -1,14 +1,14 @@
 """Puts a unit without a network on the Wi-Fi a phone shows its cameras as a QR code.
 
 The code is the standard one phones already share ("WIFI:S:name;P:password;;"), so a code from the
-phone's own settings works too. Fieldhouse adds F, a hash of a key only the phone knows. The phone
+phone's own settings works too. QuantaTracker adds F, a hash of a key only the phone knows. The phone
 that showed the code can then claim a new unit without showing a second one.
 """
 import re
 import time
 
 NM = 'org.freedesktop.NetworkManager'
-PREFIX = 'Fieldhouse Wi-Fi '
+PREFIX = 'QuantaTracker Wi-Fi '
 
 
 def likely(typed, visible):

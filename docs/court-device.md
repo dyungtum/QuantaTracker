@@ -1,6 +1,8 @@
-# Fieldhouse court camera
+# QuantaTracker court camera
 
-One local Raspberry Pi hosts Fieldhouse, the staff interface, two OV5647 streams and one scorebook. A separate static preview or another Fieldhouse installation does not share this database. Use the local website for the tournament.
+Existing units keep the original storage directory and systemd unit names. For those units use the original paths and service names in the examples below. Do not move the database while the unit is running.
+
+One local Raspberry Pi hosts QuantaTracker, the staff interface, two OV5647 streams and one scorebook. A separate static preview or another QuantaTracker installation does not share this database. Use the local website for the tournament.
 
 ## First-time setup
 
@@ -24,7 +26,7 @@ A new unit does not need a monitor, a password from the installer or a mount. It
 3. Choose **At home** or **Gym or league** and name the hoop, then create its login. **Suggest one** makes a password of four words. The page then checks both cameras.
 4. Open **Devices → Add device** and scan the code with the phone or tablet at the scorer’s table. Choose **Scorekeeper** or **Organizer** first. There is no password to type.
 
-If the cameras cannot read the phone, make a setup link over SSH instead. On Windows, run `./device/claim.ps1`, which opens the link in the browser. On the unit, run `bash ~/.local/share/fieldhouse/current/device/claim.sh`. The link works once, for 30 minutes. It is also the way back in when every organizer has lost access.
+If the cameras cannot read the phone, make a setup link over SSH instead. On Windows, run `./device/claim.ps1`, which opens the link in the browser. On the unit, run `bash ~/.local/share/quantatracker/current/device/claim.sh`. The link works once, for 30 minutes. It is also the way back in when every organizer has lost access.
 
 **Devices** lists what the unit still needs, every paired device with its role and when it was last active, and every password login. **Remove** signs a device out immediately. Scores it entered stay in the scorebook under its name.
 
@@ -43,7 +45,7 @@ A unit without a network looks for a Wi-Fi code with its cameras. It needs no ho
 - A network cable always works and needs no code. WPA2, WPA3 and open networks work. Networks with a sign-in page or a personal username, such as many campus and hotel networks, do not.
 - The cameras look for a code only while the unit has no network at all: from 30 seconds after it starts, or after two minutes when it loses a network it had. After a new router or a move, show it the new Wi-Fi the same way. Someone standing next to an offline unit could put it on another network. That gives them no login.
 - Frames are read in memory. The password goes to NetworkManager over D-Bus and is never logged or put on a command line. A network that refuses the password is forgotten, and earlier networks stay saved.
-- The camera service needs permission to change the network. Give it once per unit, from the installed release: `sudo bash ~/.local/share/fieldhouse/current/device/wifi.sh`. Without it, everything else works and the unit ignores Wi-Fi codes.
+- The camera service needs permission to change the network. Give it once per unit, from the installed release: `sudo bash ~/.local/share/quantatracker/current/device/wifi.sh`. Without it, everything else works and the unit ignores Wi-Fi codes.
 
 How pairing is protected:
 
@@ -70,7 +72,7 @@ The QR reading range comes from simulated pictures of a phone through the nomina
 
 When setup says **both cameras lined up**, one camera follows the shot and the other helps place the ball near the rim. The unit combines positions only when both views agree and the frames are within 2 milliseconds of each other. It can still count from the primary camera alone. This does not approve the unit for automatic posting to a scheduled game.
 
-Quick play counts shots without a schedule, teams or a tournament: shoot around, free throws, a pickup game or a mini tournament. Open **Quick play** in Fieldhouse on the unit, signed in as staff or on a paired phone, and press **Start shooting**. The cameras begin counting by themselves when they are lined up and no scheduled game is using them.
+Quick play counts shots without a schedule, teams or a tournament: shoot around, free throws, a pickup game or a mini tournament. Open **Quick play** in QuantaTracker on the unit, signed in as staff or on a paired phone, and press **Start shooting**. The cameras begin counting by themselves when they are lined up and no scheduled game is using them.
 
 - A shot counts by itself only when the ball was clearly followed at the rim, by both cameras or by one that lined itself up. Otherwise Quick play asks "Did it go in?" Two shots within 1.4 seconds also ask, because they may be one ball seen twice.
 - Add names to keep points, shooting, rebounds, assists and blocks for each player. When a game starts on the unit, Quick play asks **Which one is Ann?** and shows the clothes colors the camera sees, with how far away each person is. One tap per person. Clothes are remembered for three hours in that browser, and faces are never used. Players in similar shirts cannot be told apart, so the camera leaves their shots blank.
@@ -140,23 +142,23 @@ From PowerShell on Windows, run `./device/deploy.ps1` in a checkout of a pushed 
 Use 64-bit Raspberry Pi OS Trixie with Picamera2, libcamera, Python 3.13, venv, psutil, curl, openssl, git, tar and the camera user’s usual video permissions. Run as that user. Inspect before installing. Stop other camera consumers during the smoke test.
 
 ```bash
-git clone --branch feature/courtside-device https://github.com/dyungtum/fieldhouse-intramurals.git
-cd fieldhouse-intramurals
+git clone --branch main https://github.com/dyungtum/fieldhouse-intramurals.git quantatracker
+cd quantatracker
 bash device/inspect.sh
 python3 device/capture.py
 bash device/install.sh basketball.local
 bash device/claim.sh
 ```
 
-The installer uses a private Python environment with system camera packages, a pinned arm64 Node binary, local OCR packages and systemd user units. It enables user lingering for boot without a login. It does not replace the OS. The database, TLS key and service token stay outside the checkout under ~/.local/share/fieldhouse/data. Never publish that directory. Re-running staff.sh rotates a password and invalidates existing sessions. Back up both SQLite databases with their WAL files while stopped and secure the backup. Plan retention with the tournament operator.
+The installer uses a private Python environment with system camera packages, a pinned arm64 Node binary, local OCR packages and systemd user units. It enables user lingering for boot without a login. It does not replace the OS. The database, TLS key and service token stay outside the checkout under ~/.local/share/quantatracker/data. Never publish that directory. Re-running staff.sh rotates a password and invalidates existing sessions. Back up both SQLite databases with their WAL files while stopped and secure the backup. Plan retention with the tournament operator.
 
 To update a clean checkout during a break, stop tracking, pull the reviewed revision and run the installer again. It creates a release and switches the current symlink. The existing certificate and hostname are preserved. On a device installed from an archive, use a new checkout for updates. For rollback, repoint current to a known-good release and restart both services. Check that migrations are compatible before rollback.
 
 ```bash
 git pull --ff-only
 bash device/install.sh basketball.local
-systemctl --user status fieldhouse fieldhouse-vision
-cd ~/.local/share/fieldhouse
+systemctl --user status quantatracker quantatracker-vision
+cd ~/.local/share/quantatracker
 venv/bin/python current/device/benchmark.py 60
 vcgencmd get_throttled
 openssl x509 -in data/tls.pem -noout -fingerprint -sha256
@@ -196,7 +198,7 @@ node tests/camera-loop.cjs
 # Optional, with Playwright and Chromium installed
 node tests/device-ui.cjs
 node tests/pairing-ui.cjs
-# Also needs the static site: FIELDHOUSE_TEST_URL=http://127.0.0.1:3000/
+# Also needs the static site: QUANTATRACKER_TEST_URL=http://127.0.0.1:3000/
 node tests/quick-play-ui.cjs
 # One camera at home, on drawn hoops: line-up and shot calls, then a whole first evening in the browser
 python tests/one-camera.py

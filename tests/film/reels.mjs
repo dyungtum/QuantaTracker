@@ -4,7 +4,7 @@ import {shotBook,collections,reelTitle} from '../../src/replays.js';
 import {sequence} from '../../src/replay-track.js';
 import demo from '../../src/demo-game.js';
 
-await Promise.all(['styles','fieldhouse'].map(name=>new Promise((resolve,reject)=>{
+await Promise.all(['styles','quantatracker'].map(name=>new Promise((resolve,reject)=>{
   const sheet=document.createElement('link');
   sheet.rel='stylesheet';sheet.href='/assets/'+name+'.css';
   sheet.onload=resolve;sheet.onerror=reject;document.head.append(sheet);

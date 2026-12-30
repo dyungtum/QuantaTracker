@@ -1,14 +1,14 @@
 // Optional browser regression check. Run against the static demo, never the hosted API.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const base = process.env.FIELDHOUSE_TEST_URL || 'http://127.0.0.1:3000/';
+const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
 const river = '?event=demo-river-city';
 const classic = '?event=demo-hoops-classic';
 
 async function changes(page) {
   return page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
-      const open = indexedDB.open('fieldhouse-prototype-v1');
+      const open = indexedDB.open('quantatracker-prototype-v1');
       open.onsuccess = () => resolve(open.result);
       open.onerror = () => reject(open.error);
     });
@@ -37,7 +37,7 @@ async function check(browser, width, colorScheme) {
     await page.click(`#modal [data-act=previewLegacyRole][data-id="${role}"]`);
   };
   const selectedTab = () => page.locator('.tour-tabs [aria-selected=true]').getAttribute('data-tab');
-  const drafts = () => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('fieldhouse-registration-draft:')));
+  const drafts = () => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('quantatracker-registration-draft:')));
   const fillTeam = async name => {
     await page.fill('#f [name=name]', name);
     await page.fill('#f [name=email]', 'coach@example.test');

@@ -62,11 +62,11 @@ const formats=['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp9
 // reel: true for every tracked shot, or the name of a collection to open and run.
 export function openReplays({items,id,simulation=false,allowed=()=>true,reel=false}){
   if(!items.length||!allowed())return;
-  document.querySelector('dialog.fh-replays')?.close();
+  document.querySelector('dialog.qt-replays')?.close();
   const quick=!!items[0].number,solo=quick&&items.every(s=>s.plain&&s.team===items[0].team);
   const groups=collections(items).filter(([name,rows],i)=>!quick||!i||rows.length<items.length),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   const dialog=document.createElement('dialog');
-  dialog.className=quick?'fh-replays rp-quick':'fh-replays';
+  dialog.className=quick?'qt-replays rp-quick':'qt-replays';
   dialog.setAttribute('aria-label','3D shot replay');
   dialog.innerHTML=`<header class="rp-head"><div class="rp-score" role="status"></div>
       <div class="rp-seg rp-compare" role="group" aria-label="Compare original footage" hidden>
@@ -353,7 +353,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
       if(!mine.stop&&alive&&allowed()&&parts.length){
         const link=document.createElement('a'),what=whole?(who?'number-'+who.jersey:name):current.period+' shot '+(items.indexOf(current)+1);
         link.href=URL.createObjectURL(new Blob(parts,{type:mime.split(';')[0]}));
-        link.download=`Quanta Tracker ${what} ${tall?'vertical':'landscape'}`.toLowerCase().replace(/[^a-z0-9]+/g,'-')+(mime.includes('mp4')?'.mp4':'.webm');
+        link.download=`QuantaTracker ${what} ${tall?'vertical':'landscape'}`.toLowerCase().replace(/[^a-z0-9]+/g,'-')+(mime.includes('mp4')?'.mp4':'.webm');
         link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
       }else note='Cancelled.';
     }catch{note='This browser could not save the video. Try Chrome or Edge.'}

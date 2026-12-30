@@ -24,7 +24,7 @@ test('each account keeps its own teams, and a visitor’s teams move to the acco
   assert.deepEqual(store.read('someone-else'), []);
 });
 test('damaged or blocked storage starts empty instead of breaking the page', () => {
-  assert.deepEqual(followingStore(() => fake({ 'fieldhouse-following:x': '{"a":1' })).read('x'), []);
+  assert.deepEqual(followingStore(() => fake({ 'quantatracker-following:x': '{"a":1' })).read('x'), []);
   const blocked = followingStore(() => { throw new Error('blocked'); });
   blocked.write('x', [{ team: 'a', player: '' }]);
   assert.equal(blocked.read('x').length, 1);

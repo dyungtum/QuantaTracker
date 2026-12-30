@@ -5,11 +5,11 @@ import { readFileSync } from 'node:fs';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const guide = read('DESIGN.md');
-const css = read('assets/fieldhouse.css');
+const css = read('assets/quantatracker.css');
 const long = hex => hex.toLowerCase().replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
 const inUse = name => {
   const value = css.match(new RegExp('\\n  ' + name + ': ([^;]+);'))?.[1];
-  assert.ok(value, `${name} is in DESIGN.md but not in assets/fieldhouse.css`);
+  assert.ok(value, `${name} is in DESIGN.md but not in assets/quantatracker.css`);
   return (value.match(/#[0-9a-f]{3,6}\b/gi) || []).map(long);
 };
 

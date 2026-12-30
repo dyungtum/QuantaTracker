@@ -53,7 +53,7 @@ test('private practice review requires the session owner, even on clip range req
   assert.equal((await get('',{cookie})).status,404);
   const dir=await mkdtemp(join(tmpdir(),'fh-review-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
-  env.FIELDHOUSE_REVIEW_DIR=dir;
+  env.QUANTATRACKER_REVIEW_DIR=dir;
   const save=owner=>writeFile(join(dir,'review.json'),JSON.stringify({owner,shots:[{made:true}]}));
   await save('director');
   const id='film-review';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { changeScore, leadSummary, playerLines, scoreProgression, scoreSnapshot, scoringEvents } from '../src/scoring.js';
 import { tournamentTotals, statsPanel } from '../src/tournament-stats.js';
-import { serviceFee, ticketCode } from '../src/tickets.js';
+import { serviceFee, ticketCode, normCode } from '../src/tickets.js';
 
 const teams = { blue: { name: 'Blue' }, red: { name: 'Red' } };
 const game = { home:'blue', away:'red', status:'live', hs:0, as:0 };
@@ -75,7 +75,10 @@ test('ticket quotes round the percentage per admission and leave free tickets fr
   assert.equal(serviceFee(4.10),0.71);
 });
 
-test('scanner accepts only complete Fieldhouse QR codes from the ticket alphabet', () => {
+test('scanner accepts only complete QuantaTracker QR codes from the ticket alphabet', () => {
+  for (const typed of ['QT-ABCD-2345', 'fh abcd 2345', 'ABCD-2345']) assert.equal(normCode(typed),'ABCD2345');
+  assert.equal(normCode('QTAB-2345'),'QTAB2345');
+  assert.equal(ticketCode('QT-ABCD-2345'),'ABCD-2345');
   assert.equal(ticketCode('FH-ABCD-2345'),'ABCD-2345');
   for (const value of [null,'ABCD-2345','FH-ABCD-234','FH-ABCD-2345x','FH-01IL-ABCD','https://example.org/FH-ABCD-2345']) {
     assert.equal(ticketCode(value),'');

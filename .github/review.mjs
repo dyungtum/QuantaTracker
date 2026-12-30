@@ -14,9 +14,9 @@ if (pr.state !== 'open') process.exit(0);
 const comments = await api('/issues/' + number + '/comments?per_page=100');
 const bot = comments.find(c => c.user.login === 'cloudflare-workers-and-pages[bot]' &&
   c.body.includes(pr.head.sha.slice(0,7)));
-const preview = bot?.body.match(/https:\/\/[a-z0-9-]+-fieldhouse\.duncany12\.workers\.dev(?=["/])/i)?.[0];
+const preview = bot?.body.match(/https:\/\/[a-z0-9-]+-(?:quantatracker|fieldhouse)\.duncany12\.workers\.dev(?=["/])/i)?.[0];
 if (!preview) process.exit(0); // The build bot updates its comment after deployment.
-const marker = '<!-- fieldhouse-preview -->';
+const marker = '<!-- quantatracker-preview -->';
 const old = comments.find(c => c.user.login === 'github-actions[bot]' && c.body.startsWith(marker));
 const route = pr.body?.match(/^Review screen:\s*(\?\S+)/im)?.[1];
 const params = new URLSearchParams(route || '?event=demo-hoops-classic&signin=organizer&tab=board');

@@ -184,7 +184,7 @@ export function presence(db,camera){
       const mine=[...claims].filter(([,claim])=>claim.address===address);
       if(mine.length>2)claims.delete(mine[0][0]);
       requireValue(claims.size<500,'Too many people are setting up this unit. Try again in a few minutes.',429);
-      const token='FH'+random(16),until=now+5*minute;
+      const token='QT'+random(16),until=now+5*minute;
       claims.set(owner,{hash:hash(token),until,address});
       return {token,until};
     },
@@ -212,7 +212,7 @@ export function presence(db,camera){
 
 // Run on the unit itself: node server/pairing.mjs prints a setup code for a new organizer.
 if(import.meta.main){
-  const db=openDatabase(process.env.FIELDHOUSE_DB);
+  const db=openDatabase((process.env.QUANTATRACKER_DB ?? process.env.FIELDHOUSE_DB));
   const {code}=issue(db,{kind:'owner',role:'organizer',minutes:30});
   console.log(process.env.PUBLIC_ORIGIN+'/pair#'+code);
   db.close();

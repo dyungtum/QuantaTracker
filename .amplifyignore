@@ -1,0 +1,16 @@
+.git
+.github
+.env*
+.wrangler
+.secrets
+amplify.local.json
+*.sqlite*
+*.db*
+*.pem
+*.key
+device
+docs
+tests
+server
+node_modules
+site

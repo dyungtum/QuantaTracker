@@ -10,10 +10,10 @@
 }
 
 /* ---------- One voice for every heading: page, block, card and dialog. Labels, rows and buttons are in Inter. ---------- */
-:is(.card, .sheet, .gd-panel) h2, .sheet :is(h2,h3):where(#fh-dialog-title), .fan-view .gd-panel h2, .scoring-layout .gd-controls h2,
+:is(.card, .sheet, .gd-panel) h2, .sheet :is(h2,h3):where(#qt-dialog-title), .fan-view .gd-panel h2, .scoring-layout .gd-controls h2,
 .gc-log > h3, .gc-deeper > h3, .qp-deeper h2 { font: 800 18.7px/1.18 var(--heading); letter-spacing: -.03em; }
 :is(h1,h2,h3) :is(small, .count, .pill, .info-tip, .muted) { font-family: var(--sans); text-transform: none; }
-.sheet :is(h2,h3):where(#fh-dialog-title) { font-size: 28px; }
+.sheet :is(h2,h3):where(#qt-dialog-title) { font-size: 28px; }
 
 /* ---------- A page is made of blocks. The heading stands on the page, and what's in it is made of cards. ---------- */
 .event-home, .schedule-list { display: grid; gap: clamp(26px,3vw,40px); min-width: 0; }

@@ -11,10 +11,11 @@ $install=@'
 set -euo pipefail
 umask 077
 stage=$(mktemp -d)
-curl -fsSL --retry 3 https://codeload.github.com/dyungtum/fieldhouse-intramurals/tar.gz/COMMIT | tar -xz --strip-components=1 -C "$stage"
+curl -fsSL --retry 3 https://api.github.com/repositories/1487754157/tarball/COMMIT | tar -xz --strip-components=1 -C "$stage"
 cd "$stage"
-FIELDHOUSE_VERSION=SHORT bash device/install.sh HOSTNAME
-base=$HOME/.local/share/fieldhouse
+QUANTATRACKER_VERSION=SHORT bash device/install.sh HOSTNAME
+base=$HOME/.local/share/quantatracker
+if [[ ! -d $base && -d $HOME/.local/share/fieldhouse ]]; then base=$HOME/.local/share/fieldhouse; fi
 "$base/venv/bin/python" device/test_vision.py
 "$base/venv/bin/python" tests/practice.py
 PYTHON="$base/venv/bin/python" "$base/node/bin/node" tests/camera-loop.cjs

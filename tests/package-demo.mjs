@@ -21,11 +21,11 @@ while(queue.length){
     src='const embedded='+JSON.stringify({bolt:asset('bolt.svg'),summit:asset('summit.svg')})+';\n'+
       src.replace('`./assets/${club}.svg`','embedded[club]');
   }
-  src=src.replace(/(from |import\()'\.\/([-\w]+)\.js'/g,(_,how,target)=>{queue.push(target);return how+"'fieldhouse/"+target+"'"});
+  src=src.replace(/(from |import\()'\.\/([-\w]+)\.js'/g,(_,how,target)=>{queue.push(target);return how+"'quantatracker/"+target+"'"});
   modules[file]=uri('text/javascript',src);
 }
-const map=JSON.stringify({imports:Object.fromEntries(Object.entries(modules).map(([file,src])=>['fieldhouse/'+file,src]))});
-html=html.replace('<script type="module" src="../src/demo.js"></script>',()=>`<script type="importmap">${map}</script>\n<script type="module">import 'fieldhouse/demo'</script>`)
+const map=JSON.stringify({imports:Object.fromEntries(Object.entries(modules).map(([file,src])=>['quantatracker/'+file,src]))});
+html=html.replace('<script type="module" src="../src/demo.js"></script>',()=>`<script type="importmap">${map}</script>\n<script type="module">import 'quantatracker/demo'</script>`)
   .replace('</body>',()=>'<!--\n'+['inter-OFL.txt','OFL.txt','../three-LICENSE.txt'].map(f=>read('assets/fonts/'+f)).join('\n')+'\n--></body>');
 if(/(?:src|href)="\.\.\//.test(html))throw Error('The demo still points at a file outside the page');
-writeFileSync(process.argv[2]||'../Fieldhouse-Demo.html',html);
+writeFileSync(process.argv[2]||'../QuantaTracker-Demo.html',html);

@@ -12,7 +12,7 @@ import {hasInvitation,takeInvitation,linkedProfile,profileCall,profileStore,prof
 import {unitArt} from './setup.js';
 import {wifiSetup} from './wifi.js';
 
-const storeKey='fieldhouse-quick',setupKey='fieldhouse-quick-setup';
+const storeKey='quantatracker-quick',setupKey='quantatracker-quick-setup';
 const unitAddress='https://basketball.local:8443/?play=1';
 const recall=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const keep=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}};
@@ -254,11 +254,11 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
         const status=track.estimate(ms)?'Estimated flight':!track.at(ms)?'Ball out of view':track.arc&&view==='wide'?'Dotted flight estimated':'';
         if(phase.textContent!==status)phase.textContent=status;
       };
-      if(animate&&!calm()&&!document.querySelector('.fh-replays')){
+      if(animate&&!calm()&&!document.querySelector('.qt-replays')){
         button.classList.add('playing');
         const bar=button.querySelector('i');
         let last=0,t=0;
-        while(button.isConnected&&!document.hidden&&!document.querySelector('.fh-replays')){
+        while(button.isConnected&&!document.hidden&&!document.querySelector('.qt-replays')){
           const now=await new Promise(requestAnimationFrame);
           if(!button.isConnected)return;
           if(last)t+=Math.min(100,now-last);
@@ -268,7 +268,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
           bar.style.width=(100*t/timing.duration)+'%';
         }
       }
-      if(button.isConnected&&(!button.classList.contains('playing')||document.hidden||document.querySelector('.fh-replays'))){
+      if(button.isConnected&&(!button.classList.contains('playing')||document.hidden||document.querySelector('.qt-replays'))){
         const apex=track.arc?.reduce((a,b)=>a[2]>b[2]?a:b);
         paint(track.arc||!track.rimVisible?'wide':'rim',apex?.[0]??track.focus);
       }
@@ -540,7 +540,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
   }
   async function list(){
     try{const got=await store.list();sessions=got.sessions;unit=got.unit;profileName=got.name||''}catch(e){
-      if(store.cloud&&e.status===401){localStorage.removeItem('fieldhouse-linked');location.replace('?play=1');return}
+      if(store.cloud&&e.status===401){localStorage.removeItem('quantatracker-linked');location.replace('?play=1');return}
       if(!e.offline)toast(e.message);else unit={connected:false}
     }
   }
@@ -781,7 +781,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     const floor=event.target.closest('.qp-aim .arena');
     if(floor){const at=tapped(floor,event);if(at){spot=at;draw()}}
   }
-  addEventListener('storage',e=>{if(e.key==='fieldhouse-linked'&&root?.isConnected){location.reload();return}if(e.key===storeKey&&store&&!store.remote&&!store.cloud&&root?.isConnected){if(session)store.get(session.id).then(got=>{session=got.session;draw()},()=>show(null));else list().then(draw)}});
+  addEventListener('storage',e=>{if(e.key==='quantatracker-linked'&&root?.isConnected){location.reload();return}if(e.key===storeKey&&store&&!store.remote&&!store.cloud&&root?.isConnected){if(session)store.get(session.id).then(got=>{session=got.session;draw()},()=>show(null));else list().then(draw)}});
   document.addEventListener('visibilitychange',()=>{if(root?.isConnected)awake()});
 
   async function refreshLibrary(mine){
