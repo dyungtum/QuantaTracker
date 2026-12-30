@@ -779,17 +779,17 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .player-court .gc-under { min-height: 22px; } .player-court .gc-under > * { color: var(--mut); font-size: 13px; white-space: nowrap; }
 .shot-night { fill: var(--stadium); }
 .shot-heat path { fill: color-mix(in oklab, color-mix(in oklab, var(--brand) 38%, white) calc(200% * var(--n) - 100%), color-mix(in oklab, var(--brand) calc(200% * var(--n)), var(--hot))); fill-opacity: calc(.14 + 1.1 * var(--n)); }
-.shot-zone path { fill: color-mix(in oklab, var(--hot) calc(30% + 70% * var(--n)), var(--stadium)); stroke: var(--stadium); stroke-width: .9; }
-.shot-zone.few path { fill: color-mix(in oklab, var(--on-stadium) 11%, var(--stadium)); }
-.shot-zone text { fill: white; font: 700 4.7px/1 var(--display); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.shot-gaps { fill: white; }
+.shot-zone path { fill: color-mix(in oklab, var(--brand) calc(100% * var(--n)), white); stroke: white; stroke-width: .7; }
+.shot-zone.few path { fill: color-mix(in srgb, var(--stadium) 8%, white); }
+.shot-zone text { fill: var(--stadium); font: 700 4.7px/1 var(--display); text-anchor: middle; font-variant-numeric: tabular-nums; }
 .shot-zone tspan { font-size: .62em; } .shot-zone.tight text { font-size: 3.7px; }
-.shot-zone .small, .shot-zone.tight .small { fill: #ffffffd9; font: 500 2.15px/1 var(--sans); }
-.shot-zone.few text { fill: var(--on-stadium); }
-.shot-rim { fill: none; stroke: white; stroke-width: .34; stroke-linecap: round; } .shot-rim circle { stroke: var(--brand); stroke-width: .42; }
+.shot-zone .small, .shot-zone.tight .small { font: 600 2.15px/1 var(--sans); }
+.shot-rim { fill: none; stroke: var(--stadium); stroke-width: .34; stroke-linecap: round; } .shot-rim circle { stroke: var(--hot); stroke-width: .42; }
 .shot-lines { fill: none; stroke: white; stroke-opacity: .8; stroke-width: .26; pointer-events: none; }
 .shot-scale { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--mut); font-size: 13px; }
 .shot-scale i { width: clamp(44px,14vw,74px); height: 9px; border-radius: 9px; background: linear-gradient(90deg, color-mix(in oklab, var(--hot) 35%, var(--stadium)), var(--hot), var(--brand), color-mix(in oklab, var(--brand) 38%, white)); }
-.zones .shot-scale i { background: linear-gradient(90deg, color-mix(in oklab, var(--hot) 30%, var(--stadium)), var(--hot)); }
+.zones .shot-scale i { background: linear-gradient(90deg, white, var(--brand)); box-shadow: inset 0 0 0 1px var(--line); }
 .shot-picker { display: flex; align-items: center; min-width: 0; }
 .shot-picker select { flex: 1 1 auto; min-width: 0; min-height: 44px; max-width: 290px; padding: 0 34px 0 14px; border: 1px solid var(--field-line); border-radius: 10px; background-color: var(--card); color: var(--ink); text-overflow: ellipsis; font-weight: 600; }
 .shot-step { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }

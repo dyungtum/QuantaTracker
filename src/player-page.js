@@ -75,7 +75,7 @@ export function playerPage({ records, esc, infoTip, day, visible, canOpen, canRe
     const placed = shots.filter(shot => shot.spot), missing = shots.length - placed.length, field = fieldShots(shots).length;
     const view = !field ? 'shots' : views[chosen] ? chosen : 'heat';
     const lines = [['2-pointers', total.byValue[2]], ['3-pointers', total.byValue[3]], ['Free throws', total.byValue[1]]].filter(([, line]) => line.attempts);
-    const key = { heat: '<span class="shot-scale"><span>Fewer shots</span><i aria-hidden="true"></i><span>More shots</span></span>', zones: '<span class="shot-scale"><span>Lower %</span><i aria-hidden="true"></i><span>Higher %</span></span>', shots: legend }[view];
+    const key = { heat: '<span class="shot-scale"><span>Fewer shots</span><i aria-hidden="true"></i><span>More shots</span></span>', zones: '<span class="shot-scale"><span>0%</span><i aria-hidden="true"></i><span>100% made</span></span>', shots: legend }[view];
     const chart = !placed.length ? '' : view === 'heat' ? heatMap(shots, team.name) : view === 'zones' ? zoneMap(shots) : court({ shots: placed, teams: { home: team.name, away: '' }, side: 'home',
       action: shot => canReplay(shot.from) ? `data-act="gdShotReplay" data-id="${esc(shot.id)}" data-b="${esc(shot.from.id)}"` : 'aria-disabled="true"' });
     const few = view === 'zones' && Object.values(byArea(shots)).some(line => line.attempts < enough) ? `Gray: under ${enough} shots` : '';

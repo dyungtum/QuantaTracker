@@ -88,16 +88,14 @@ const zones = (() => {
     rim: [`M${n(bowlTop)} 0A${bowl} ${bowl} 0 1 0 ${n(flip(bowlTop))} 0Z`, middle, 6.9],
   };
 })();
-// Most areas land between 20% and 70%, so the color changes there.
-export const warmth = ({ makes, attempts }) => Math.min(1, Math.max(0, (makes / attempts - .2) / .5));
-
 export function zoneMap(shots) {
   const found = byArea(shots), rate = line => Math.round(line.makes / line.attempts * 100);
-  return `<svg class="shot-zones" viewBox="-1.5 -1.5 ${c.width + 3} ${floorEnd + 1.5}" role="group" aria-label="Shooting by area">
+  return `<svg class="shot-zones" viewBox="-1.5 -1.5 ${c.width + 3} ${floorEnd + 3}" role="group" aria-label="Shooting by area">
+    <rect class="shot-gaps" width="${c.width}" height="${floorEnd}"/>
     ${Object.entries(zones).map(([key, [path, x, y]]) => {
       const line = found[key], few = !line || line.attempts < enough, tight = /^(corner|wing)/.test(key);
       return `<g class="shot-zone${few ? ' few' : ''}${tight ? ' tight' : ''}"${line ? ` role="img" aria-label="${areas[key]}, ${line.makes} of ${line.attempts} made, ${rate(line)}%"` : ' aria-hidden="true"'}>
-        <path${few ? '' : ` style="--n:${n(warmth(line))}"`} d="${path}"/>${line ? `<text x="${n(x)}" y="${n(y + 1)}">${rate(line)}<tspan>%</tspan></text><text class="small" x="${n(x)}" y="${n(y + 4)}">${line.makes}/${line.attempts}</text>` : ''}</g>`;
+        <path${few ? '' : ` style="--n:${n(line.makes / line.attempts)}"`} d="${path}"/>${line ? `<text x="${n(x)}" y="${n(y + 1)}">${rate(line)}<tspan>%</tspan></text><text class="small" x="${n(x)}" y="${n(y + 4)}">${line.makes}/${line.attempts}</text>` : ''}</g>`;
     }).join('')}
     <g class="shot-rim" aria-hidden="true"><path d="M${middle - 2.6} .9h5.2"/><circle cx="${middle}" cy="2.1" r=".85"/></g></svg>`;
 }
