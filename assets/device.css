@@ -2,25 +2,25 @@
 .unit{font-size:15px}
 .unit [hidden]{display:none!important}
 .unit .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.unit .top a{color:white;text-decoration:none}
+.unit .top a{color:var(--ink);text-decoration:none}
 .unit .who{gap:4px 14px}
 .unit .who a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-weight:600}
-.unit .who a:hover{color:var(--on-stadium)}
-#connection{display:flex;align-items:center;gap:7px;color:var(--on-stadium);font-size:14px}
-#connection:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--on-stadium)}
-#connection[data-state=ok]:before{background:light-dark(color-mix(in srgb,var(--ok) 45%,white),var(--ok))}
+.unit .who a:hover{color:var(--mut)}
+#connection{display:flex;align-items:center;gap:7px;color:var(--mut);font-size:14px}
+#connection:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--silver)}
+#connection[data-state=ok]:before{background:var(--ok)}
 #connection[data-state=bad]:before{background:var(--hot)}
-.unit .count{min-width:20px;padding:0 6px;margin-left:7px;border-radius:99px;background:white;color:var(--stadium);font:600 13px/20px var(--sans);letter-spacing:0;text-align:center}
+.unit .count{min-width:20px;padding:0 6px;margin-left:7px;border-radius:99px;background:var(--action);color:var(--on-action);font:600 13px/20px var(--sans);letter-spacing:0;text-align:center}
 .unit main{gap:16px}
 .unit :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-.unit h2{font:600 17px/1.35 var(--sans);letter-spacing:-.01em;margin:0}
+.unit h2{font:800 17px/1.35 var(--heading);letter-spacing:-.025em;margin:0}
 .unit p{margin:0}
 .unit .muted,.unit small,.unit .note{font-size:14px;color:var(--mut);font-weight:400}
 .unit :is(.lt-score,.lt-call) small{color:var(--on-stadium)}
 .unit .card{padding:20px}
 .unit main a:not(.btn,.pri,.ghost){color:var(--ink);font-weight:600}
 .unit .card>.row:first-child>h2{margin-right:auto}
-.unit .card>h2,.unit .card>.row:first-child>h2{font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:0}
+.unit .card>h2,.unit .card>.row:first-child>h2{font: 800 17.2px/1.18 var(--heading); letter-spacing: -.03em; }
 .unit h3{font-size:15px;margin:0}
 .unit :is(.btn,.pri,.ghost){min-height:44px}
 .unit .narrow{display:none}
@@ -308,7 +308,7 @@
 /* Pairing and first-time setup */
 .pairing #unit{color:var(--on-stadium);font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pairing .pair{width:min(480px,100%);margin:28px auto;padding:28px;display:grid;gap:16px}
-.pairing .pair h1{font:700 34px/1.02 var(--display);text-transform:uppercase;letter-spacing:0;margin:0;outline:none;overflow-wrap:anywhere}
+.pairing .pair h1{font: 800 26.5px/1.18 var(--heading);margin:0;outline:none;overflow-wrap:anywhere; letter-spacing: -.03em; }
 .pairing .pair form{display:grid;gap:14px}
 .pairing .pair :is(.pri,.btn,.ghost):not(.with-show *){width:100%;justify-content:center;min-height:48px;text-align:center}
 .pairing .pair .big{margin:0}

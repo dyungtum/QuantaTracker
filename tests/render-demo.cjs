@@ -1,4 +1,4 @@
-// Render the isolated synthetic walkthrough. This never connects to Fieldhouse or a camera.
+// Render the isolated synthetic walkthrough. This never connects to Quanta Tracker or a camera.
 // node tests/render-demo.cjs [Fieldhouse-Demo.html] [Fieldhouse-Walkthrough.mp4]
 const [,,input='../Fieldhouse-Demo.html',output='../Fieldhouse-Walkthrough.mp4']=process.argv;
 const {chromium}=require('playwright');

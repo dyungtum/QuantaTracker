@@ -1,12 +1,12 @@
-// This module loads only when the Fieldhouse server opts the page into its API.
+// This module loads only when the Quanta Tracker server opts the page into its API.
 async function request(path,input){
   const options=input?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}:{};
   let response,value;
   try{response=await fetch('/api/'+path,{...options,cache:'no-store'})}
-  catch{throw unreachable('Can’t reach Fieldhouse. Check the connection and try again.')}
+  catch{throw unreachable('Can’t reach Quanta Tracker. Check the connection and try again.')}
   // A proxy answers with its own HTML page while the server restarts.
   try{value=await response.json()}
-  catch{throw unreachable('Fieldhouse isn’t responding. Try again in a minute.')}
+  catch{throw unreachable('Quanta Tracker isn’t responding. Try again in a minute.')}
   if(!response.ok)throw Error(value.error||'Unable to save changes.');
   return value;
 }

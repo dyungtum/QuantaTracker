@@ -138,7 +138,7 @@
         "status": "registration",
         "allowTeams": true,
         "requireCheckin": true,
-        "waiver": "Sample waiver for trying the Fieldhouse registration workflow.",
+        "waiver": "Sample waiver for trying the Quanta Tracker registration workflow.",
         "quiz": {
           "questions": [
             {
@@ -176,7 +176,7 @@
             "teams": 2
           }
         ],
-        "waiver": "I agree to follow league rules and check in before each game. This waiver is for the Fieldhouse demo.",
+        "waiver": "I agree to follow league rules and check in before each game. This waiver is for the Quanta Tracker demo.",
         "quiz": {
           "questions": [
             {
@@ -2596,7 +2596,7 @@
     },
     "tours": {
       "demo-hoops-classic": {
-        "name": "Fieldhouse Hoops Classic",
+        "name": "Quanta Hoops Classic",
         "city": "Sample City",
         "sport": "demo-basketball",
         "start": "@today+0",

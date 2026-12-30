@@ -91,7 +91,7 @@ export async function emailTickets(db,o,env,send=fetch){
   const codes=Object.values(read(db).data.tix).filter(t=>t.order===o.id).map(t=>t.code);
   const res=await send('https://api.resend.com/emails',{method:'POST',headers:{
     Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':o.id},
-    body:JSON.stringify({from:env.TICKET_FROM,to:[o.email],subject:'Your Fieldhouse tickets',
+    body:JSON.stringify({from:env.TICKET_FROM,to:[o.email],subject:'Your Quanta Tracker tickets',
       text:o.title+'\nShow these codes at the door. Each admits one person.\n\n'+codes.join('\n')}),
     signal:AbortSignal.timeout(10000)});
   requireValue(res.ok,'Delivery failed.',502);

@@ -210,5 +210,5 @@ export function makeServer(db,env){
 }
 if(import.meta.main){
   const server=makeServer(openDatabase(process.env.FIELDHOUSE_DB),process.env);
-  server.listen(Number(process.env.PORT||3000),process.env.BIND||'127.0.0.1',()=>console.log('Fieldhouse listening on '+process.env.PUBLIC_ORIGIN));
+  server.listen(Number(process.env.PORT||3000),process.env.BIND||'127.0.0.1',()=>console.log('Quanta Tracker listening on '+process.env.PUBLIC_ORIGIN));
 }

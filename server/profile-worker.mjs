@@ -21,7 +21,7 @@ export default {
     if(url.pathname==='/profile-api/status')return json({service:'fieldhouse-profile-v1'});
     // The director's keys pass through to Exposure Events and are never stored.
     if(url.pathname===connectPath){
-      if(req.method!=='POST'||req.headers.get('content-type')!=='application/json'||req.headers.get('origin')!==url.origin)return fail('Open Fieldhouse directly.',403);
+      if(req.method!=='POST'||req.headers.get('content-type')!=='application/json'||req.headers.get('origin')!==url.origin)return fail('Open Quanta Tracker directly.',403);
       const body=await req.text();
       if(body.length>2000)return fail('Check both keys and try again.');
       try{return json(await exposure(JSON.parse(body)))}
@@ -35,7 +35,7 @@ export default {
       if(!key)return denied();
       id=await digest(key);
     }else{
-      if(req.headers.get('origin')!==url.origin)return fail('Open Fieldhouse directly.',403);
+      if(req.headers.get('origin')!==url.origin)return fail('Open Quanta Tracker directly.',403);
       if(action==='logout')return json({ok:true},200,sessionCookie('',0));
       const credential=action==='claim'?req.headers.get('x-profile-link'):
         req.headers.get('cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookie+'='))?.slice(cookie.length+1);

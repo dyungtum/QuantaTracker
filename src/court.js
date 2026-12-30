@@ -16,7 +16,7 @@ function wood(){
   return `<pattern id="lt-grain" patternUnits="userSpaceOnUse" width="32" height="12">${result}</pattern>`;
 }
 const boards=wood();
-const logo=new URL('../assets/mark.svg',import.meta.url).href;
+const logo=new URL('../assets/logo-on-dark.svg',import.meta.url).href;
 
 // One team's half with its basket at the outside edge. Attempts keep their
 // distance and side from the shooter's view when teams switch ends.
@@ -63,7 +63,7 @@ export function floor(c,end='',marks=''){
   const b=end?l/2:l;
   return `<svg class="lt-floor ${end}" viewBox="${view}" role="img" aria-label="${end?'Facing the '+end+' basket':'Court from the scorer’s table'}">
     <defs>${boards}<clipPath id="lt-bounds"><rect width="${end?w:l}" height="${end?b:w}"/></clipPath></defs>
-    ${end?`<text class="lt-baseline" x="${half}" y="-1.1" text-anchor="middle" fill="white">FIELDHOUSE</text>`:''}
+    ${end?`<text class="lt-baseline" x="${half}" y="-1.1" text-anchor="middle" fill="white">QUANTA TRACKER</text>`:''}
     <g clip-path="url(#lt-bounds)"><g transform="${group}">
     <rect width="${l}" height="${w}" fill="url(#lt-grain)"/>
     <g stroke="var(--stadium)" fill="none">

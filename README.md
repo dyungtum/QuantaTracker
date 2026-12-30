@@ -1,4 +1,4 @@
-# Fieldhouse
+# Quanta Tracker
 
 **Design rules:** see [DESIGN.md](DESIGN.md) for colors, fonts, buttons and badges. AI assistants are pointed there by [AGENTS.md](AGENTS.md).
 
@@ -19,7 +19,7 @@ Both modes share scheduling, brackets, game sheets and standings. The basketball
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/hardware/enclosure.jpg">
-  <img src="docs/hardware/enclosure.webp" width="960" alt="The Fieldhouse dual-camera enclosure rotates and opens to show the two angled cameras, Raspberry Pi 5 and rear cover.">
+  <img src="docs/hardware/enclosure.webp" width="960" alt="The Quanta Tracker dual-camera enclosure rotates and opens to show the two angled cameras, Raspberry Pi 5 and rear cover.">
 </picture>
 
 To rotate the full-color model and separate the parts, open [camera.html](docs/hardware/camera.html), select **Download raw file**, then open the saved file in a browser.
@@ -15013,7 +15013,7 @@ endsolid Fieldhouse
 
 ## Try game day
 
-[Open Fieldhouse](https://dyungtum.github.io/fieldhouse-intramurals/) to browse published tournament schedules and scores. Open the [Hoops Classic event page](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-hoops-classic) for the schedule, results, teams and tickets, or [River City Invitational](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-river-city) to register a team. Neither requires sign-in. Signed-out visitors in the same browser profile share one local demo wallet and team list. Use fictional details only.
+[Open Quanta Tracker](https://dyungtum.github.io/fieldhouse-intramurals/) to browse published tournament schedules and scores. Open the [Hoops Classic event page](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-hoops-classic) for the schedule, results, teams and tickets, or [River City Invitational](https://dyungtum.github.io/fieldhouse-intramurals/?event=demo-river-city) to register a team. Neither requires sign-in. Signed-out visitors in the same browser profile share one local demo wallet and team list. Use fictional details only.
 
 Choose **Sign in** and select a demo account for scoring, staff tools or player stats. The league players and referee are not listed for now. To use one, open **Use a username and password** and enter its credentials from `src/demo-auth.js`.
 
@@ -15039,7 +15039,7 @@ Open two tabs in the same browser and choose different demo accounts to see scor
 
 Use **Share** when both teams match the published fixture. Use **Share** in the event header to link directly to a published tournament. Staff can access this under **Event info**. Locally created events, assigned bracket matchups, and score edits stay in the browser where they were made. Use **Open guest tab** to follow a local score, register a team, or buy a ticket in another tab of the same browser. A team registration or a ticket made while signed in unlocks box scores and play-by-play for that demo guest. Anonymous orders stay in the signed-out wallet and grant no player access.
 
-After a successful online visit in a browser that supports service workers, Fieldhouse can reopen the saved schedule and local game records without a connection. The notice shows when the browser last refreshed the published schedule. Fieldhouse retries when your connection returns, and you can also choose **Check for updates**.
+After a successful online visit in a browser that supports service workers, Quanta Tracker can reopen the saved schedule and local game records without a connection. The notice shows when the browser last refreshed the published schedule. Quanta Tracker retries when your connection returns, and you can also choose **Check for updates**.
 
 A game keeps its opening score, tracked shots, team adjustments, and correction history together. The scorekeeper can record a shot for the team and assign the shooter later without changing the team total. Changing the outcome or removing the shot recalculates the totals. The linked player’s history keeps games with recorded plays, including when a correction removes the last one or the game ends in a forfeit. Scores from older games can include points without individual shot records.
 
@@ -15053,7 +15053,7 @@ In the static demo, open a tournament as **Organizer** and choose **Fan / coach*
 
 **Player pages.** Choose a player in a box score, on a roster or in the stats to see their season: averages, every game, shots and season highs. A season runs from September through August and includes every tournament. Two entries are the same player when they share a player id, or have the same full name on a team with the same name. If a tournament has two players who fit, neither is added. People who only see jersey numbers in a box score see the same number here.
 
-**Importing a tournament.** A director who runs an event in another system can keep doing so. **Tournaments → Import** copies its divisions, teams, games and rosters, and Fieldhouse adds the scores and stats. **Spreadsheet** reads Excel (.xlsx), CSV or pasted cells, finds the columns by their headings and lets the director correct them. **Exposure Events** reads an event with the director's own API keys. The keys go through `/connect/exposure` for that request and are never stored, and only names and jersey numbers are kept. **Update schedule** on the tournament brings in changes: games move, but anything already played or scored in Fieldhouse stays. Imported tournaments hide registration, tickets and schedule editing, because the other system handles them. To add another source, add a row to `sources` in `src/import-page.js` and a function that returns the plan described at the top of `src/imports.js`.
+**Importing a tournament.** A director who runs an event in another system can keep doing so. **Tournaments → Import** copies its divisions, teams, games and rosters, and Quanta Tracker adds the scores and stats. **Spreadsheet** reads Excel (.xlsx), CSV or pasted cells, finds the columns by their headings and lets the director correct them. **Exposure Events** reads an event with the director's own API keys. The keys go through `/connect/exposure` for that request and are never stored, and only names and jersey numbers are kept. **Update schedule** on the tournament brings in changes: games move, but anything already played or scored in Quanta Tracker stays. Imported tournaments hide registration, tickets and schedule editing, because the other system handles them. To add another source, add a row to `sources` in `src/import-page.js` and a function that returns the plan described at the top of `src/imports.js`.
 
 **Registration and entry fees.** Coaches register a team into a division, enter the roster one player per row (jersey number and name; Enter moves to the next box, and blank rows are ignored) and try simulated checkout. An unsubmitted registration, roster included, is kept as a draft in that tab. Directors see collected and outstanding demo fees and can record payments of any amount, including partial payments, by cash, check, card in person or other, with an optional note. Teams show as **Paid**, **Partial** (with the balance due) or **Unpaid**, and coaches see and can pay just the remaining balance. Each payment can be undone from the confirmation message or removed later. Heads-up warnings on **Event info** link to a filtered list of teams that owe fees or have no roster, with a button to copy those coaches' emails. Selecting a team, in the Teams list or the pool standings, opens its page: record, pool place, roster and every game with results. Directors also see the coach's contact details and entry fee there, and can record payments, edit or remove the team. Fee changes apply to new registrations. Existing teams keep the fee recorded at registration.
 
@@ -15069,7 +15069,7 @@ In the static demo, open a tournament as **Organizer** and choose **Fan / coach*
 
 **Door check-in.** Open a demo ticket, expand **QR code** and save a screenshot. In another tab of the same browser profile, sign in as Scorekeeper or Organizer and open the event’s **Door check-in → Scan QR code**. Choose the screenshot or allow camera access over HTTPS and point at a copy of the QR code. The browser decodes it locally and immediately attempts check-in. Staff can also enter the 8-character code or find the ticket by name. Codes accept either case and optional dashes. An admitted ticket stays used until staff undo an accidental admission from **Recent check-ins**. Directors see tickets sold, demo revenue, service fees and check-in counts.
 
-**Sample data.** Fieldhouse Hoops Classic has pool games, a bracket, and a sample ticket. Open River City Invitational to try team registration and simulated entry fees before its schedule is built.
+**Sample data.** Quanta Hoops Classic has pool games, a bracket, and a sample ticket. Open River City Invitational to try team registration and simulated entry fees before its schedule is built.
 
 ## Leagues
 
@@ -15103,7 +15103,7 @@ Roles: **Admin**, **Official** and **Player**.
 
 ## Run the prototype
 
-[Open Fieldhouse on GitHub Pages](https://dyungtum.github.io/fieldhouse-intramurals/). GitHub Pages serves the files directly from the root of `main`. To run locally, serve the repo over HTTP and visit `http://localhost:3000/`.
+[Open Quanta Tracker on GitHub Pages](https://dyungtum.github.io/fieldhouse-intramurals/). GitHub Pages serves the files directly from the root of `main`. To run locally, serve the repo over HTTP and visit `http://localhost:3000/`.
 
 ```sh
 python3 -m http.server 3000

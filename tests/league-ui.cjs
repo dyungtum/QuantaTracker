@@ -54,7 +54,9 @@ async function check(browser, width, height, colorScheme) {
     const fold = dialog.locator('summary', { hasText: 'Switch demo account' });
     if (await fold.count()) await fold.click();
     await dialog.locator('[data-act=switchAccount][data-id=demo-guest]').waitFor();
-    assert.doesNotMatch(await dialog.innerText(), /Campus leagues|Sam Rivera|Casey Referee/);
+    // The heading names whoever is signed in, so read the list alone.
+    const listed = (await dialog.locator('[data-act=switchAccount]').allInnerTexts()).join('\n');
+    assert.doesNotMatch(listed, /Campus leagues|Sam Rivera|Casey Referee/);
     await fits('account');
     await page.goto(new URL(`?signin=${usernames[key]}`, base).href);
     await page.locator('.top [data-act=switchRole]').waitFor();

@@ -36,8 +36,8 @@ test('a lost connection reads as saved data and recovers', async t => {
   await page.poll();
   assert.equal(page.store.usingSavedSchedule, true);
   assert.equal(page.store.scheduleUpdatedAt, loaded);
-  assert.deepEqual(page.errors, ['Can’t reach Fieldhouse. Check the connection and try again.']);
-  await assert.rejects(page.store.set('teams', 't1', { name: 'West' }), error => error.offline === true && /Can’t reach Fieldhouse/.test(error.message));
+  assert.deepEqual(page.errors, ['Can’t reach Quanta Tracker. Check the connection and try again.']);
+  await assert.rejects(page.store.set('teams', 't1', { name: 'West' }), error => error.offline === true && /Can’t reach Quanta Tracker/.test(error.message));
   page.answer = async () => json(state(1));
   await page.poll();
   assert.equal(page.store.usingSavedSchedule, false);

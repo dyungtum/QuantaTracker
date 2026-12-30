@@ -67,7 +67,7 @@ function nameDevice(code,pass){
     if(!label)return wrong(f.name,'Give this device a name.');
     await request('pair/finish',{code,name:label,kind});
     g.show({picture:'done',title:'You’re in',lead:`<b>${escape(label)}</b> is ${home?'ready to play':`paired as ${owner?'an organizer':'a scorekeeper'}`}. It stays signed in while it’s used at least once a month.`,
-      foot:home?link('/?play=1','Start playing'):link('/','Open Fieldhouse')+(unit.cameras?link('/?play=1','Start a quick play','btn')+link('/device','Open the court camera','ghost'):'')});
+      foot:home?link('/?play=1','Start playing'):link('/','Open Quanta Tracker')+(unit.cameras?link('/?play=1','Start a quick play','btn')+link('/device','Open the court camera','ghost'):'')});
     g.lenses('on','on');
   });
 }
@@ -267,7 +267,7 @@ async function start(){
   if(code){pending=code;history.replaceState(null,'',location.pathname)}
   unit=await request('unit');
   document.getElementById('unit').textContent=unit.claimed?unit.name:'';
-  document.title=(unit.claimed?'Pair a device':'Set up your court unit')+' | Fieldhouse';
+  document.title=(unit.claimed?'Pair a device':'Set up your court unit')+' | Quanta Tracker';
   if(code.startsWith('wifi=')){
     pending='';
     if(unit.fresh)return request('pair/wifi',{key:code.slice(5)}).then(pass=>nameHoop(pass.code),e=>{if(!e.status)throw e;unit.open?addHoop():welcome()});
@@ -278,7 +278,7 @@ async function start(){
   const account=(await request('state').catch(()=>null))?.account;
   if(!account)return enterCode();
   g.show({picture:'done',title:'Already signed in',lead:`This device is using <b>${escape(account.label)}</b>${atHome()?'':` as ${account.role==='organizer'?'an organizer':'a scorekeeper'}`}.`,
-    foot:(atHome()?link('/?play=1','Start playing'):link('/','Open Fieldhouse'))+(!atHome()&&unit.cameras&&['organizer','scorekeeper'].includes(account.role)?link('/?play=1','Start a quick play','btn'):'')+(account.role==='organizer'&&unit.cameras?link('/device#devices','Add another device','ghost'):'')});
+    foot:(atHome()?link('/?play=1','Start playing'):link('/','Open Quanta Tracker'))+(!atHome()&&unit.cameras&&['organizer','scorekeeper'].includes(account.role)?link('/?play=1','Start a quick play','btn'):'')+(account.role==='organizer'&&unit.cameras?link('/device#devices','Add another device','ghost'):'')});
 }
 addEventListener('hashchange',()=>location.hash&&start().catch(failed));
 function failed(e){

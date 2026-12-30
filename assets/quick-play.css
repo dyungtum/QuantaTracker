@@ -1,7 +1,7 @@
 /* Quick play (src/quick-play.js). The board reads from across a driveway: one big number, then everything else. */
 [data-play-view]{display:grid;gap:16px;width:100%;font-variant-numeric:tabular-nums}
 [data-play-view] [hidden]{display:none!important}
-[data-play-view] h1{font:700 clamp(32px,3.1vw,44px)/1.08 var(--display);text-transform:uppercase;letter-spacing:-.01em;margin:0}
+[data-play-view] h1{font: 800 clamp(25px,2.42vw,34.3px)/1.18 var(--heading);margin:0; letter-spacing: -.03em; }
 .gd-heading .qp-unit{gap:9px}
 .qp-unit i,.qp-tag.on i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--field-line)}
 .qp-unit.on i{background:var(--ok)}.qp-unit.busy i{background:var(--warn)}.qp-unit.bad i{background:var(--bad)}
@@ -14,9 +14,9 @@ main:has(.qp-hero){padding-top:0}
 .qp-hero-in{position:relative;display:grid;max-width:1248px;margin:auto}
 /* The words stand on the near end of the floor, which fades into the band. */
 .qp-hero-text{position:relative;display:grid;gap:18px;margin-top:-74px;padding:56px max(4vw,14px) 24px;background:linear-gradient(transparent,var(--stadium) 54px)}
-.qp-hero h2{margin:0;font:700 clamp(46px,7.4vw,104px)/.88 var(--display);letter-spacing:-.015em;text-transform:uppercase}
+.qp-hero h2{margin:0;font: 800 clamp(30.4px,4.88vw,68.6px)/1 var(--heading); letter-spacing: -.03em; }
 .qp-hero p{margin:10px 0 0;color:#dbe3f1;font-size:clamp(15px,1.4vw,18px)}
-.qp-hero .pri{min-height:58px;padding-inline:34px;border-radius:16px;background:var(--brand);color:var(--stadium);font-size:18px;font-weight:700}
+.qp-hero .pri{min-height:58px;padding-inline:34px;border-radius:16px;background:var(--go);color:var(--on-go);font-size:18px;font-weight:700}
 .qp-hero .qp-unit{position:absolute;top:14px;right:max(4vw,14px);gap:9px;border:1px solid #ffffff47;border-radius:99px;background:rgba(10,19,35,.55);backdrop-filter:blur(8px);color:white}
 @media(hover:hover){.qp-hero .pri:hover:not(:disabled){background:var(--brand-hover)}}
 @media(min-width:760px){
@@ -117,7 +117,7 @@ main:has(.qp-hero){padding-top:0}
 .qp-pad{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .qp-pad>button,.qp-pad>div button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:76px;border-radius:16px;font:700 20px/1 var(--sans);cursor:pointer}
 .qp-pad.small>button{min-height:52px;font-size:16px;font-weight:600}
-.qp-make{border:0;background:var(--brand);color:var(--stadium)}
+.qp-make{border:0;background:var(--go);color:var(--on-go)}
 @media(hover:hover){.qp-make:hover{background:var(--brand-hover)}}
 .qp-miss{border:1px solid var(--line);background:var(--card);color:var(--ink)}
 @media(hover:hover){.qp-miss:hover{background:var(--track)}}
@@ -126,7 +126,7 @@ main:has(.qp-hero){padding-top:0}
 .qp-add.away{--team:var(--away)}
 @media(hover:hover){.qp-add:hover{background:color-mix(in srgb,var(--team),black 12%)}}
 .qp-pad.game .qp-add{font-size:26px;font-family:var(--display)}
-.qp-demo.pri{width:100%;min-height:60px;border-radius:16px;margin-bottom:10px;background:var(--brand);color:var(--stadium);font-size:17px}
+.qp-demo.pri{width:100%;min-height:60px;border-radius:16px;margin-bottom:10px;background:var(--go);color:var(--on-go);font-size:17px}
 @media(hover:hover){.qp-demo.pri:hover:not(:disabled){background:var(--brand-hover)}}
 .qp-demo.pri:disabled{opacity:.6}
 @media(prefers-reduced-motion:no-preference){:is(.qp-make,.qp-miss,.qp-add):active{transform:scale(.97)}}
@@ -145,12 +145,12 @@ main:has(.qp-hero){padding-top:0}
 .qp-mark .ui-icon{width:17px;height:17px;stroke-width:2.6}
 /* The end of a session, said once and clearly. */
 .qp-result{display:grid;justify-items:center;gap:6px;padding:26px 18px 18px;border-radius:16px;background:radial-gradient(90% 130% at 50% 0,color-mix(in srgb,var(--on-stadium) 30%,var(--stadium)),var(--stadium) 74%);color:white;box-shadow:var(--shadow);text-align:center}
-.qp-result h2{margin:0;font:700 clamp(34px,3.4vw,46px)/1 var(--display);text-transform:uppercase;overflow-wrap:anywhere;text-wrap:balance}
+.qp-result h2{margin:0;font: 800 clamp(26.5px,2.65vw,35.9px)/1.18 var(--heading);overflow-wrap:anywhere;text-wrap:balance; letter-spacing: -.03em; }
 .qp-result>.ui-icon{width:52px;height:52px;margin-bottom:4px;color:var(--gold,#ffc64b)}
 .qp-result p{margin:0;color:var(--on-stadium)}.qp-result p span{display:block;font-size:14px}.qp-result p b{color:white;font-size:18px;text-wrap:balance}
 .qp-result .row{width:min(460px,100%);display:grid;grid-template-columns:1.5fr 1fr;gap:10px;margin-top:18px}
 .qp-result :is(.pri,.btn){min-height:56px;padding-inline:20px;border-radius:14px;font-size:17px}
-.qp-result .pri{background:var(--brand);color:var(--stadium);font-weight:700}
+.qp-result .pri{background:var(--go);color:var(--on-go);font-weight:700}
 .qp-result .btn{border-color:#ffffff40;background:none;color:white}
 @media(hover:hover){.qp-result .pri:hover{background:var(--brand-hover)}.qp-result .btn:hover{background:#ffffff1f}}
 .qp-result>.pri{width:min(460px,100%);margin-top:14px}
@@ -226,7 +226,7 @@ main:has(.qp-hero){padding-top:0}
 .unit-dialog.pictured header h2{font-size:36px;line-height:1}
 .unit-dialog.pictured header .ghost{position:absolute;top:12px;right:12px;background:rgba(10,19,35,.6);color:white}
 @media(max-width:680px){.unit-dialog.pictured header{margin-inline:-20px;padding-inline:20px;border-radius:22px 22px 0 0}.unit-dialog.pictured header:before{z-index:1;top:8px;background:#ffffff8c}}
-.unit-dialog .qp-setup .pri{background:var(--brand);color:var(--stadium);font-weight:700}
+.unit-dialog .qp-setup .pri{background:var(--go);color:var(--on-go);font-weight:700}
 @media(hover:hover){.unit-dialog .qp-setup .pri:hover:not(:disabled){background:var(--brand-hover)}}
 .pictured .qp-art:has(.qp-bracket){inset:8px 0 52px}
 .qp-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:0 40px}

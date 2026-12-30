@@ -1,13 +1,12 @@
 :root {
   --gd-navy: #142033;
-  --gd-navy-deep: #0b1120;
   --gd-coral: var(--brand);
   --gd-text: var(--ink);
   --gd-subtle: var(--mut);
-  --gd-soft: light-dark(#edf1f6, #232e40);
+  --gd-soft: light-dark(#f1efea, #232e40);
   --gd-outline: color-mix(in srgb, var(--gd-text) 13%, transparent);
-  --gd-field-edge: light-dark(#8391a4, #7e8b9f);
-  --gd-action: light-dark(#bf3812, #ff946f);
+  --gd-field-edge: light-dark(#8a9097, #7e8b9f);
+  --gd-action: light-dark(#a8430a, #ff9d63);
   --gd-action-text: light-dark(#fff, #211713);
   --gd-focus: light-dark(#304d70, #afc6e4);
   --gd-green: light-dark(#245b49, #a6d9c7);
@@ -16,20 +15,13 @@
   outline: 2px solid var(--gd-focus);
   outline-offset: 2px;
 }
-.top {
-  background: var(--gd-navy-deep);
-  border-bottom: 1px solid #2b3749;
-}
-.top :is(button, select):focus-visible {
-  outline: 2px solid #afc6e4;
-  outline-offset: 2px;
-}
+.top { border-bottom: 1px solid; }
 .top .bar, .top #nav { max-width: 1248px; }
 .top .bar { min-height: 64px; }
 
 .top .bar { padding-block: 8px; }
 .who { opacity: 1; }
-.gd-account { color: #d9e5f4; font-weight: 600; }
+.gd-account { font-weight: 600; }
 .gd-header-button {
   background: #263951;
   color: #fff;
@@ -589,7 +581,6 @@ main:has(.gd-short-scorekeeper) { padding-top: 8px; }
   :where(button, a) { transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease; }
 }
 button:not(:disabled):active { filter: brightness(.92); }
-.gd-page > .gd-heading h1 { text-transform: uppercase; letter-spacing: -.015em; }
 .gd-page[data-game-day-view]:not(.gd-short-scorekeeper) .gd-game, .gd-rail { display: grid; gap: 20px; }
 .club { vertical-align: middle; object-fit: contain; flex-shrink: 0; }
 .team-cell { display: flex; align-items: center; gap: 10px; }

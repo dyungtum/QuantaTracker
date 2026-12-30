@@ -24,7 +24,7 @@ async function check(browser, width, height) {
   assert.equal(await page.locator('main .pri:visible').count(), 1, 'one main action on Home');
   await page.locator('#nav [data-id=games]').click();
   await page.locator('[data-games=next] .group-live').waitFor();
-  assert.equal(await page.title(), 'Games | Fieldhouse');
+  assert.equal(await page.title(), 'Games | Quanta Tracker');
   await page.locator('[data-act=gamesView][data-id=done]').click();
   assert.match(await page.locator('[data-games=done]').innerText(), /Final/);
   await page.locator('[data-games=done] [data-act=gdOpen]').first().click();

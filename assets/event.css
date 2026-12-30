@@ -10,11 +10,11 @@
   background-image: linear-gradient(90deg,#101d33 calc(50% - 340px),#091222e0 47%,#07101b00 calc(50% + 390px),#101d33 calc(50% + 765px)),var(--cover);
   background-size: cover,auto 145%; background-position: center, right max(0px,calc(50vw - 780px)) center; background-repeat: no-repeat;
 }
-.event-hub .tour-heading-row h1 { text-transform: uppercase; max-width: 24ch; letter-spacing: -.01em; }
+.event-hub .tour-heading-row h1 { max-width: 24ch; }
 .event-hub .tour-heading-row p, .event-hub .tour-head-actions small { color: #e0e8f6; }
 .event-hub .tour-head-actions { gap: 12px; padding: 0; }
 .event-hub .tour-head-actions .btn { color: var(--ink); }
-.event-hub .tour-head-actions .pri { background: var(--brand); color: var(--stadium); font-weight: 700; border-color: transparent; }
+.event-hub .tour-head-actions .pri { background: var(--go); color: var(--on-go); font-weight: 700; border-color: transparent; }
 .event-hub .tour-head-actions button.pri:hover:not(:disabled) { background: var(--brand-hover); }
 .event-hub .tour-head-actions small { font-size: 15px; font-weight: 500; }
 /* Status badges on the dark event header: light text on a see-through chip so they stay readable. */
@@ -200,7 +200,7 @@ main:has(> .tour-heading) { padding-top: 0; }
    White cards hold work, rows hold lists, one orange action per screen. */
 
 /* Event header. Section tabs are the same strip for every role and scroll sideways on phones. */
-main .tour-heading:not(.event-hub) .event-title .pri { background: var(--brand); color: var(--stadium); font-weight: 700; }
+main .tour-heading:not(.event-hub) .event-title .pri { background: var(--go); color: var(--on-go); font-weight: 700; }
 main .tour-heading:not(.event-hub) .event-title .pri:hover:not(:disabled) { background: var(--brand-hover); }
 .tour-heading .tour-heading-row .pill { margin-top: 8px; }
 .tour-heading .tour-tabs { scrollbar-width: none; overscroll-behavior-x: contain; }

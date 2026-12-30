@@ -353,7 +353,7 @@ export function openReplays({items,id,simulation=false,allowed=()=>true,reel=fal
       if(!mine.stop&&alive&&allowed()&&parts.length){
         const link=document.createElement('a'),what=whole?(who?'number-'+who.jersey:name):current.period+' shot '+(items.indexOf(current)+1);
         link.href=URL.createObjectURL(new Blob(parts,{type:mime.split(';')[0]}));
-        link.download=`Fieldhouse ${what} ${tall?'vertical':'landscape'}`.toLowerCase().replace(/[^a-z0-9]+/g,'-')+(mime.includes('mp4')?'.mp4':'.webm');
+        link.download=`Quanta Tracker ${what} ${tall?'vertical':'landscape'}`.toLowerCase().replace(/[^a-z0-9]+/g,'-')+(mime.includes('mp4')?'.mp4':'.webm');
         link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
       }else note='Cancelled.';
     }catch{note='This browser could not save the video. Try Chrome or Edge.'}

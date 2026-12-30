@@ -1,5 +1,6 @@
 // The setup guide: one picture, one question and one button at a time. The public site uses it to put a unit
 // on Wi-Fi, and the unit's own pages use it to name the hoop and check the cameras, so it feels like one thing.
+import { logo } from './logo.js';
 import {escape} from './dialog.js';
 import {icon} from './identity.js';
 import {calm} from './motion.js';
@@ -19,7 +20,7 @@ export const unitArt=`<svg class="unit-art" viewBox="0 0 400 260" aria-hidden="t
       <path class="ua-side" d="M-120 6-44 38-58 62H-120ZM120 6 44 38 58 62H120Z"/><path class="ua-under" d="M-44 38H44L58 62H-58Z"/>
       <path class="ua-edge" d="M-120 6-44 38H44L120 6"/><path class="ua-vents" d="M-40 46h16m-18 5h17m-19 5h18M24 46h16m-15 5h17m-16 5h18"/><rect class="ua-plate" x="-17" y="45" width="34" height="11" rx="3"/></g>
     <rect class="ua-rim" x="-120" y="-62" width="240" height="124" rx="20"/>
-    <path class="ua-mark" transform="translate(-20 -38) scale(.92)" d="M10 1h34l-7 8H8zm-3 12h27l-7 8H5zm-3 12h12L0 36z"/>${lens('a',-88)}${lens('b',88)}</g></g>
+    <g transform="translate(-26 -36) scale(.0375) translate(-66 -52)"><path class="ua-mark" d="${logo.brand}"/><path fill="white" d="${logo.ink}"/></g>${lens('a',-88)}${lens('b',88)}</g></g>
   <g class="ua-phone"><path class="ua-beam" d="M112 160 70 206h88Z"/><g transform="rotate(-5 112 270)"><rect class="ua-back" x="70" y="198" width="86" height="172" rx="17"/><rect class="ua-bump" x="79" y="207" width="30" height="30" rx="9"/><circle class="ua-eye" cx="88.500" cy="216.500" r="5"/><circle class="ua-eye" cx="99.500" cy="227.500" r="5"/></g>
     <g class="ua-far"><rect x="164" y="192" width="78" height="28" rx="14"/><text x="203" y="211">5 inches</text></g></g>
   <g class="ua-hoop"><path class="ua-post" d="M193 176h14v90h-14z"/><rect class="ua-board" x="96" y="28" width="208" height="126" rx="8"/><rect class="ua-square" x="168" y="88" width="64" height="48" rx="2"/><path class="ua-net" d="M174 160l8 38m44-38-8 38m-28-38 6 38m14-38-6 38M176 172h48m-45 13h42"/><path class="ua-iron" d="M172 160h56"/><text class="ua-name" x="200" y="72"></text></g>
