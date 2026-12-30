@@ -10,6 +10,7 @@ import { moreMenu } from './menu.js';
 import { calm, enter, fadeAway, slide, tick } from './motion.js';
 import { localCollections, openPrototypeStore } from './prototype-store.js';
 import { cleanRoster, readRoster, rosterIssue, saveSquad } from './rosters.js';
+import * as cloud from './cloud.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
 import { playerPage } from './player-page.js';
@@ -91,7 +92,7 @@ const currentView=()=>({account:me,tab,person:tab==='player'?person:null,game:ta
 const saveCurrentView=focus=>gameRoute(new URL(location.href).searchParams.get('game'),{
   view:{...currentView(),...focus},
 });
-try {
+const restoreView=()=>{try {
   if(account?.role==='organizer') Object.assign(ctx, JSON.parse(localStorage.getItem(preferenceKey)||'{}').ctx || {});
   // A reload returns to the same screen. A new visit starts on Home.
   const view=JSON.parse(localStorage.getItem(viewKey)||sessionStorage.getItem(viewKey)||'{}');
@@ -101,7 +102,8 @@ try {
     if(view.campus)Object.assign(ctx,view.campus);
     if(view.person)person=view.person;
   }
-} catch {}
+} catch {}};
+restoreView();
 const remember=()=>{
   try {
     if(account?.role==='organizer')localStorage.setItem(preferenceKey,JSON.stringify({ctx}));
@@ -764,7 +766,7 @@ function accountPages(){
   const R=role(),league=leagueSpace();
   return [
     ...(keepsSquads()?[['squads','My teams','people','Your rosters, ready for any tournament']]:[]),
-    ...(account?.children?.length?[['playerHistory','Player history','stats','Every game your player has been in']]:[]),
+    ...(account?.children?.length?[['playerHistory','Player history','stats',account.children.length>1?'Every game your players have been in':'Every game your player has been in']]:[]),
     ...(hosted||!account?[]:R==='admin'?[...(league?[]:[['staff','Staff','people','Who can keep score and check people in']]),['wset','Settings','gear','Your organization, backups and samples']]:
       R==='official'&&!league&&viewAs?[['work','My games','whistle','Games you’re assigned to']]:[]),
   ];
@@ -1427,6 +1429,69 @@ const accountHead=(glyph,name,hint)=>`<div class="gd-sign-head"><h2 class="accou
 /* Setup and records: the pages people need now and then. */
 const accountPagesHtml=()=>{const pages=accountPages();return pages.length?`<section class="account-rows">${pages.map(([id,label,glyph,hint])=>
   `<button type="button" data-act="gdMenuTab" data-id="${id}"${id===tab?' aria-current="page"':''}>${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('right')}</button>`).join('')}</section>`:''};
+/* ----- real accounts ----- */
+const signedInHint='quantatracker-signed-in';
+const lastSignedIn=()=>{try{return JSON.parse(localStorage.getItem(signedInHint))}catch{return null}};
+const demoEvents=()=>Object.keys(S.tours).filter(id=>store.hasPublishedTournament(id));
+// Someone who signed in on AWS becomes this page's account, unless they chose a demo account.
+async function adoptAccount({welcome=false}={}){
+  await cloud.ready;
+  const person=cloud.user();
+  if(!person){
+    if(!cloud.unreachable())try{localStorage.removeItem(signedInHint)}catch{}
+    else if(lastSignedIn())toast('Can’t reach your account. Check your connection and reload the page.');
+    return false;
+  }
+  if(account&&!account.real&&readDemoSession())return false;
+  const last=lastSignedIn(),known=last?.id===person.id?last.details:null;
+  const signIn=details=>{account={id:person.id,real:true,role:details?.kind||'guest',label:details?.name||person.name||'My account',email:person.email||'',tournaments:demoEvents()}};
+  me=person.id;viewAs='';ctx.showSample=true;
+  followStore.signIn(me);
+  cloudSquads={};cloudLoaded=false;
+  // Someone who was here before sees their own page while AWS answers.
+  if(known){signIn(known);if(tab==='home')restoreView();queue()}
+  let details=null,problem='';
+  try{details=await cloud.loadAccount()}
+  catch(error){
+    // Who they are is remembered, so a bad connection doesn't hide a coach's page.
+    problem=errMsg(error);
+    details=known;
+  }
+  try{localStorage.setItem(signedInHint,JSON.stringify({id:person.id,details}))}catch{}
+  signIn(details);
+  await loadSquads().catch(()=>{});
+  render();
+  if(problem)toast(problem);
+  else if(welcome&&!details)accountForm({first:true});
+  return true;
+}
+function accountForm({first=false}={}){
+  const kinds=[['coach','I’m a coach','Save your roster and enter tournaments'],['parent','I’m a parent','Follow your player’s team']];
+  const sheet=form(first?'Welcome to QuantaTracker':'Your details',[{k:'name',label:'Your name',value:account.label==='My account'?'':account.label,req:1,ph:'Jordan Smith'}],async({name})=>{
+    const kind=sheet.querySelector('[name="kind"]:checked')?.value;
+    if(!kind)return {message:'Choose coach or parent.',control:sheet.querySelector('[name="kind"]')};
+    await cloud.saveAccount({kind,name});
+    account={...account,role:kind,label:name};
+    try{localStorage.setItem(signedInHint,JSON.stringify({id:me,details:{kind,name}}))}catch{}
+    toast(first?`Welcome, ${name}.`:'Saved.');
+    if(first&&kind==='coach'&&tab==='home'){tab='squads';gameRoute('',{push:true,view:currentView()})}
+    renderWorkspacePage();
+  },{sub:first?'Continue':'Save'});
+  const choices=document.createElement('fieldset');
+  choices.className='account-kind';
+  choices.innerHTML=`<legend>Which are you?</legend>${kinds.map(([value,label,hint])=>`<label class="opt"><input type="radio" name="kind" value="${value}"${account.role===value?' checked':''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}`;
+  sheet.querySelector('#f .two').after(choices);
+  sheet.querySelector('[name="name"]').maxLength=60;
+}
+function realMenu(){
+  const kind={coach:'Coach',parent:'Parent'}[account.role]||'';
+  const sheet=modal(`${accountHead(roleIcons[account.role]||'user',account.label,esc([kind,account.email].filter(Boolean).join(' · ')))}
+    ${accountPagesHtml()}<section class="account-rows"><button type="button" data-act="accountDetails">${icon('user')}<span>Your details<small>${kind?'Your name, and coach or parent':'Tell us if you’re a coach or a parent'}</small></span>${icon('right')}</button></section>
+    <div class="folds">${foldRow('','Try a demo account','See the site as someone else',accountGroups(listedAccounts,demo=>`data-act="switchAccount" data-id="${esc(demo.id)}"`))}</div>
+    <div class="account-out"><button type="button" class="btn" data-act="signOut">Sign out</button></div>`);
+  sheet.classList.add('gd-sign-in','account-menu');
+  bindAccountGroups(sheet);
+}
 // On a court unit the same menu leads to the cameras and to pairing another phone.
 function hostedMenu(){
   const camera=document.querySelector('meta[name=quantatracker-camera]'),organizer=account.role==='organizer';
@@ -1504,7 +1569,8 @@ function signIn({id,intent,guestOnly=false,gameSection}={}){
   const sheet=modal(`<div class="gd-sign-head"><h2 id="gd-sign-title"><span class="logo" aria-hidden="true"></span>Sign in</h2><button type="button" class="ghost close-x" aria-label="Close" data-act="close">${icon('close')}</button></div>
     ${pending?`<p class="muted gd-sign-context">${intent==='ticket'?'Buy tickets':'Register a team'} · ${esc(pending.name)}</p>`:
       guestEvent?`<p class="muted gd-sign-context">${esc(guestEvent.name)}</p>`:''}
-    <div class="gd-demo-accounts"><p>${gameSection?'Choose a demo account to view '+(gameSection==='plays'?'Gamecast':'the box score')+'.':'Choose a demo account. Changes stay in this browser.'}</p>
+    ${cloud.available&&!guestEvent&&!gameSection&&intent!=='ticket'?`<div class="real-sign-in"><button type="button" class="pri" data-act="realSignIn" data-id="${pending?esc(id):''}">Sign in or create an account</button><p class="muted">For coaches and parents. Your teams are saved to your account.</p></div>`:''}
+    <div class="gd-demo-accounts"><p>${gameSection?'Choose a demo account to view '+(gameSection==='plays'?'Gamecast':'the box score')+'.':`${cloud.available?'Or try':'Choose'} a demo account. Changes stay in this browser.`}</p>
       ${accountGroups(choices,pick)}
     </div>
     <details class="gd-credentials"><summary tabindex="0"><span class="gd-use-credentials">Use a username and password</span><span class="gd-back-to-accounts">Back to demo accounts</span></summary>
@@ -2239,12 +2305,13 @@ const A={
   },
   close:closeM,
   signIn,
-  signOut:()=>hosted?store.logout().catch(e=>toast(errMsg(e))):changeAccount(null),
+  signOut:()=>hosted?store.logout().catch(e=>toast(errMsg(e))):account?.real?run(()=>cloud.signOut()):cloud.user()?A.realAccount():changeAccount(null),
   // One menu for who is signed in, what they manage, what they see, and signing out.
   playerProfile:()=>quick.profile(),
   switchRole:()=>{
     if(!account)return;
     if(hosted)return hostedMenu();
+    if(account.real)return realMenu();
     const organizer=account.role==='organizer',tour=md()==='tour';
     const choices=(act,items,selected)=>`<div class="seg">${items.map(([key,label])=>
       `<button type="button" data-act="${act}" data-id="${key}" aria-pressed="${key===selected}">${label}</button>`).join('')}</div>`;
@@ -2255,7 +2322,7 @@ const A={
       <div class="folds">${foldRow('','Preview as',`Now: ${views.find(([key])=>key===viewAs)[1]}`,`<p class="muted">${tour?'See what each role sees while you stay signed in. In the fan and coach preview, no team or ticket is saved.':'See what each role sees while you stay signed in.'}</p>${choices('previewLegacyRole',views,viewAs)}`)}
         ${foldRow('','Switch demo account',`${listedAccounts.length} accounts to try`,accounts)}</div>`:
         `<section><h3>Switch demo account</h3>${accounts}</section>`}
-      <div class="account-out"><button type="button" class="btn" data-act="signOut">Sign out</button></div>`);
+      <div class="account-out"><button type="button" class="btn" data-act="signOut">${cloud.user()?'Back to my account':'Sign out'}</button></div>`);
     sheet.classList.add('gd-sign-in','account-menu');
     bindAccountGroups(sheet);
   },
@@ -4791,6 +4858,30 @@ function posterRow(events,detail){
   return `<ul class="posters">${events.map(T=>`<li class="poster ${eventCover(T)}"><button type="button" data-act="tOpen" data-id="${esc(T.id)}" aria-label="Open ${esc(T.name)}">
     <small>${esc(tRange(T))}</small><b>${esc(T.name)}</b><span>${esc(detail(T))}</span></button></li>`).join('')}</ul>`;
 }
+// Coaches, parents and anyone with their own account see their own games, and the tournaments those teams are in.
+// Everyone else, such as a visitor, sees everything that's on.
+const ownGamesOnly=()=>role()==='player'&&Boolean(account)&&!hosted&&!guestPreview()&&!leagueSpace()&&(account.real||account.role==='coach'||account.children?.length>0);
+const childTeams=id=>[...new Set(arr('tours').filter(T=>tournamentVisible(T)&&!T.archive).flatMap(T=>tTeams(T.id)).filter(team=>(team.roster||[]).some(player=>player.playerId===id)).map(team=>team.name))].join(' · ');
+// Their teams or players, then their games, then what else is on in the same tournaments.
+function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments}){
+  const now=live.filter(game=>ours(game)&&game!==lead),upcoming=next.filter(ours),latest=results.filter(ours).slice(0,3);
+  const entered=[...new Set([...teams].map(id=>S.teams[id].tour))].map(id=>S.tours[id]).filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
+  const others=entered.map(T=>{
+    const games=[...live,...next].filter(game=>game.tour===T.id&&!ours(game)).slice(0,3);
+    return games.length?block(`More in ${esc(T.name)}`,courtAgenda(games,'',{day:true,list:true}),`<button type="button" class="ghost see-all" data-act="squadSchedule" data-id="${esc(T.id)}">Full schedule${icon('right')}</button>`):'';
+  }).join('');
+  const coach=account.role==='coach',waiting=!lead&&!now.length&&!upcoming.length&&(teams.size||mySquads().length);
+  return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
+    ${lead?leadGame(lead,true):''}
+    ${squadsCard()}${kids}${followingCard()}
+    ${!coach&&!teams.size&&canFollow()?followPrompt():''}
+    ${now.length?block('Also playing now',tiles(now)):''}
+    ${upcoming.length?block('Upcoming games',tiles(upcoming.slice(0,6)),upcoming.length>6?seeAll('games','All my games'):''):''}
+    ${waiting?`<section class="card empty no-games"><h2>No upcoming games</h2><p class="muted">${entered.length?'New games show up here once they’re scheduled.':'Enter a tournament and your games show up here.'}</p>${entered.length||!coach?'':'<button class="pri" type="button" data-act="tab" data-id="tours">Find a tournament</button>'}</section>`:''}
+    ${latest.length?block('Latest scores',tiles(latest)):''}
+    ${others}${tournaments}
+  </div>`;
+}
 function eventHome(){
   agendaWarnings=new Map();
   const all=eventGames(),R=role(),groups=Object.fromEntries(groupAgenda(all,nowS()).map(({key,games})=>[key,games]));
@@ -4798,7 +4889,8 @@ function eventHome(){
   const tours=arr('tours').filter(tournamentVisible),teams=new Set(R==='player'?tours.flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
   const ours=game=>teams.has(game.home)||teams.has(game.away),results=[...over].reverse();
   // Someone with their own team sees that team first, even while other games are on.
-  const lead=live.find(ours)||next.find(ours)||results.find(ours)||live[0]||next[0]||results[0];
+  const personal=ownGamesOnly();
+  const lead=personal?live.find(ours):live.find(ours)||next.find(ours)||results.find(ours)||live[0]||next[0]||results[0];
   const rest=[...live,...next,...results].filter(game=>game!==lead),theirs=rest.filter(ours).slice(0,3),shown=new Set([lead,...theirs]);
   // Everything else: what's on, what's next and what just finished. A heading names the day when its games share one.
   const several=new Set(all.map(game=>game.tour)).size>1,tiles=(games,enter=false,day=true)=>courtAgenda(games,'',{day,list:true,several,enter});
@@ -4808,14 +4900,15 @@ function eventHome(){
     const days=new Set(list.map(game=>(game.when||'').slice(0,10))),[day]=days,one=day&&days.size===1&&title!=='Also live';
     return block(title+(one?` <small>${esc(nearDay(day)||dayName(day))}</small>`:''),tiles(list,false,!one),i?'':allGames);
   }).join('');
-  const phase=T=>{const status=tournamentRegistration(T);return R==='admin'?tNext(T).t:status==='open'&&!eventEnded(T)?'Registration open':T.venues?.[0]?.name||T.city||''};
+  const phase=T=>{const status=tournamentRegistration(T);return (account?.real&&T.sample?'Demo · ':'')+(R==='admin'?tNext(T).t:status==='open'&&!eventEnded(T)?'Registration open':T.venues?.[0]?.name||T.city||'')};
   const open=tours.filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
   const events=(open.length?open:tours).slice(0,3),children=(account?.children||[]).filter(id=>S.people[id]);
-  const kids=children.length?block('My player',`<ul class="rows card">${children.slice(0,1).map(id=>`<li><button type="button" class="row-open" data-act="tab" data-id="playerHistory" aria-label="Open ${esc(nm(id))}’s history"></button>
-      <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">Games, stats and shots</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`):'';
+  const kids=children.length?block(children.length>1?'My players':'My player',`<ul class="rows card">${children.map(id=>`<li><button type="button" class="row-open" data-act="openChild" data-id="${esc(id)}" aria-label="Open ${esc(nm(id))}’s history"></button>
+      <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">${esc(childTeams(id)||'Games, stats and shots')}</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`):'';
+  if(personal)return ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments:events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''});
   return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
     ${lead?leadGame(lead,ours(lead)):''}
-    ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}${kids}
+    ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}
     ${offish()&&late.length?block('Needs a result',tiles(late.slice(0,3),true)):''}
     ${theirs.length?block(teams.size===1?`More ${esc(S.teams[[...teams][0]].name)} games`:'More of your teams’ games',tiles(theirs)):''}
     ${walls}
@@ -4826,7 +4919,9 @@ function eventHome(){
 /* Every tournament game on one page: what's on and coming up, or what's finished. */
 V.games=()=>{
   agendaWarnings=new Map();
-  const every=eventGames(),mineOnly=new Set(role()==='player'?arr('tours').flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
+  const mineOnly=new Set(role()==='player'?arr('tours').flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
+  // Games in tournaments they have nothing to do with stay on those tournaments' own pages.
+  const inTours=new Set([...mineOnly].map(id=>S.teams[id].tour)),every=eventGames().filter(game=>!ownGamesOnly()||inTours.has(game.tour));
   const theirs=every.filter(g=>mineOnly.has(g.home)||mineOnly.has(g.away)),own=theirs.length&&ctx.gmine!=='all',all=own?theirs:every;
   const searchable=all.length>SEARCHABLE_GAMES,query=searchable?ctx.gq||'':'',terms=gameDayModule.searchTerms(query);
   const text=g=>searchText([tName(g.home),tName(g.away),g.location,S.tours[g.tour]?.name].filter(Boolean).join(' '));
@@ -4834,11 +4929,11 @@ V.games=()=>{
   const groups=groupAgenda(found,nowS()),upcoming=groups.filter(({key})=>key!=='done'),results=(groups.find(({key})=>key==='done')?.games||[]).slice().reverse();
   const view=ctx.gv||(all.some(g=>!done(g))?'next':'done'),several=new Set(all.map(g=>g.tour)).size>1;
   const options={day:true,byDay:true,list:true,several};
-  const none=terms.length?`No games match “${esc(query.trim())}”.`:view==='done'?'No results yet.':'No games coming up.';
+  const none=ownGamesOnly()&&!mineOnly.size?'No games yet. Your games show up here once you’re in a tournament.':terms.length?`No games match “${esc(query.trim())}”.`:view==='done'?'No results yet.':'No games coming up.';
   const body=agendaGroups(view!=='done'?upcoming:results.length?[{key:'done',games:results}]:[],options);
   return `<div class="gd-heading games-heading"><h1 tabindex="-1">Games</h1>
     <div class="seg" role="group" aria-label="Show">${[['next','Schedule'],['done','Results']].map(([id,label])=>`<button type="button" data-act="gamesView" data-id="${id}" aria-pressed="${id===view}">${label}</button>`).join('')}</div>
-    ${theirs.length?`<div class="seg" role="group" aria-label="Whose games">${[['mine',mineOnly.size===1?'My team':'My teams'],['all','All teams']].map(([id,label])=>`<button type="button" data-act="gamesMine" data-id="${id}" aria-pressed="${(id==='mine')===Boolean(own)}">${label}</button>`).join('')}</div>`:''}
+    ${theirs.length?`<div class="seg" role="group" aria-label="Whose games">${[['mine',mineOnly.size===1?'My team':'My teams'],['all',ownGamesOnly()?'My tournaments':'All teams']].map(([id,label])=>`<button type="button" data-act="gamesMine" data-id="${id}" aria-pressed="${(id==='mine')===Boolean(own)}">${label}</button>`).join('')}</div>`:''}
     ${searchable?`<input id="games-query" class="games-search" type="search" data-ctl="gamesQuery" value="${esc(query)}" placeholder="Find a team or court" aria-label="Find a team or court" autocomplete="off">`:''}</div>
   <section class="schedule-list" data-games="${view}">${body||`<div class="card empty"><p class="muted" role="status">${none}</p></div>`}</section>`;
 };
@@ -6054,7 +6149,26 @@ const byNumber=roster=>[...roster||[]].sort((a,b)=>(a.num===''||a.num==null?999:
 const emptyRows=count=>Array.from({length:Math.max(0,count)},()=>({}));
 
 /* ----- a coach's own teams: one roster, used by every tournament they enter ----- */
-const mySquads=()=>Object.values(S.squads).filter(squad=>squad.coach===me).sort((a,b)=>a.name.localeCompare(b.name));
+// A real account keeps its teams on AWS. A demo account keeps them in this browser.
+let cloudSquads={},cloudProblem='',cloudLoaded=false;
+const squadsNow=()=>account?.real?cloudSquads:S.squads;
+async function loadSquads(){
+  try{cloudSquads=await cloud.loadTeams();cloudProblem=''}
+  catch(error){cloudProblem=errMsg(error);throw error}
+  finally{cloudLoaded=true;queue()}
+}
+// Saves a coach's teams together with the tournament records that go with them. `transform` can run twice: once to
+// check the change, and again on the latest records in this browser.
+async function saveWithSquads(names,transform){
+  if(!account?.real)return store.editCollections([...names,'squads'],transform);
+  await loadSquads();
+  const before=cloudSquads,planned=transform({...S,squads:before});
+  const saved=await Promise.all(Object.entries(planned.squads).map(([id,team])=>cloud.saveTeam({...team,id})));
+  cloudSquads={...before,...Object.fromEntries(saved.map(team=>[team.id,team]))};
+  await store.editCollections(names,records=>{const {squads,...rest}=transform({...records,squads:before});return rest});
+  queue();
+}
+const mySquads=()=>Object.values(squadsNow()).filter(squad=>squad.coach===me).sort((a,b)=>a.name.localeCompare(b.name));
 // Coaches always have the page. Anyone else gets it once they have saved a team.
 const keepsSquads=()=>!hosted&&Boolean(account)&&role()==='player'&&!guestPreview()&&!leagueSpace()&&(account.role==='coach'||mySquads().length>0);
 const squadEntries=id=>Object.values(S.teams).filter(team=>team.squad===id&&team.coach===me&&S.tours[team.tour]&&!S.tours[team.tour].archive)
@@ -6065,11 +6179,12 @@ const saveSquadRecords=(records,options)=>saveSquad(records,{coach:me,at:nowS(),
 function squadsCard(){
   if(!keepsSquads())return '';
   const squads=mySquads();
-  if(!squads.length)return `<section class="card empty"><h2>Add your team once</h2><p class="muted">Its roster fills in every tournament you enter.</p><button class="pri" type="button" data-act="squadNew">Add your team</button></section>`;
+  if(!squads.length)return account.real&&(cloudProblem||!cloudLoaded)?'':`<section class="card empty"><h2>Add your team once</h2><p class="muted">Its roster fills in every tournament you enter.</p><button class="pri" type="button" data-act="squadNew">Add your team</button></section>`;
   return block('My teams',`<ul class="rows card">${squads.map(squad=>`<li><button type="button" class="row-open" data-act="tab" data-id="squads" aria-label="Open ${esc(squad.name)}’s roster"></button>
     <span class="with-crest">${crest(squad.id,squad.name)}<span><span class="who-name">${esc(squad.name)}</span><span class="sub-line">${squad.roster.length?plural(squad.roster.length,'player'):'No players yet'}</span></span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`);
 }
 V.squads=()=>{
+  if(account?.real&&!cloudLoaded)return workspaceHeading('My teams')+'<p class="muted" role="status">Loading your teams…</p>';
   const squads=mySquads(),canEnter=arr('tours').some(T=>tournamentVisible(T)&&tournamentRegistration(T)==='open'&&canStartPurchase(T.id));
   const add=`<button class="${squads.length?'btn':'pri'}" type="button" data-act="squadNew">${icon('plus')}Add team</button>`;
   const cards=squads.map(squad=>{
@@ -6082,12 +6197,14 @@ V.squads=()=>{
         ${entries.length?`<ul class="rows">${entries.map(team=>{const T=S.tours[team.tour];return `<li><button type="button" class="row-open" data-act="squadEntry" data-id="${esc(T.id)}" aria-label="Open ${esc(T.name)}"></button><span><span class="who-name">${esc(T.name)}</span><span class="sub-line">${esc(tRange(T))}${open.includes(team)?'':' · Finished'}</span></span><span class="row-end">${goIcon()}</span></li>`}).join('')}</ul>`:'<p class="muted">Not in a tournament yet.</p>'}
         ${canEnter?`<button class="btn" type="button" data-act="tab" data-id="tours">Find a tournament</button>`:''}</section></div></section>`;
   }).join('');
-  return `<header class="gd-heading workspace-heading"><h1 tabindex="-1">My teams</h1>${squads.length?add:''}</header>${cards?`<div class="squads">${cards}</div>`:
+  const problem=account?.real&&cloudProblem;
+  return `<header class="gd-heading workspace-heading"><h1 tabindex="-1">My teams</h1>${squads.length?add:''}</header>${problem?`<div class="warn" role="alert"><b>${esc(problem)}</b><button class="btn" type="button" data-act="squadsRetry">Try again</button></div>`:''}${problem&&!cards?'':cards?`<div class="squads">${cards}</div>`:
     `<section class="card empty"><h2>Add your team once</h2><p class="muted">Its roster fills in every tournament you enter, so you never type it again.</p>${add}</section>`}`;
 };
 function squadForm(squad){
   const isNew=!squad,before=cleanRoster(squad?.roster);
   squad=squad||{};
+  const newId=crypto.randomUUID();
   let read;
   const sheet=form(isNew?'Add your team':`Edit ${squad.name}`,[
     {k:'name',label:'Team name',value:squad.name,req:1,ph:'Lakeside Lightning 14U'},{k:'club',label:'Club, school or city',value:squad.club,ph:'Lakeside, IL'},
@@ -6097,9 +6214,9 @@ function squadForm(squad){
     const after=read(),issue=rosterProblem(sheet,after);
     if(issue)return issue;
     if(mySquads().some(other=>other.id!==squad.id&&other.name.toLowerCase()===details.name.toLowerCase()))return {message:`You already have a team called ${details.name}.`,control:sheet.querySelector('[name="name"]')};
-    const id=squad.id||rid();
+    const id=squad.id||newId;
     let saved;
-    await store.editCollections(['squads','teams','tours','games'],records=>{
+    await saveWithSquads(['teams','tours','games'],records=>{
       if(!isNew&&!records.squads[id])throw new Error('This team was deleted in another tab.');
       saved=saveSquadRecords(records,{id,details,before,after});
       return {squads:saved.squads,teams:saved.teams};
@@ -6107,7 +6224,7 @@ function squadForm(squad){
     const reached=Object.keys(saved.teams).length;
     toast(isNew?`${details.name} saved. It’s ready for any tournament.`:`Saved.${reached?` ${plural(reached,'tournament')} updated.`:''}${blankedNote(saved.blanked)}`);
     if(isNew&&tab!=='squads')A.tab({id:'squads'});
-  },{sub:isNew?'Save team':'Save',intro:hosted?'':'<small>Use fictional names for this demo. Teams stay in this browser.</small>',pinnedActions:true,confirmCancel:true,trackExtraFields:true,discardTitle:isNew?'Discard this team?':`Discard changes to ${squad.name}?`});
+  },{sub:isNew?'Save team':'Save',intro:`<small>${account?.real?'We’re still testing. Please use made-up player names for now.':'Use fictional names for this demo. Teams stay in this browser.'}</small>`,pinnedActions:true,confirmCancel:true,trackExtraFields:true,discardTitle:isNew?'Discard this team?':`Discard changes to ${squad.name}?`});
   sheet.classList.add('team-form');
   crestPreview(sheet,squad.id);
   read=rosterEditor(sheet,[...byNumber(before).map(player=>({id:player.playerId,number:player.num,name:player.name})),...emptyRows(before.length?0:5)],{fresh:true});
@@ -6156,6 +6273,7 @@ function teamForm(T,t){
   let quotedFee=+T.fee||0,updatedFee=null;
   const feeTerms=fee=>fee?`<b>${esc(money(fee))} per team</b> · Pay now or later.`:'Entry is free.';
   let readRoster,pickedRoster=null,conflicts=[];
+  const newSquad=crypto.randomUUID();
   // A coach's own registration can start from a saved team, and keeps its roster for the next one.
   const ownsRoster=!A&&!preview&&!hosted&&Boolean(account),squads=ownsRoster&&isNew?mySquads():[];
   const entered=new Set(squads.length?tTeams(T.id).filter(mineT).map(team=>team.squad):[]),firstSquad=squads.find(squad=>!entered.has(squad.id));
@@ -6186,9 +6304,9 @@ function teamForm(T,t){
     const values={...d,roster:ro};
     // Saving the roster for next time also updates the coach's other open tournaments.
     const keep=ownsRoster&&sheet.querySelector('[name="keepRoster"]').checked,linked=isNew?picked:t.squad;
-    if(keep&&!S.squads[linked]&&mySquads().some(squad=>squad.name.toLowerCase()===d.name.toLowerCase()))return {control:sheet.querySelector('[name="keepRoster"]'),
+    if(keep&&!squadsNow()[linked]&&mySquads().some(squad=>squad.name.toLowerCase()===d.name.toLowerCase()))return {control:sheet.querySelector('[name="keepRoster"]'),
       message:`${d.name} is already in My teams. ${isNew?'Choose it at the top, or turn this off.':'Turn this off to save this tournament only.'}`};
-    const squad=S.squads[linked]?linked:keep?rid():'';
+    const squad=squadsNow()[linked]?linked:keep?newSquad:'';
     let carried=null;
     const id=isNew?rid():t.id,manager=walletOwner(),fee=quotedFee;
     const teamChanges=(teams,{tours,leagues,games})=>{
@@ -6254,7 +6372,7 @@ function teamForm(T,t){
         fee?`The coach can pay the ${money(fee)} entry fee now or later.`:'Entry is free.');
     }
     if(hosted&&!A)await store.register({tour:T.id,id,fee,form:values});
-    else if(keep)await store.editCollections(['teams','tours','leagues','games','squads'],records=>{
+    else if(keep)await saveWithSquads(['teams','tours','leagues','games'],records=>{
       const changes=teamChanges(records.teams,records),known=records.squads[squad],{league,notBefore,...contact}=d;
       if(!known||Object.keys(changes).length)carried=saveSquadRecords(records,{id:squad,before:isNew?pickedRoster:known?baseline.roster:null,after:ro,skip:id,
         details:Object.fromEntries(Object.entries(contact).filter(([key,value])=>!known||value&&!known[key]))});
@@ -6299,7 +6417,7 @@ function teamForm(T,t){
   if(ownsRoster){
     const box=document.createElement('label');
     box.className='chk keep-roster';
-    box.innerHTML=`<input type="checkbox" name="keepRoster" checked> <span>${S.squads[t.squad]?'Change my roster everywhere':'Keep this roster in My teams'}<small>${!S.squads[t.squad]?'It’s ready to use in your next tournament.':'Other tournaments that aren’t over get the same changes. Turn it off for a guest player.'}</small></span>`;
+    box.innerHTML=`<input type="checkbox" name="keepRoster" checked> <span>${squadsNow()[t.squad]?'Change my roster everywhere':'Keep this roster in My teams'}<small>${!squadsNow()[t.squad]?'It’s ready to use in your next tournament.':'Other tournaments that aren’t over get the same changes. Turn it off for a guest player.'}</small></span>`;
     sheet.querySelector('#f .two').after(box);
   }
   if(isNew&&!draftKey){
@@ -6318,7 +6436,7 @@ function teamForm(T,t){
     const sync=()=>{mirror.value=JSON.stringify(readRoster());mirror.dispatchEvent(new Event('input',{bubbles:true}));};
     const show=(players,folded=false)=>setRoster(players.length?players.map(player=>({id:player.playerId,number:player.num,name:player.name})):emptyRows(5),{fresh:true,folded:folded&&players.length>0,onChange:sync});
     const pick=sheet.querySelector('[name="squad"]'),use=()=>{
-      const squad=S.squads[pick.value];
+      const squad=squadsNow()[pick.value];
       for(const key of ['name','club','coachName','email','phone'])sheet.querySelector(`[name="${key}"]`).value=squad?.[key]||(key==='coachName'&&squad?nm(me)||'':'');
       pickedRoster=squad?cleanRoster(squad.roster):null;
       show(byNumber(pickedRoster||[]),true);
@@ -7183,13 +7301,24 @@ Object.assign(A,{
   }),
   tEditTeam:d=>{const t=S.teams[d.id];teamForm(S.tours[t.tour],t)},
   squadNew:()=>squadForm(),
-  squadEdit:({id})=>{if(S.squads[id]?.coach===me)squadForm(S.squads[id])},
+  squadsRetry:()=>run(loadSquads),
+  realSignIn:({id=''})=>location.assign(cloud.signInUrl('/?account=1'+(id?`&event=${encodeURIComponent(id)}`:''))),
+  realAccount:()=>{closeM();writeDemoSession(null);run(adoptAccount)},
+  accountDetails:()=>accountForm(),
+  squadEdit:({id})=>{if(squadsNow()[id]?.coach===me)squadForm(squadsNow()[id])},
   squadEntry:({id})=>{A.tOpen({id});ctx.tt='teams';render();saveCurrentView()},
+  squadSchedule:({id})=>{A.tOpen({id});ctx.tt='board';render();saveCurrentView()},
+  openChild:({id})=>{gameDay.actions.gdChild({id});A.tab({id:'playerHistory'})},
   squadDelete:({id})=>run(async()=>{
-    const {id:_,...squad}=S.squads[id]||{};
+    const {id:_,...squad}=squadsNow()[id]||{};
     if(squad.coach!==me)return;
-    await del('squads',id);
-    toast(`${squad.name} deleted. Tournaments keep their rosters.`,()=>run(()=>put('squads',id,squad)));
+    const real=account.real;
+    if(real){await cloud.deleteTeam(id);await loadSquads()}else await del('squads',id);
+    toast(`${squad.name} deleted. Tournaments keep their rosters.`,()=>run(async()=>{
+      if(!real)return put('squads',id,squad);
+      await cloud.saveTeam({...squad,id,revision:0});
+      await loadSquads();
+    }));
   }),
   tDelTeam:d=>{const team=S.teams[d.id];if(!team)return;if(arr('games').some(g=>g.home===d.id||g.away===d.id))return toast(teamOnScheduleMessage(team));confirmM(`Remove ${team.name}?`,()=>removeUnscheduledTeam(team),{summary:entryPaid(S.tours[team.tour]||{},team)>0?`This team has paid ${money(entryPaid(S.tours[team.tour]||{},team))}. Arrange any refund separately.`:'',submitLabel:'Remove team'})},
   tPay:d=>payModal(d.id),
@@ -7901,6 +8030,8 @@ async function retrySchedule({quiet=false}={}){
   }
 }
 
+// A roster changed on another device shows up when this page is looked at again.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&account?.real)loadSquads().catch(()=>{})});
 addEventListener('offline',()=>{
   awaitingConnection=true;
   queue();
@@ -7927,6 +8058,18 @@ async function start(){
     const linkedGame=params.get('game'),linkedEvent=params.get('event');
     const screen=params.get('screen');
     const demo=!hosted&&demoAccounts.find(candidate=>candidate.username===params.get('signin'));
+    const returning=cloud.available&&!hosted&&!demo&&params.get('account')==='1';
+    if(returning){
+      // Back from the sign-in page. A demo account chosen earlier gives way to the real one.
+      writeDemoSession(null);account=null;me='';
+      const url=new URL(location.href);
+      url.searchParams.delete('account');
+      history.replaceState(history.state,'',url);
+    }
+    const waiting=returning||screen==='teams'||Boolean(lastSignedIn());
+    const adopting=cloud.available&&!hosted&&!demo&&!account?adoptAccount({welcome:returning}):null;
+    // Someone who was signed in last time waits a moment for their account, so the page doesn't change under them.
+    if(waiting&&adopting)await Promise.race([lastSignedIn()&&!returning?cloud.ready:adopting,new Promise(done=>setTimeout(done,5000))]);
     if(demo){
       account=demo;me=demo.id;viewAs='';ctx.showSample=true;
       writeDemoSession(demo);

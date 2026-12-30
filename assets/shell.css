@@ -95,7 +95,7 @@ main > .gd-heading { margin: 0; }
 .games-heading { justify-content: flex-start; gap: 10px 20px; }
 .games-heading > :is(.btn, .games-search) { margin-left: auto; }
 .games-search { flex: 0 1 280px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--card); color: var(--ink); font-size: 16px; }
-.see-all { display: inline-flex; align-items: center; gap: 4px; margin: -6px -10px -6px 0; min-height: 44px; padding-inline: 10px; font-size: 14px; }
+.see-all { display: inline-flex; align-items: center; gap: 4px; margin: -6px -10px -6px 0; min-height: 44px; white-space: nowrap; padding-inline: 10px; font-size: 14px; }
 .see-all .ui-icon { width: 16px; height: 16px; }
 [data-games] > .agenda-group:first-child h3 { margin-top: 2px; }
 @media (max-width: 680px) {

@@ -8,7 +8,10 @@ for(const key of ['AMPLIFY_BACKEND_URL','AMPLIFY_BACKEND_PUBLISHABLE_KEY']){
 }
 rmSync('site',{recursive:true,force:true});mkdirSync('site');
 for(const p of ['assets','data','src','index.html','sw.js'])cpSync(p,'site/'+p,{recursive:true});
-await build({entryPoints:['aws/player.js'],outfile:'site/src/player-profile.js',bundle:true,external:['./play.js'],minify:true,platform:'browser',format:'esm',define});
+// Quick Play uses the same connection as the rest of the site, so cloud.js stays a file of its own.
+const bundle={bundle:true,minify:true,platform:'browser',format:'esm',define};
+await build({...bundle,entryPoints:['aws/cloud.js'],outfile:'site/src/cloud.js'});
+await build({...bundle,entryPoints:['aws/player.js'],outfile:'site/src/player-profile.js',external:['./play.js','./cloud.js']});
 function edit(path,changes){
   let src=readFileSync('site/'+path,'utf8');
   for(const [pattern,value] of changes){
@@ -27,13 +30,6 @@ edit('src/quick-play.js',[
   [/      if\(!hosted&&hasInvitation\(\)\)\{[\s\S]*?      const next=hosted/,"      await playerReady;\n      const next=hosted"],
   [/if\(store.cloud&&e.status===401\).*?return\}/,"if(store.cloud&&e.status===401){toast('Sign in again to open your games.');return}"]
 ]);
-const top="import {ready as playerReady, enter as enterPlayer, linkedProfile as signedIn} from './player-profile.js';\n";
-edit('src/app.js',[
-  [/^import /,top+"import "],
-  [/    <div class="gd-demo-accounts"><p>/,"    ${pending||guestEvent||gameSection?'':'<button type=\"button\" data-cloud class=\"pri\">'+(signedIn()?'Open my Quick Play games':'Quick Play account')+'</button><p class=\"muted\">Your Quick Play account syncs games across devices.</p>'}\n    <div class=\"gd-demo-accounts\"><p>"],
-]);
-const app='site/src/app.js';
-writeFileSync(app,readFileSync(app,'utf8')+"\ndocument.addEventListener('click', async e=>{if(e.target.closest('[data-cloud]')){await playerReady;enterPlayer()}});\n");
 const sw='site/sw.js';
 const original=readFileSync(sw,'utf8');
 const tagged=original.replace(/(const cacheName = .+?cachePrefix\})([0-9]+)(`;)/, '$1aws-$2$3');
