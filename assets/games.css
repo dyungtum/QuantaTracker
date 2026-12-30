@@ -888,3 +888,4 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .real-sign-in p { margin: 10px 0 0; font-size: 14px; }
 .account-kind { margin: 18px 0 0; padding: 0; border: 0; }
 .account-kind legend { padding: 0; font-weight: 600; }
+.child-picker { margin: 0 0 16px; }

@@ -766,7 +766,7 @@ function accountPages(){
   const R=role(),league=leagueSpace();
   return [
     ...(keepsSquads()?[['squads','My teams','people','Your rosters, ready for any tournament']]:[]),
-    ...(account?.children?.length?[['playerHistory','Player history','stats','Every game your player has been in']]:[]),
+    ...(account?.children?.length?[['playerHistory','Player history','stats',account.children.length>1?'Every game your players have been in':'Every game your player has been in']]:[]),
     ...(hosted||!account?[]:R==='admin'?[...(league?[]:[['staff','Staff','people','Who can keep score and check people in']]),['wset','Settings','gear','Your organization, backups and samples']]:
       R==='official'&&!league&&viewAs?[['work','My games','whistle','Games you’re assigned to']]:[]),
   ];
@@ -4858,6 +4858,30 @@ function posterRow(events,detail){
   return `<ul class="posters">${events.map(T=>`<li class="poster ${eventCover(T)}"><button type="button" data-act="tOpen" data-id="${esc(T.id)}" aria-label="Open ${esc(T.name)}">
     <small>${esc(tRange(T))}</small><b>${esc(T.name)}</b><span>${esc(detail(T))}</span></button></li>`).join('')}</ul>`;
 }
+// Coaches, parents and anyone with their own account see their own games, and the tournaments those teams are in.
+// Everyone else, such as a visitor, sees everything that's on.
+const ownGamesOnly=()=>role()==='player'&&Boolean(account)&&!hosted&&!guestPreview()&&!leagueSpace()&&(account.real||account.role==='coach'||account.children?.length>0);
+const childTeams=id=>[...new Set(arr('tours').filter(T=>tournamentVisible(T)&&!T.archive).flatMap(T=>tTeams(T.id)).filter(team=>(team.roster||[]).some(player=>player.playerId===id)).map(team=>team.name))].join(' · ');
+// Their teams or players, then their games, then what else is on in the same tournaments.
+function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments}){
+  const now=live.filter(game=>ours(game)&&game!==lead),upcoming=next.filter(ours),latest=results.filter(ours).slice(0,3);
+  const entered=[...new Set([...teams].map(id=>S.teams[id].tour))].map(id=>S.tours[id]).filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
+  const others=entered.map(T=>{
+    const games=[...live,...next].filter(game=>game.tour===T.id&&!ours(game)).slice(0,3);
+    return games.length?block(`More in ${esc(T.name)}`,courtAgenda(games,'',{day:true,list:true}),`<button type="button" class="ghost see-all" data-act="squadSchedule" data-id="${esc(T.id)}">Full schedule${icon('right')}</button>`):'';
+  }).join('');
+  const coach=account.role==='coach',waiting=!lead&&!now.length&&!upcoming.length&&(teams.size||mySquads().length);
+  return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
+    ${lead?leadGame(lead,true):''}
+    ${squadsCard()}${kids}${followingCard()}
+    ${!coach&&!teams.size&&canFollow()?followPrompt():''}
+    ${now.length?block('Also playing now',tiles(now)):''}
+    ${upcoming.length?block('Upcoming games',tiles(upcoming.slice(0,6)),upcoming.length>6?seeAll('games','All my games'):''):''}
+    ${waiting?`<section class="card empty no-games"><h2>No upcoming games</h2><p class="muted">${entered.length?'New games show up here once they’re scheduled.':'Enter a tournament and your games show up here.'}</p>${entered.length||!coach?'':'<button class="pri" type="button" data-act="tab" data-id="tours">Find a tournament</button>'}</section>`:''}
+    ${latest.length?block('Latest scores',tiles(latest)):''}
+    ${others}${tournaments}
+  </div>`;
+}
 function eventHome(){
   agendaWarnings=new Map();
   const all=eventGames(),R=role(),groups=Object.fromEntries(groupAgenda(all,nowS()).map(({key,games})=>[key,games]));
@@ -4865,13 +4889,12 @@ function eventHome(){
   const tours=arr('tours').filter(tournamentVisible),teams=new Set(R==='player'?tours.flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
   const ours=game=>teams.has(game.home)||teams.has(game.away),results=[...over].reverse();
   // Someone with their own team sees that team first, even while other games are on.
-  // Coaches and people with their own account only see their own games here. Everyone else's are under Games.
-  const personal=R==='player'&&!guestPreview()&&(account?.real||account?.role==='coach');
-  const lead=live.find(ours)||next.find(ours)||results.find(ours)||(personal?undefined:live[0]||next[0]||results[0]);
+  const personal=ownGamesOnly();
+  const lead=personal?live.find(ours):live.find(ours)||next.find(ours)||results.find(ours)||live[0]||next[0]||results[0];
   const rest=[...live,...next,...results].filter(game=>game!==lead),theirs=rest.filter(ours).slice(0,3),shown=new Set([lead,...theirs]);
   // Everything else: what's on, what's next and what just finished. A heading names the day when its games share one.
   const several=new Set(all.map(game=>game.tour)).size>1,tiles=(games,enter=false,day=true)=>courtAgenda(games,'',{day,list:true,several,enter});
-  const wall=personal?[]:[['Also live',live],['Up next',next],['Latest scores',results]].map(([title,list])=>[title,list.filter(game=>!shown.has(game)).slice(0,3)]).filter(([,list])=>list.length);
+  const wall=[['Also live',live],['Up next',next],['Latest scores',results]].map(([title,list])=>[title,list.filter(game=>!shown.has(game)).slice(0,3)]).filter(([,list])=>list.length);
   const allGames=all.length>1?seeAll('games','All games'):'';
   const walls=wall.map(([title,list],i)=>{
     const days=new Set(list.map(game=>(game.when||'').slice(0,10))),[day]=days,one=day&&days.size===1&&title!=='Also live';
@@ -4880,23 +4903,25 @@ function eventHome(){
   const phase=T=>{const status=tournamentRegistration(T);return (account?.real&&T.sample?'Demo · ':'')+(R==='admin'?tNext(T).t:status==='open'&&!eventEnded(T)?'Registration open':T.venues?.[0]?.name||T.city||'')};
   const open=tours.filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
   const events=(open.length?open:tours).slice(0,3),children=(account?.children||[]).filter(id=>S.people[id]);
-  const kids=children.length?block('My player',`<ul class="rows card">${children.slice(0,1).map(id=>`<li><button type="button" class="row-open" data-act="tab" data-id="playerHistory" aria-label="Open ${esc(nm(id))}’s history"></button>
-      <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">Games, stats and shots</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`):'';
+  const kids=children.length?block(children.length>1?'My players':'My player',`<ul class="rows card">${children.map(id=>`<li><button type="button" class="row-open" data-act="openChild" data-id="${esc(id)}" aria-label="Open ${esc(nm(id))}’s history"></button>
+      <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">${esc(childTeams(id)||'Games, stats and shots')}</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`):'';
+  if(personal)return ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments:events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''});
   return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
     ${lead?leadGame(lead,ours(lead)):''}
-    ${personal&&!lead&&mySquads().length?`<section class="card empty no-games"><h2>No games yet</h2><p class="muted">${teams.size?'Your games show up here once the schedule is ready.':'Enter a tournament and your games show up here.'}</p>${teams.size?'':'<button class="pri" type="button" data-act="tab" data-id="tours">Find a tournament</button>'}</section>`:''}
-    ${canFollow()&&!(personal&&account.role==='coach')&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}${kids}
+    ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}
     ${offish()&&late.length?block('Needs a result',tiles(late.slice(0,3),true)):''}
     ${theirs.length?block(teams.size===1?`More ${esc(S.teams[[...teams][0]].name)} games`:'More of your teams’ games',tiles(theirs)):''}
     ${walls}
     ${events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''}
-    ${lead||events.length||personal&&mySquads().length?'':`<section class="card empty"><h2>No games yet</h2><p class="muted">Games and tournaments show up here once they’re scheduled.</p>${R==='admin'?`<button class="pri" data-act="tNew">${newTourLabel()}</button>`:''}</section>`}
+    ${lead||events.length?'':`<section class="card empty"><h2>No games yet</h2><p class="muted">Games and tournaments show up here once they’re scheduled.</p>${R==='admin'?`<button class="pri" data-act="tNew">${newTourLabel()}</button>`:''}</section>`}
   </div>`;
 }
 /* Every tournament game on one page: what's on and coming up, or what's finished. */
 V.games=()=>{
   agendaWarnings=new Map();
-  const every=eventGames(),mineOnly=new Set(role()==='player'?arr('tours').flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
+  const mineOnly=new Set(role()==='player'?arr('tours').flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
+  // Games in tournaments they have nothing to do with stay on those tournaments' own pages.
+  const inTours=new Set([...mineOnly].map(id=>S.teams[id].tour)),every=eventGames().filter(game=>!ownGamesOnly()||inTours.has(game.tour));
   const theirs=every.filter(g=>mineOnly.has(g.home)||mineOnly.has(g.away)),own=theirs.length&&ctx.gmine!=='all',all=own?theirs:every;
   const searchable=all.length>SEARCHABLE_GAMES,query=searchable?ctx.gq||'':'',terms=gameDayModule.searchTerms(query);
   const text=g=>searchText([tName(g.home),tName(g.away),g.location,S.tours[g.tour]?.name].filter(Boolean).join(' '));
@@ -4904,11 +4929,11 @@ V.games=()=>{
   const groups=groupAgenda(found,nowS()),upcoming=groups.filter(({key})=>key!=='done'),results=(groups.find(({key})=>key==='done')?.games||[]).slice().reverse();
   const view=ctx.gv||(all.some(g=>!done(g))?'next':'done'),several=new Set(all.map(g=>g.tour)).size>1;
   const options={day:true,byDay:true,list:true,several};
-  const none=terms.length?`No games match “${esc(query.trim())}”.`:view==='done'?'No results yet.':'No games coming up.';
+  const none=ownGamesOnly()&&!mineOnly.size?'No games yet. Your games show up here once you’re in a tournament.':terms.length?`No games match “${esc(query.trim())}”.`:view==='done'?'No results yet.':'No games coming up.';
   const body=agendaGroups(view!=='done'?upcoming:results.length?[{key:'done',games:results}]:[],options);
   return `<div class="gd-heading games-heading"><h1 tabindex="-1">Games</h1>
     <div class="seg" role="group" aria-label="Show">${[['next','Schedule'],['done','Results']].map(([id,label])=>`<button type="button" data-act="gamesView" data-id="${id}" aria-pressed="${id===view}">${label}</button>`).join('')}</div>
-    ${theirs.length?`<div class="seg" role="group" aria-label="Whose games">${[['mine',mineOnly.size===1?'My team':'My teams'],['all','All teams']].map(([id,label])=>`<button type="button" data-act="gamesMine" data-id="${id}" aria-pressed="${(id==='mine')===Boolean(own)}">${label}</button>`).join('')}</div>`:''}
+    ${theirs.length?`<div class="seg" role="group" aria-label="Whose games">${[['mine',mineOnly.size===1?'My team':'My teams'],['all',ownGamesOnly()?'My tournaments':'All teams']].map(([id,label])=>`<button type="button" data-act="gamesMine" data-id="${id}" aria-pressed="${(id==='mine')===Boolean(own)}">${label}</button>`).join('')}</div>`:''}
     ${searchable?`<input id="games-query" class="games-search" type="search" data-ctl="gamesQuery" value="${esc(query)}" placeholder="Find a team or court" aria-label="Find a team or court" autocomplete="off">`:''}</div>
   <section class="schedule-list" data-games="${view}">${body||`<div class="card empty"><p class="muted" role="status">${none}</p></div>`}</section>`;
 };
@@ -7282,6 +7307,8 @@ Object.assign(A,{
   accountDetails:()=>accountForm(),
   squadEdit:({id})=>{if(squadsNow()[id]?.coach===me)squadForm(squadsNow()[id])},
   squadEntry:({id})=>{A.tOpen({id});ctx.tt='teams';render();saveCurrentView()},
+  squadSchedule:({id})=>{A.tOpen({id});ctx.tt='board';render();saveCurrentView()},
+  openChild:({id})=>{gameDay.actions.gdChild({id});A.tab({id:'playerHistory'})},
   squadDelete:({id})=>run(async()=>{
     const {id:_,...squad}=squadsNow()[id]||{};
     if(squad.coach!==me)return;

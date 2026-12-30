@@ -57,7 +57,7 @@ const fake = who => `export const available=true,ready=Promise.resolve(),unreach
 
   // Home holds this coach's own games, and none of the sample ones.
   await laptop.goto(base);
-  await laptop.getByRole('heading', { name: 'No games yet' }).waitFor();
+  await laptop.getByRole('heading', { name: 'No upcoming games' }).waitFor();
   assert.equal(await laptop.locator('.lead-game').count(), 0);
   assert.doesNotMatch(await laptop.locator('#main').innerText(), /Up next|Latest scores|Cedar Wolves/);
 
@@ -72,6 +72,18 @@ const fake = who => `export const available=true,ready=Promise.resolve(),unreach
   await save(other);
   await other.getByRole('heading', { name: 'Add your team once' }).waitFor();
   assert.equal(await other.locator('.squad').count(), 0);
+  // A parent with two players on two teams can open either one.
+  const parent = await browser.newPage({ viewport: { width: 390, height: 850 }, serviceWorkers: 'block' });
+  parent.on('pageerror', error => errors.push(error.message));
+  await parent.goto(base + '?signin=parent');
+  await parent.getByRole('heading', { name: 'My players' }).waitFor();
+  for (const player of ['Finley Ellis', 'Alex Ellis']) {
+    await parent.goto(base + '?signin=parent');
+    await parent.getByRole('button', { name: `Open ${player}’s history` }).click();
+    await parent.getByRole('heading', { level: 1, name: player }).waitFor();
+  }
+  await parent.locator('.child-picker').getByRole('button', { name: 'Finley Ellis' }).click();
+  await parent.getByRole('heading', { level: 1, name: 'Finley Ellis' }).waitFor();
   assert.deepEqual(errors, []);
   console.log('Passed real accounts on two devices, and one that sees nothing');
   await browser.close();

@@ -54,7 +54,7 @@ function percentage(makes, attempts) {
 
 export function createGameDay({ records, account, requestAccess, poolStandings, teamNote = () => '', gameCards = () => '', refreshGames, gameRoute, publishedGame, publishedTournament = () => false, visibleTournament = publishedTournament, previousScheduleText = () => '', visible, usingSavedSchedule, savedScheduleFreshness = () => '', startsLater = () => false, extraActions = () => [], moreMenu = () => '', infoTip = () => '', esc, formatDate, shortDate = formatDate, save, draw, patchChildren, openForm, openDialog, closeDialog, resumeDialog, confirm, fail }) {
   let gameId = '';
-  let historicalGame = '';
+  let historicalGame = '', historicalChild = '';
   try {
     gameId = sessionStorage.getItem('quantatracker-selected-game') || '';
     historicalGame = sessionStorage.getItem('quantatracker-history-game') || '';
@@ -1044,16 +1044,22 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
 
   const gamesTitle = child => `${child.name.trim().split(/\s+/)[0]}’s games`;
 
+  // A parent can have several players. The page shows one at a time.
+  const children = () => (account()?.children || []).filter(id => records.people[id]);
+  const chosenChild = () => children().includes(historicalChild) ? historicalChild : children()[0];
+
   function history() {
-    const childId = account()?.children?.[0];
-    if (!childId || !records.people[childId]) return '<section class="gd-panel gd-access"><p>No linked player profile.</p></section>';
+    const childId = chosenChild();
+    if (!childId) return '<section class="gd-panel gd-access"><p>No linked player profile.</p></section>';
     const child = records.people[childId];
     const matches = historyMatches(childId);
     const game = matches.find(g => g.id === historicalGame) || matches[0];
     const side = game && playerSide(game, childId);
     const jersey = side && roster(game, side).find(player => player.id === childId)?.number;
     const numbered = jersey != null && jersey !== '';
+    const several = children().length > 1;
     return `<div class="gd-page gd-history">
+      ${several ? `<div class="seg child-picker" role="group" aria-label="Player">${children().map(id => `<button type="button" data-act="gdChild" data-id="${esc(id)}" aria-pressed="${id === childId}">${esc(records.people[id].name)}</button>`).join('')}</div>` : ''}
       <header class="player-banner">
         ${side ? crest(game[side],teamName(game[side])) : ''}
         <div><span>${side ? esc(teamName(game[side])) : 'Linked player'}</span>
@@ -1584,8 +1590,9 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
       scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       document.getElementById('game-scoreboard')?.focus({ preventScroll: true });
     },
+    gdChild: ({ id }) => { historicalChild = id; draw(); },
     gdHistoryPicker: () => {
-      const childId = account()?.children?.[0];
+      const childId = chosenChild();
       if (!childId) return;
       openGamePicker(() => {
         const matches = historyMatches(childId);
