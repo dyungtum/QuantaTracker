@@ -2325,12 +2325,19 @@ const A={
     if(person.returns)return history.back();
     ctx.tp=S.teams[person.team]?.tour||'';ctx.tt='';ctx.tdiv='';A.tStatTeam({id:person.team});
   },
-  playerGame:({id,b:way})=>{
-    person={...person,game:person.game===id?'':id};render();saveCurrentView();
-    if(way){const step=$('.shot-step.'+way);(step?.disabled?$('#player-pick'):step)?.focus({preventScroll:true});return;}
+  playerGame:({id,b})=>{
+    // A bar turns off when it is chosen again. A row in the list stays chosen.
+    person={...person,game:b!=='list'&&person.game===id?'':id};render();saveCurrentView();
+    const list=$('.shot-games ul'),on=list?.querySelector('[aria-pressed=true]');
+    if(on){
+      const box=list.getBoundingClientRect(),row=on.getBoundingClientRect();
+      list.scrollTop+=Math.min(0,row.top-box.top)+Math.max(0,row.bottom-box.bottom);
+      list.scrollLeft+=Math.min(0,row.left-box.left)+Math.max(0,row.right-box.right);
+    }
+    if(b==='list')return;
     // From a season high, the game's shots may be off the screen.
-    const shots=$('.player-shooting-block');
-    if(person.game&&shots&&shots.getBoundingClientRect().top>innerHeight*.75)shots.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'});
+    const shots=$('.player-shooting-block'),{top,bottom}=shots?.getBoundingClientRect()||{};
+    if(person.game&&shots&&(top>innerHeight*.75||bottom<innerHeight*.25))shots.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
   },
   playerShots:({id})=>{person={...person,view:id};render();saveCurrentView()},
   playerStat:({id})=>{person={...person,stat:id};render();saveCurrentView()},
@@ -7688,8 +7695,7 @@ addEventListener('popstate',event=>{
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
 });
 document.addEventListener('change',({target})=>{
-  const change={playerSeason:{season:target.value,game:''},playerPick:{game:target.value}}[target.dataset?.ctl];
-  if(change){person={...person,...change};render();saveCurrentView()}
+  if(target.dataset?.ctl==='playerSeason'){person={...person,season:target.value,game:''};render();saveCurrentView()}
 });
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='q'){ctx.q=e.target.value;queue()}});
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='gamesQuery'){ctx.gq=e.target.value;queue()}});

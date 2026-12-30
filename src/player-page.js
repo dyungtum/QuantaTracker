@@ -58,13 +58,12 @@ export function playerPage({ records, esc, infoTip, day, visible, canOpen, canRe
       }).join('')}</div></div>`;
   }
 
-  // The arrows go through the games in order, and All games comes after the latest one.
-  function picker({ games, picked }) {
+  // All games, then each one, latest first. A column beside the chart, and a strip to swipe on a phone.
+  function gameList({ games, picked }) {
     if (games.length < 2) return '';
-    const at = picked ? games.indexOf(picked) : games.length, older = games[at - 1];
-    const step = (row, label, way) => `<button type="button" class="shot-step ${way}" data-act="playerGame" data-id="${row ? esc(row.game.id) : ''}" data-b="${way}" aria-label="${label}"${way === 'older' ? older ? '' : ' disabled' : picked ? '' : ' disabled'}>${icon('right')}</button>`;
-    return `<div class="shot-picker">${step(older, 'Previous game', 'older')}<select data-ctl="playerPick" id="player-pick" aria-label="Show shots from"><option value="">All games</option>${games.slice().reverse().map(row =>
-      `<option value="${esc(row.game.id)}"${row === picked ? ' selected' : ''}>${esc(`${versus(row)} · ${row.outcome === 'live' ? 'Live' : day(row.game.when)}`)}</option>`).join('')}</select>${step(games[at + 1], games[at + 1] || !picked ? 'Next game' : 'All games', 'newer')}</div>`;
+    const row = (id, on, body) => `<li><button type="button" data-act="playerGame" data-id="${id}" data-b="list" aria-pressed="${on}">${body}</button></li>`;
+    return `<div class="shot-games"><ul aria-label="Show shots from">${row('', !picked, `<i>${icon('games')}</i><span><b>All games</b><small>${count(games.length, 'game')} this season</small></span>`)}
+      ${games.slice().reverse().map(game => row(esc(game.game.id), game === picked, `${crest(game.opponent, teamName(game.opponent))}<span><b>${esc(versus(game))}</b><small>${esc(result(game))} · ${esc(day(game.game.when))}</small></span>`)).join('')}</ul></div>`;
   }
 
   // The season's shots, or one game's, in the view the person chose last.
@@ -82,12 +81,12 @@ export function playerPage({ records, esc, infoTip, day, visible, canOpen, canRe
     const picture = chart ? `<div class="player-court ${view}${placed.length > 25 ? ' many' : ''}">${field ? `<div class="seg" role="group" aria-label="Shot chart view">${Object.entries(views).map(([id, label]) =>
         `<button type="button" data-act="playerShots" data-id="${id}" aria-pressed="${id === view}">${label}</button>`).join('')}</div>` : ''}<div class="shot-court">${chart}</div>
       <div class="gc-under">${few || missing ? `<span class="gd-feet">${few || `${missing} without a location`}</span>` : ''}${key}</div></div>` : '';
-    return `<section class="block player-shooting-block"><header class="block-head"><h2>Shooting</h2>${picker(data)}</header>
-      <div class="card">${picked ? `<p class="player-line">${Object.keys(names).map(name => `<span><b>${picked[name]}</b> ${picked[name] === 1 ? name.slice(0, -1) : name}</span>`).join('')}<small>${esc(result(picked))} · ${esc(day(picked.game.when))}</small></p>` : ''}
+    return `<section class="block player-shooting-block"><header class="block-head"><h2>Shooting</h2></header>
+      <div class="card">${gameList(data)}<div class="shot-side"><div class="player-line">${Object.keys(names).map(name => `<span><b>${total[name]}</b> ${total[name] === 1 ? name.slice(0, -1) : name}</span>`).join('')}
+          <small>${picked ? `${esc(result(picked))} · ${esc(day(picked.game.when))}` : `Total in ${count(games.length, 'game')}`}</small>${picked && canOpen(picked.game) ? `<button class="btn sm" type="button" data-act="gdOpen" data-id="${esc(picked.game.id)}">Open game${icon('right')}</button>` : ''}</div>
         ${lines.length ? `<div class="player-shot-grid${picture ? '' : ' plain'}">${picture}<ul class="player-splits">${lines.map(([label, line]) => `<li><span>${label}</span><b>${percent(line)}</b>
           <i aria-hidden="true"><i style="--w:${line.makes / line.attempts}"></i></i><small>${line.makes} of ${line.attempts} made</small></li>`).join('')}</ul></div>`
-          : '<p class="muted">No shots recorded.</p>'}
-        ${picked && canOpen(picked.game) ? `<button class="btn player-open" type="button" data-act="gdOpen" data-id="${esc(picked.game.id)}">Open game${icon('right')}</button>` : ''}</div></section>`;
+          : '<p class="muted">No shots recorded.</p>'}</div></div></section>`;
   }
 
   function highs({ games }) {
@@ -120,7 +119,7 @@ export function playerPage({ records, esc, infoTip, day, visible, canOpen, canRe
     return `<div class="player-page" data-player-view="${esc(state.id)}">${back}${hero(data)}
       ${data.games.length ? `<section class="block"><header class="block-head"><h2>${data.games.length > barLimit ? `Last ${barLimit} games` : 'Game by game'}</h2>
         <div class="seg" role="group" aria-label="Stat">${Object.entries(names).map(([key, label]) => `<button type="button" data-act="playerStat" data-id="${key}" aria-pressed="${key === stat}">${label}</button>`).join('')}</div></header>${chart(data, stat)}</section>
-        <div class="player-cols">${shooting(data, state.view)}${highs(data)}</div>${log(data)}`
+        ${shooting(data, state.view)}${highs(data)}${log(data)}`
         : '<section class="card empty"><h2>No stats yet</h2><p>They show up here once a game’s plays are recorded.</p></section>'}</div>`;
   }
   return { view, read };
