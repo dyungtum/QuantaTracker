@@ -9,6 +9,8 @@ import { stageMatch } from './stage.js';
 import { moreMenu } from './menu.js';
 import { calm, enter, fadeAway, slide, tick } from './motion.js';
 import { localCollections, openPrototypeStore } from './prototype-store.js';
+import { isCalendar, missingSeasonColumns, planSeason, sameGame, seasonFields, seasonFromCalendar, seasonFromTable } from './season.js';
+import { readTable } from './imports.js';
 import { cleanRoster, readRoster, rosterIssue, saveSquad } from './rosters.js';
 import * as cloud from './cloud.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
@@ -773,7 +775,7 @@ function accountPages(){
 }
 /* A page inside another one keeps its parent lit, so it's always clear where you are. */
 const placeOf=page=>page==='player'?person.place==='games'?gamesPlace():'tours':page==='import'?'tours':['games','schedule','standings','gameDay'].includes(page)?gamesPlace():page;
-const pageOpens=page=>page==='player'?seesPlayer(person.team):page==='import'?role()==='admin'&&!leagueSpace():places().some(([key])=>key===placeOf(page))&&(page!=='standings'||leagueSpace())||page==='tours'||accountPages().some(([key])=>key===page);
+const pageOpens=page=>page==='player'?seesPlayer(person.team):page==='import'?role()==='admin'&&!leagueSpace():page.startsWith('season')?keepsSquads():places().some(([key])=>key===placeOf(page))&&(page!=='standings'||leagueSpace())||page==='tours'||accountPages().some(([key])=>key===page);
 
 function pendingCampusInvites(){
   const joined=new Set(myTeams().map(team=>team.league));
@@ -1447,7 +1449,7 @@ async function adoptAccount({welcome=false}={}){
   const signIn=details=>{account={id:person.id,real:true,role:details?.kind||'guest',label:details?.name||person.name||'My account',email:person.email||'',tournaments:demoEvents()}};
   me=person.id;viewAs='';ctx.showSample=true;
   followStore.signIn(me);
-  cloudSquads={};cloudLoaded=false;
+  cloudSquads={};cloudGames={};cloudLoaded=false;
   // Someone who was here before sees their own page while AWS answers.
   if(known){signIn(known);if(tab==='home')restoreView();queue()}
   let details=null,problem='';
@@ -1686,7 +1688,7 @@ function render(){
   const R=role(),M=md();
   // A league has no single game to show without a link, so it opens the list.
   if(!pageOpens(tab)||tab==='gameDay'&&leagueSpace()&&!new URL(location.href).searchParams.has('game'))tab=tab==='gameDay'?gamesPlace():places()[0][0];
-  const place=placeOf(tab),setupPage=accountPages().find(([key])=>key===tab);
+  const place=placeOf(tab),setupPage=accountPages().find(([key])=>key===(tab.startsWith('season')?'squads':tab));
   document.title=(places().find(([key])=>key===place)?.[1]||setupPage?.[1]||'Tournaments')+' | QuantaTracker';
   const ae=document.activeElement;
   const main=$('#main');
@@ -4258,7 +4260,7 @@ function sampleRemovals(current){
     teams:Object.values(current.teams).filter(attached),
     people:sample('people').filter(player=>leagueIds.has(player.league)&&!retainedPlayers.has(player.id)),
     tix:Object.values(current.tix).filter(attached),
-    squads:sample('squads'),
+    squads:sample('squads'),squadGames:sample('squadGames'),
     sports:sample('sports').filter(sport=>!usedSports.has(sport.id)),
     incidents:Object.values(current.incidents).filter(incident=>gameIds.has(incident.game)),
     fa:Object.values(current.fa).filter(agent=>leagueIds.has(agent.league)),
@@ -4266,7 +4268,7 @@ function sampleRemovals(current){
   return Object.fromEntries(Object.entries(removals).filter(([,items])=>items.length)
     .map(([name,items])=>[name,Object.fromEntries(items.map(record=>[record.id,null]))]));
 }
-const clearSample=()=>store.editCollections(['games','leagues','tours','teams','people','tix','sports','incidents','fa','squads'],sampleRemovals);
+const clearSample=()=>store.editCollections(['games','leagues','tours','teams','people','tix','sports','incidents','fa','squads','squadGames'],sampleRemovals);
 
 /* ---------- tournaments ----------
    A tournament (collection "tours") is a weekend event. Each division is stored as a league with a `tour` field,
@@ -4864,7 +4866,8 @@ const ownGamesOnly=()=>role()==='player'&&Boolean(account)&&!hosted&&!guestPrevi
 const childTeams=id=>[...new Set(arr('tours').filter(T=>tournamentVisible(T)&&!T.archive).flatMap(T=>tTeams(T.id)).filter(team=>(team.roster||[]).some(player=>player.playerId===id)).map(team=>team.name))].join(' · ');
 // Their teams or players, then their games, then what else is on in the same tournaments.
 function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments}){
-  const now=live.filter(game=>ours(game)&&game!==lead),upcoming=next.filter(ours),latest=results.filter(ours).slice(0,3);
+  const own=mySeasonGames(),seasonNext=own.filter(game=>!done(game)),scored=own.filter(game=>done(game)&&game.hs!=null);
+  const now=live.filter(game=>ours(game)&&game!==lead),upcoming=[...next.filter(ours),...seasonNext].sort(byWhen),latest=[...results.filter(ours),...scored].sort(byWhen).reverse().slice(0,3);
   const entered=[...new Set([...teams].map(id=>S.teams[id].tour))].map(id=>S.tours[id]).filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
   const others=entered.map(T=>{
     const games=[...live,...next].filter(game=>game.tour===T.id&&!ours(game)).slice(0,3);
@@ -4876,8 +4879,8 @@ function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournamen
     ${squadsCard()}${kids}${followingCard()}
     ${!coach&&!teams.size&&canFollow()?followPrompt():''}
     ${now.length?block('Also playing now',tiles(now)):''}
-    ${upcoming.length?block('Upcoming games',tiles(upcoming.slice(0,6)),upcoming.length>6?seeAll('games','All my games'):''):''}
-    ${waiting?`<section class="card empty no-games"><h2>No upcoming games</h2><p class="muted">${entered.length?'New games show up here once they’re scheduled.':'Enter a tournament and your games show up here.'}</p>${entered.length||!coach?'':'<button class="pri" type="button" data-act="tab" data-id="tours">Find a tournament</button>'}</section>`:''}
+    ${upcoming.length?block('Upcoming games',tiles(upcoming.slice(0,6)),mySquads().length?`<button type="button" class="ghost see-all" data-act="seasonOpen" data-id="${esc(mySquads()[0].id)}">Full schedule${icon('right')}</button>`:upcoming.length>6?seeAll('games','All my games'):''):''}
+    ${waiting?`<section class="card empty no-games"><h2>No upcoming games</h2><p class="muted">${entered.length?'New games show up here once they’re scheduled.':coach?'Add your schedule, or enter a tournament.':'Your team’s games show up here once they’re scheduled.'}</p>${mySquads().length?`<button class="pri" type="button" data-act="seasonOpen" data-id="${esc(mySquads()[0].id)}">Add your schedule</button>`:''}</section>`:''}
     ${latest.length?block('Latest scores',tiles(latest)):''}
     ${others}${tournaments}
   </div>`;
@@ -4921,15 +4924,15 @@ V.games=()=>{
   agendaWarnings=new Map();
   const mineOnly=new Set(role()==='player'?arr('tours').flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
   // Games in tournaments they have nothing to do with stay on those tournaments' own pages.
-  const inTours=new Set([...mineOnly].map(id=>S.teams[id].tour)),every=eventGames().filter(game=>!ownGamesOnly()||inTours.has(game.tour));
-  const theirs=every.filter(g=>mineOnly.has(g.home)||mineOnly.has(g.away)),own=theirs.length&&ctx.gmine!=='all',all=own?theirs:every;
+  const inTours=new Set([...mineOnly].map(id=>S.teams[id].tour)),every=[...eventGames().filter(game=>!ownGamesOnly()||inTours.has(game.tour)),...mySeasonGames()].sort(byWhen);
+  const theirs=every.filter(g=>g.season||mineOnly.has(g.home)||mineOnly.has(g.away)),own=theirs.length&&ctx.gmine!=='all',all=own?theirs:every;
   const searchable=all.length>SEARCHABLE_GAMES,query=searchable?ctx.gq||'':'',terms=gameDayModule.searchTerms(query);
-  const text=g=>searchText([tName(g.home),tName(g.away),g.location,S.tours[g.tour]?.name].filter(Boolean).join(' '));
+  const text=g=>searchText([...g.season?[g.names.home,g.names.away,g.event]:[tName(g.home),tName(g.away)],g.location,S.tours[g.tour]?.name].filter(Boolean).join(' '));
   const found=all.filter(g=>gameDayModule.matchesSearch(text(g),terms));
   const groups=groupAgenda(found,nowS()),upcoming=groups.filter(({key})=>key!=='done'),results=(groups.find(({key})=>key==='done')?.games||[]).slice().reverse();
   const view=ctx.gv||(all.some(g=>!done(g))?'next':'done'),several=new Set(all.map(g=>g.tour)).size>1;
   const options={day:true,byDay:true,list:true,several};
-  const none=ownGamesOnly()&&!mineOnly.size?'No games yet. Your games show up here once you’re in a tournament.':terms.length?`No games match “${esc(query.trim())}”.`:view==='done'?'No results yet.':'No games coming up.';
+  const none=ownGamesOnly()&&!every.length?'No games yet. Your games show up here once you’re in a tournament.':terms.length?`No games match “${esc(query.trim())}”.`:view==='done'?'No results yet.':'No games coming up.';
   const body=agendaGroups(view!=='done'?upcoming:results.length?[{key:'done',games:results}]:[],options);
   return `<div class="gd-heading games-heading"><h1 tabindex="-1">Games</h1>
     <div class="seg" role="group" aria-label="Show">${[['next','Schedule'],['done','Results']].map(([id,label])=>`<button type="button" data-act="gamesView" data-id="${id}" aria-pressed="${id===view}">${label}</button>`).join('')}</div>
@@ -5096,7 +5099,8 @@ function courtText(game){
   const venues=S.tours[game.tour]?.venues||[],prefix=venues.length===1?`${venues[0].name} · `:'';
   return !game.location?'Court TBD':prefix&&game.location.startsWith(prefix)?game.location.slice(prefix.length):game.location;
 }
-function agendaRow(game,{previewBrackets,previewTime,shared=false,enter=false,day=false,list=false,several=false,grouped=false}={}){
+function agendaRow(game,options){return game.season?seasonTile(game,options):tournamentRow(game,options)}
+function tournamentRow(game,{previewBrackets,previewTime,shared=false,enter=false,day=false,list=false,several=false,grouped=false}={}){
   const action=previewBrackets?null:list&&gameDay.canOpen(game)?'gdOpen':tournamentGameAction(game);
   const brackets=previewBrackets?.[game.league],bracket=brackets?.find(item=>item.id===bkey(game));
   const live=game.status==='live'&&!showingSavedSchedule(),over=done(game),score=game.status==='live'||game.status==='final';
@@ -6150,10 +6154,10 @@ const emptyRows=count=>Array.from({length:Math.max(0,count)},()=>({}));
 
 /* ----- a coach's own teams: one roster, used by every tournament they enter ----- */
 // A real account keeps its teams on AWS. A demo account keeps them in this browser.
-let cloudSquads={},cloudProblem='',cloudLoaded=false;
+let cloudSquads={},cloudGames={},cloudProblem='',cloudLoaded=false;
 const squadsNow=()=>account?.real?cloudSquads:S.squads;
 async function loadSquads(){
-  try{cloudSquads=await cloud.loadTeams();cloudProblem=''}
+  try{[cloudSquads,cloudGames]=await Promise.all([cloud.loadTeams(),cloud.loadGames()]);cloudProblem=''}
   catch(error){cloudProblem=errMsg(error);throw error}
   finally{cloudLoaded=true;queue()}
 }
@@ -6180,7 +6184,7 @@ function squadsCard(){
   if(!keepsSquads())return '';
   const squads=mySquads();
   if(!squads.length)return account.real&&(cloudProblem||!cloudLoaded)?'':`<section class="card empty"><h2>Add your team once</h2><p class="muted">Its roster fills in every tournament you enter.</p><button class="pri" type="button" data-act="squadNew">Add your team</button></section>`;
-  return block('My teams',`<ul class="rows card">${squads.map(squad=>`<li><button type="button" class="row-open" data-act="tab" data-id="squads" aria-label="Open ${esc(squad.name)}’s roster"></button>
+  return block('My teams',`<ul class="rows card">${squads.map(squad=>`<li><button type="button" class="row-open" data-act="tab" data-id="squads" aria-label="Open ${esc(squad.name)}"></button>
     <span class="with-crest">${crest(squad.id,squad.name)}<span><span class="who-name">${esc(squad.name)}</span><span class="sub-line">${squad.roster.length?plural(squad.roster.length,'player'):'No players yet'}</span></span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`);
 }
 V.squads=()=>{
@@ -6193,6 +6197,7 @@ V.squads=()=>{
     return `<section class="team-hero squad" aria-labelledby="squad-${id}"><header class="team-band" style="${nameColors(squad.name)}"><div class="team-dialog-head">${crest(squad.id,squad.name)}<div><h2 id="squad-${id}">${name}</h2><p>${[squad.club?esc(squad.club):'',plural(roster.length,'player')].filter(Boolean).join(' · ')}</p></div></div></header>
       <div class="squad-body"><section><header class="block-head"><h3>Roster</h3><span class="row"><button class="btn sm" type="button" data-act="squadEdit" data-id="${id}">Edit roster<span class="vh"> for ${name}</span></button>${moreMenu([{act:'squadDelete',id:squad.id,icon:'close',label:'Delete team',danger:true}],{name:`More actions for ${squad.name}`,look:'ghost sm'})}</span></header>
         ${roster.length?`<ol class="coach-roster">${roster.map(player=>`<li><b>${esc(player.num||'–')}</b><span>${esc(player.name)}</span></li>`).join('')}</ol>`:'<p class="muted">No players yet. Add them once and they’re ready for every tournament.</p>'}</section>
+      <section><header class="block-head"><h3>Schedule</h3></header>${seasonGlance(squad)}</section>
       <section><header class="block-head"><h3>Tournaments${infoTip('Changes you make here reach every tournament that isn’t over. Players who already played in one stay on its roster.','How rosters carry over')}</h3></header>
         ${entries.length?`<ul class="rows">${entries.map(team=>{const T=S.tours[team.tour];return `<li><button type="button" class="row-open" data-act="squadEntry" data-id="${esc(T.id)}" aria-label="Open ${esc(T.name)}"></button><span><span class="who-name">${esc(T.name)}</span><span class="sub-line">${esc(tRange(T))}${open.includes(team)?'':' · Finished'}</span></span><span class="row-end">${goIcon()}</span></li>`}).join('')}</ul>`:'<p class="muted">Not in a tournament yet.</p>'}
         ${canEnter?`<button class="btn" type="button" data-act="tab" data-id="tours">Find a tournament</button>`:''}</section></div></section>`;
@@ -6200,6 +6205,155 @@ V.squads=()=>{
   const problem=account?.real&&cloudProblem;
   return `<header class="gd-heading workspace-heading"><h1 tabindex="-1">My teams</h1>${squads.length?add:''}</header>${problem?`<div class="warn" role="alert"><b>${esc(problem)}</b><button class="btn" type="button" data-act="squadsRetry">Try again</button></div>`:''}${problem&&!cards?'':cards?`<div class="squads">${cards}</div>`:
     `<section class="card empty"><h2>Add your team once</h2><p class="muted">Its roster fills in every tournament you enter, so you never type it again.</p>${add}</section>`}`;
+};
+/* ----- a team's season: games at any gym, typed in or uploaded, beside the ones in our tournaments ----- */
+const seasonGamesNow=()=>account?.real?cloudGames:S.squadGames||{};
+const seasonOf=id=>Object.entries(seasonGamesNow()).filter(([,game])=>game.squad===id&&game.coach===me).map(([id,game])=>({...game,id}));
+const seasonKey='quantatracker-season-team';
+let seasonTeamId='',seasonFile=null;
+function openSeason(id){seasonTeamId=id;seasonFile=null;try{sessionStorage.setItem(seasonKey,id)}catch{}}
+function seasonSquad(){
+  let saved='';try{saved=sessionStorage.getItem(seasonKey)||''}catch{}
+  const squads=mySquads();
+  return squads.find(squad=>squad.id===(seasonTeamId||saved))||squads[0];
+}
+// This team's games in QuantaTracker tournaments. Those have the scores and stats, so a copy the coach typed in steps aside.
+const enteredGames=id=>{const ids=new Set(squadEntries(id).map(team=>team.id));return ids.size?eventGames().filter(game=>ids.has(game.home)||ids.has(game.away)).map(game=>{
+  const them=ids.has(game.home)?game.away:game.home;return {game,when:game.when||'',opponent:S.teams[them]?.name||''}}):[]};
+// The shape a list of games expects. A game without a time stays on its day until the day is over.
+function seasonGame(squad,game){
+  const away=game.side==='away',us={id:squad.id,name:squad.name,score:game.us},them={id:`vs:${game.opponent}`,name:game.opponent,score:game.them},[first,second]=away?[them,us]:[us,them];
+  const untimed=game.when.length<11,when=untimed?`${game.when}T23:59`:game.when,over=game.us!=null||Date.parse(when)<Date.now()-90*6e4;
+  return {id:game.id,season:true,squad:squad.id,home:first.id,away:second.id,names:{home:first.name,away:second.name},when,untimed,location:game.place,event:game.event,status:over?'final':'scheduled',hs:first.score,as:second.score};
+}
+const seasonGames=squad=>{const entered=enteredGames(squad.id);return seasonOf(squad.id).filter(game=>!entered.some(other=>sameGame(other,game))).map(game=>seasonGame(squad,game))};
+const mySeasonGames=()=>keepsSquads()?mySquads().flatMap(seasonGames):[];
+function seasonTile(game,{day=false,grouped=false}={}){
+  const over=done(game),scored=game.hs!=null,time=game.untimed?'Time TBD':esc(hm(game.when.slice(11))),date=day?esc(shortDay(game.when)):'';
+  const team=(side,other)=>({id:game[side],name:game.names[side],score:game[side==='home'?'hs':'as']??'',won:scored&&game.hs!==game.as&&(side==='home')===(game.hs>game.as),lost:scored&&game.hs!==game.as&&(side==='home')===(game.hs<game.as)});
+  return gameTile({home:game.home,away:game.away,first:team('home'),second:team('away'),over:over&&scored,top:`<b>${over?scored?grouped?date:'Final':'Add score':time}</b>`,
+    lines:[over?grouped&&scored?'':date||(game.untimed?'':time):date,esc(game.location||'')],notes:game.event?`<small>${esc(game.event)}</small>`:'',
+    open:`data-act="seasonGame" data-id="${esc(game.id)}"`,label:`Edit ${game.names.home} vs ${game.names.away}, ${dayName(game.when.slice(0,10))}`});
+}
+const wholeSeason=squad=>[...enteredGames(squad.id).map(({game})=>game),...seasonGames(squad)].sort(byWhen);
+// The next few games on the My teams page.
+function seasonGlance(squad){
+  const games=wholeSeason(squad),next=games.filter(game=>!done(game)).slice(0,3),id=esc(squad.id);
+  return `${next.length?courtAgenda(next,'',{day:true,list:true}):`<p class="muted">${games.length?'No upcoming games.':'Add your season once. Any gym, any league.'}</p>`}
+    <button class="btn" type="button" data-act="seasonOpen" data-id="${id}">${games.length?'Full schedule':'Add your schedule'}<span class="vh"> for ${esc(squad.name)}</span></button>`;
+}
+const seasonBack=(act,id,label)=>`<button type="button" class="ghost import-back" data-act="${act}" data-id="${esc(id)}">${icon('right')}${esc(label)}</button>`;
+V.season=()=>{
+  if(account?.real&&!cloudLoaded)return workspaceHeading('Schedule')+'<p class="muted" role="status">Loading your schedule…</p>';
+  const squad=seasonSquad(),squads=mySquads();
+  if(!squad)return V.squads();
+  const id=esc(squad.id),games=wholeSeason(squad),coming=games.filter(game=>!done(game)),over=games.filter(done).reverse();
+  // A season is spread out, so it's grouped by month. Each game shows its own day.
+  const months=new Map();
+  for(const game of coming){const month=(game.when||'').slice(0,7);months.set(month,[...months.get(month)||[],game])}
+  const monthName=month=>month?new Date(+month.slice(0,4),+month.slice(5)-1,1).toLocaleDateString([],{month:'long',...month.startsWith(today().slice(0,4))?{}:{year:'numeric'}}):'Date TBD';
+  const actions=`<div class="row director-actions"><button class="pri" type="button" data-act="seasonAdd" data-id="${id}">${icon('plus')}Add game</button><button class="btn" type="button" data-act="seasonUpload" data-id="${id}">${icon('download')}Upload schedule</button></div>`;
+  return `${seasonBack('tab','squads','My teams')}
+    ${account?.real&&cloudProblem?`<div class="warn" role="alert"><b>${esc(cloudProblem)}</b><button class="btn" type="button" data-act="squadsRetry">Try again</button></div>`:''}
+    <div class="gd-heading season-heading"><h1 tabindex="-1">Schedule</h1>${games.length?actions:''}</div>
+    ${squads.length>1?`<div class="seg season-teams" role="group" aria-label="Team">${squads.map(item=>`<button type="button" data-act="seasonTeam" data-id="${esc(item.id)}" aria-pressed="${item===squad}">${esc(item.name)}</button>`).join('')}</div>`:`<p class="season-team">${crest(squad.id,squad.name)}${esc(squad.name)}</p>`}
+    ${games.length?[...months].map(([month,list])=>block(monthName(month),courtAgenda(list,'',{day:true,list:true}))).join('')+(over.length?block('Results',courtAgenda(over,'',{day:true,list:true,grouped:true})):'')
+      :`<section class="card empty"><h2>Add your season</h2><p class="muted">Type games in, or upload the whole list. Any gym or league works, with or without our cameras.</p>${actions}</section>`}`;
+};
+async function saveSeason({add=[],change=[],remove=''}){
+  if(!account?.real)return store.editCollections(['squadGames'],()=>({squadGames:{...Object.fromEntries([...add,...change].map(({id,...game})=>[id,game])),...remove?{[remove]:null}:{}}}));
+  if(add.length)await cloud.addGames(add);
+  for(const game of change)await cloud.changeGame(game);
+  if(remove)await cloud.deleteGame(remove);
+  await loadSquads();
+}
+function seasonForm(squad,game=null,start={}){
+  const value=game||start,isNew=!game,past=!isNew&&seasonGame(squad,game).status==='final';
+  let another=false;
+  const sheet=form(isNew?'Add a game':'Edit game',[
+    {k:'opponent',label:'Opponent',value:value.opponent,req:1,ph:'Harbor Hawks 14U'},
+    {k:'side',label:'Home or away',type:'select',value:value.side??'home',options:[['home','Home'],['away','Away'],['','Neither']]},
+    {k:'day',label:'Date',type:'date',value:(value.when||'').slice(0,10),req:1},{k:'time',label:'Time',type:'time',value:(value.when||'').slice(11)},
+    {k:'place',label:'Gym',value:value.place,ph:'Cedar Community Gym'},{k:'event',label:'Tournament or league',value:value.event,ph:'Optional'},
+    ...past?[{type:'heading',label:'Final score'},{k:'us',label:squad.name,type:'number',min:0,value:game.us??''},{k:'them',label:game.opponent,type:'number',min:0,value:game.them??''}]:[],
+  ],async({day,time,us='',them='',...details})=>{
+    const control=name=>sheet.querySelector(`[name="${name}"]`);
+    if((us==='')!==(them===''))return {message:'Enter both scores, or leave both empty.',control:control(us===''?'us':'them')};
+    if([us,them].some(score=>score!==''&&!/^\d{1,3}$/.test(score)))return {message:'Enter a score from 0 to 999.',control:control(/^\d{1,3}$/.test(us)?'them':'us')};
+    const saved={...details,opponent:details.opponent.slice(0,80),place:details.place.slice(0,120),event:details.event.slice(0,80),when:time?`${day}T${time}`:day,us:us===''?null:+us,them:them===''?null:+them,
+      id:game?.id||crypto.randomUUID(),squad:squad.id,coach:me,ref:game?.ref||''};
+    if(seasonOf(squad.id).some(other=>other.id!==saved.id&&sameGame(other,saved)))return {message:`You already have a game against ${saved.opponent} at that time.`,control:control('opponent')};
+    await saveSeason(isNew?{add:[saved]}:{change:[saved]});
+    toast(isNew?'Game added.':'Game saved.');
+    // The next game often has the same time and league.
+    if(another)setTimeout(()=>seasonForm(squad,null,{when:`${day}${time?`T${time}`:''}`,event:saved.event,place:saved.side==='home'?saved.place:'',side:saved.side}));
+  },{sub:isNew?'Add game':'Save',confirmCancel:true,discardTitle:isNew?'Discard this game?':'Discard your changes?',
+    left:isNew?'<button type="button" class="btn" data-another>Save and add another</button>':'<button type="button" class="ghost danger" data-remove>Delete game</button>'});
+  sheet.querySelector('[data-another]')?.addEventListener('click',()=>{another=true;sheet.querySelector('#f').requestSubmit();another=sheet.querySelector('#f').checkValidity()});
+  sheet.querySelector('#f .pri').addEventListener('click',()=>{another=false});
+  sheet.querySelector('[data-remove]')?.addEventListener('click',()=>run(async()=>{
+    await saveSeason({remove:game.id});
+    closeM();
+    toast('Game deleted.',()=>run(()=>saveSeason({add:[game]})));
+  }));
+}
+// Bringing in a whole season: read the file, show what it holds, then save it.
+const seasonOptions=()=>({name:seasonSquad().name,today:today(),us:seasonFile?.us});
+async function readSeasonFile(file){
+  try{
+    if(file.size>8_000_000)throw new Error('This file is too big. Save just the schedule and try again.');
+    const start=await file.slice(0,40).text();
+    if(isCalendar(start))seasonFile={calendar:await file.text()};
+    else{
+      const table=await readTable(file,seasonFields);
+      if(!table||table.blank)throw new Error('This file has no games under its headings.');
+      seasonFile={table,columns:{...table.columns}};
+    }
+  }catch(error){seasonFile={error:errMsg(error)}}
+  render();
+  $('#main h1')?.focus({preventScroll:true});scrollTo(0,0);
+}
+const readSeasonText=text=>{if(text.trim())readSeasonFile(new Blob([text]));else{seasonFile={error:'Paste your schedule first.'};render()}};
+function seasonPlan(){
+  const squad=seasonSquad(),found=seasonFile.calendar?seasonFromCalendar(seasonFile.calendar,seasonOptions()):seasonFromTable(seasonFile.table,seasonFile.columns,seasonOptions());
+  return {squad,found,...planSeason(found.games,seasonOf(squad.id),enteredGames(squad.id))};
+}
+async function saveSeasonFile(){
+  const button=$('[data-act=seasonSave]');
+  if(!button||button.disabled)return;
+  button.disabled=true;
+  try{
+    const {squad,add,change}=seasonPlan();
+    await saveSeason({add:add.map(game=>({...game,id:crypto.randomUUID(),squad:squad.id,coach:me})),change});
+    A.tab({id:'season'});
+    toast([add.length?`${plural(add.length,'game')} added.`:'',change.length?`${plural(change.length,'game')} updated.`:''].filter(Boolean).join(' '));
+    seasonFile=null;
+  }catch(error){button.disabled=false;toast(errMsg(error))}
+}
+V.seasonUpload=()=>{
+  const squad=seasonSquad();
+  if(!squad)return V.season();
+  const read=seasonFile&&!seasonFile.error;
+  if(!read)return `<div class="import-page">${seasonBack('seasonOpen',squad.id,'Schedule')}<div class="gd-heading"><h1 tabindex="-1">Upload your schedule</h1></div>
+    <section class="card import-card"><div class="import-drop"><label class="pri">${icon('plus')}Choose a file<input type="file" class="vh" data-ctl="seasonFile" accept=".xlsx,.csv,.tsv,.txt,.ics"></label><span class="muted">Excel, CSV or a calendar file (.ics)</span></div>
+      ${seasonFile?.error?`<span class="field-err" role="alert">${esc(seasonFile.error)}</span>`:''}
+      <p class="muted"><b>Needed:</b> date and opponent. <b>Helpful:</b> time, gym, home or away, and league. A schedule for the whole league works too.</p>
+      <p class="muted">Use another team app? Save its schedule or calendar as a file and choose it here.</p>
+      <details data-keep-open class="import-paste"><summary>Paste it instead</summary><label class="field">Copy the cells in your spreadsheet, headings too, then paste them here<textarea rows="6" id="season-paste" spellcheck="false"></textarea></label>
+        <button type="button" class="btn" data-act="seasonPaste">Use this schedule</button></details></section></div>`;
+  const {found,add,change,same,covered}=seasonPlan(),missing=seasonFile.table?missingSeasonColumns(seasonFile.columns):[],games=[...add.map(game=>[game,'New']),...change.map(game=>[game,'Updated'])].sort(([a],[b])=>byWhen(a,b)),many=add.length&&change.length;
+  const columns=seasonFile.table?`<details class="card import-columns" data-keep-open${missing.length||!found.games.length?' open':''}><summary>Columns</summary>${missing.length?`<p class="field-err" role="alert">Choose the column for ${andList(missing)}.</p>`:''}
+    <div class="import-map">${seasonFields.map(field=>`<label class="field">${esc(field.label)}<select data-ctl="seasonColumn" data-id="${field.id}"><option value="">Not in this file</option>${seasonFile.table.headings.map((name,i)=>`<option value="${i}"${seasonFile.columns[field.id]===i?' selected':''}>${esc(name)}</option>`).join('')}</select></label>`).join('')}</div></details>`:'';
+  const who=found.teams.length?`<label class="field card season-us">Which team is yours?<select data-ctl="seasonUs"><option value="">Choose your team</option>${found.teams.map(name=>`<option${name===found.us?' selected':''}>${esc(name)}</option>`).join('')}</select></label>`:'';
+  const left=[same.length?`${plural(same.length,'game')} already on your schedule.`:'',covered.length?`${plural(covered.length,'game')} already in a QuantaTracker tournament.`:''].filter(Boolean).join(' ');
+  return `<div class="import-page">${seasonBack('seasonAgain','','Choose another file')}<div class="gd-heading"><h1 tabindex="-1">Check your schedule</h1></div>
+    ${missing.length?columns:who}
+    ${found.issues.map(issue=>`<p class="warn">${esc(issue)}</p>`).join('')}
+    ${missing.length||found.teams.length&&!found.us?'':games.length?`<section class="card import-card"><h2>${plural(games.length,'game')} for ${esc(squad.name)}</h2>${left?`<p class="muted">${esc(left)}</p>`:''}
+      <ul class="rows import-games">${games.map(([game,tag])=>`<li><span><span class="who-name">${game.side==='away'?'at':'vs'} ${esc(game.opponent)}</span><span class="sub-line">${esc([game.place,game.event].filter(Boolean).join(' · ')||'Gym not set')}</span></span><span class="row-end num"><span><b>${esc(dayName(game.when.slice(0,10)))}</b><span class="sub-line">${game.when.length>10?esc(hm(game.when.slice(11))):'Time TBD'}${many?` · ${tag}`:''}</span></span></span></li>`).join('')}</ul>
+      <div class="row end"><button class="pri" type="button" data-act="seasonSave">${add.length?`Add ${plural(add.length,'game')}`:`Update ${plural(change.length,'game')}`}</button></div></section>`
+      :`<section class="card empty"><h2>${left?'Nothing new to add':'No games found'}</h2><p class="muted">${left?esc(left):seasonFile.table?'Check that each column below is right.':'This calendar has no games with an opponent in the name, such as “vs Harbor Hawks”.'}</p></section>`}
+    ${missing.length?'':columns}</div>`;
 };
 function squadForm(squad){
   const isNew=!squad,before=cleanRoster(squad?.roster);
@@ -7306,17 +7460,27 @@ Object.assign(A,{
   realAccount:()=>{closeM();writeDemoSession(null);run(adoptAccount)},
   accountDetails:()=>accountForm(),
   squadEdit:({id})=>{if(squadsNow()[id]?.coach===me)squadForm(squadsNow()[id])},
+  seasonOpen:({id})=>{openSeason(id);A.tab({id:'season'})},
+  seasonTeam:({id})=>{openSeason(id);render()},
+  seasonAdd:({id})=>{if(squadsNow()[id]?.coach===me)seasonForm(squadsNow()[id])},
+  seasonGame:({id})=>{const game=seasonGamesNow()[id],squad=squadsNow()[game?.squad];if(squad?.coach===me)seasonForm(squad,{...game,id})},
+  seasonUpload:({id})=>{openSeason(id);seasonFile=null;A.tab({id:'seasonUpload'})},
+  seasonPaste:()=>readSeasonText($('#season-paste')?.value||''),
+  seasonAgain:()=>{seasonFile=null;render()},
+  seasonSave:()=>saveSeasonFile(),
   squadEntry:({id})=>{A.tOpen({id});ctx.tt='teams';render();saveCurrentView()},
   squadSchedule:({id})=>{A.tOpen({id});ctx.tt='board';render();saveCurrentView()},
   openChild:({id})=>{gameDay.actions.gdChild({id});A.tab({id:'playerHistory'})},
   squadDelete:({id})=>run(async()=>{
     const {id:_,...squad}=squadsNow()[id]||{};
     if(squad.coach!==me)return;
-    const real=account.real;
-    if(real){await cloud.deleteTeam(id);await loadSquads()}else await del('squads',id);
+    const real=account.real,games=seasonOf(id),changes=value=>({squads:{[id]:value?squad:null},squadGames:Object.fromEntries(games.map(game=>[game.id,value?game:null]))});
+    if(real){await cloud.deleteTeam(id);await loadSquads()}else await store.editCollections(['squads','squadGames'],()=>changes(false));
+    if(tab==='season')A.tab({id:'squads'});
     toast(`${squad.name} deleted. Tournaments keep their rosters.`,()=>run(async()=>{
-      if(!real)return put('squads',id,squad);
+      if(!real)return store.editCollections(['squads','squadGames'],()=>changes(true));
       await cloud.saveTeam({...squad,id,revision:0});
+      if(games.length)await cloud.addGames(games);
       await loadSquads();
     }));
   }),
@@ -7903,6 +8067,12 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.info-tip.open').forEach(t=>t.classList.remove('open'))});
 document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)return;
+  if(c==='seasonFile'){const [file]=e.target.files;if(file)readSeasonFile(file);return}
+  if(c==='seasonColumn'||c==='seasonUs'){
+    if(c==='seasonUs')seasonFile.us=e.target.value;
+    else if(e.target.value==='')delete seasonFile.columns[e.target.dataset.id];
+    else seasonFile.columns[e.target.dataset.id]=+e.target.value;
+    render();return}
   if(c==='teamPool'){const t=S.teams[e.target.dataset.id];if(t){const pool=e.target.value;run(()=>saveTeamPools(t.league,x=>x.id===t.id?pool:(x.pool||'')))}return}
   if(c==='tourCourt'||c==='tourDivision'||c==='tourDay'){
     if(c==='tourCourt')ctx.tCourt=e.target.value;
@@ -8066,7 +8236,7 @@ async function start(){
       url.searchParams.delete('account');
       history.replaceState(history.state,'',url);
     }
-    const waiting=returning||screen==='teams'||Boolean(lastSignedIn());
+    const waiting=returning||['teams','schedule'].includes(screen)||Boolean(lastSignedIn());
     const adopting=cloud.available&&!hosted&&!demo&&!account?adoptAccount({welcome:returning}):null;
     // Someone who was signed in last time waits a moment for their account, so the page doesn't change under them.
     if(waiting&&adopting)await Promise.race([lastSignedIn()&&!returning?cloud.ready:adopting,new Promise(done=>setTimeout(done,5000))]);
@@ -8095,6 +8265,8 @@ async function start(){
       tab='tours';ctx.tp='';ctx.tt='';
     }else if(screen==='teams'&&keepsSquads()){
       tab='squads';
+    }else if(screen==='schedule'&&keepsSquads()){
+      tab='season';
     }else if(screen==='import'){
       tab='import';importer.begin();
     }else if(screen==='history'&&account?.children?.length)tab='playerHistory';

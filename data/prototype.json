@@ -232,6 +232,12 @@
         "sample": true
       }
     },
+    "squadGames": {
+      "demo-season-1": {"squad": "demo-squad-wolves", "coach": "demo-coach", "when": "@today-9T18:30", "opponent": "Northside Falcons", "side": "home", "place": "Cedar Community Gym", "event": "Metro Winter League", "us": 41, "them": 36, "ref": "", "sample": true},
+      "demo-season-2": {"squad": "demo-squad-wolves", "coach": "demo-coach", "when": "@today+6T18:30", "opponent": "Harbor Hawks", "side": "away", "place": "Harbor Middle School", "event": "Metro Winter League", "us": null, "them": null, "ref": "", "sample": true},
+      "demo-season-3": {"squad": "demo-squad-wolves", "coach": "demo-coach", "when": "@today+13T10:00", "opponent": "Maple Grove Bears", "side": "home", "place": "Cedar Community Gym", "event": "Metro Winter League", "us": null, "them": null, "ref": "", "sample": true},
+      "demo-season-4": {"squad": "demo-squad-wolves", "coach": "demo-coach", "when": "@today+20", "opponent": "Eastview Owls", "side": "away", "place": "", "event": "Metro Winter League", "us": null, "them": null, "ref": "", "sample": true}
+    },
     "squads": {
       "demo-squad-wolves": {"name": "Cedar Wolves", "club": "Cedar", "coach": "demo-coach", "coachName": "Rowan Example", "email": "coach@wolves.example", "phone": "(555) 010-0144", "created": "@today-14T12:00", "sample": true, "roster": [{"num": "1", "name": "Lennon Cole", "playerId": "demo-wolves-1"}, {"num": "7", "name": "Remy Vance", "playerId": "demo-wolves-2"}, {"num": "20", "name": "Sage Holt", "playerId": "demo-wolves-3"}, {"num": "44", "name": "Ellis Ford", "playerId": "demo-wolves-4"}]}
     },

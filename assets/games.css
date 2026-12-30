@@ -874,7 +874,18 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .squad-body .rows + .btn, .squad-body p + .btn { margin-top: 14px; }
 .keep-roster { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .keep-roster small { display: block; margin-top: 2px; color: var(--mut); font-weight: 400; }
-@media (min-width: 900px) { .squad-body { grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); } }
+.squad-body .tiles { grid-template-columns: 1fr; }
+.squad-body .tiles + .btn { margin-top: 14px; }
+.season-heading { flex-wrap: wrap; }
+#main > .import-back { justify-self: start; }
+.season-team { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 600; }
+.season-team .club { width: 32px; height: 32px; }
+.season-heading .ui-icon, .empty .director-actions .ui-icon { width: 17px; height: 17px; }
+.empty .director-actions { justify-content: center; }
+.season-teams { margin-bottom: 16px; max-width: 100%; overflow-x: auto; }
+@media (max-width: 680px) { .sheet [data-another] { flex: 1 1 100%; } }
+.season-us { display: grid; gap: 6px; }
+@media (min-width: 900px) { .squad-body { grid-template-columns: repeat(2,minmax(0,1fr)); } .squad-body > :first-child { grid-row: span 2; } }
 @media (max-width: 680px) { .squad .team-band { padding: 18px 16px; } .squad-body { padding: 16px 16px 20px; } .squad-body .coach-roster { columns: 1; } }
 .roster-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .roster-summary p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
