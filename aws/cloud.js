@@ -61,3 +61,29 @@ export async function saveTeam(team){
 export async function deleteTeam(id){
   await checked(teams().delete().eq('id',id).select('id'),'Couldn’t delete the team. Check your connection and try again.');
 }
+
+// A team's own schedule. A game's day and time are separate on AWS, because the time isn't always known.
+const games=()=>db.from('team_games');
+const unpackGame=row=>({id:row.id,squad:row.team_id,coach:current.id,when:row.day+(row.tip?`T${row.tip.slice(0,5)}`:''),
+  opponent:row.opponent,side:row.side,place:row.place,event:row.event,us:row.us,them:row.them,ref:row.ref});
+const packGame=game=>({day:game.when.slice(0,10),tip:game.when.slice(11)||null,opponent:game.opponent,side:game.side,place:game.place,event:game.event,us:game.us,them:game.them,ref:game.ref||''});
+const gameProblem='Couldn’t save the schedule. Check your connection and try again.';
+export async function loadGames(){
+  const all=[];
+  // AWS answers with at most 1,000 rows at a time.
+  for(let from=0;;from+=1000){
+    const rows=await checked(games().select('*').order('day').order('id').range(from,from+999));
+    all.push(...rows);
+    if(rows.length<1000)return Object.fromEntries(all.map(row=>[row.id,unpackGame(row)]));
+  }
+}
+export async function addGames(list){
+  await checked(games().insert(list.map(game=>({id:game.id,team_id:game.squad,...packGame(game)}))).select('id'),gameProblem);
+}
+export async function changeGame(game){
+  const rows=await checked(games().update({...packGame(game),updated_at:new Date().toISOString()}).eq('id',game.id).select('id'),gameProblem);
+  if(!rows.length)throw Error('This game was deleted on another device.');
+}
+export async function deleteGame(id){
+  await checked(games().delete().eq('id',id).select('id'),'Couldn’t delete the game. Check your connection and try again.');
+}

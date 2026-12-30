@@ -2,19 +2,23 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
-const rows = { accounts: {}, teams: {} };
+const rows = { accounts: {}, teams: {}, games: {} };
 const answer = (who, call, value) => {
   if (call === 'loadAccount') return rows.accounts[who] || null;
   if (call === 'saveAccount') return void (rows.accounts[who] = value);
   if (call === 'loadTeams') return Object.fromEntries(Object.entries(rows.teams).filter(([, team]) => team.coach === who));
   if (call === 'deleteTeam') return void delete rows.teams[value];
+  if (call === 'loadGames') return Object.fromEntries(Object.entries(rows.games).filter(([, game]) => game.coach === who));
+  if (call === 'addGames') return void value.forEach(game => { rows.games[game.id] = game; });
+  if (call === 'changeGame') return void (rows.games[value.id] = value);
+  if (call === 'deleteGame') return void delete rows.games[value];
   const saved = rows.teams[value.id];
   assert.equal(value.revision || 0, saved?.revision || 0, 'an older copy never replaces a newer one');
   return rows.teams[value.id] = { ...value, coach: who, revision: (saved?.revision || 0) + 1 };
 };
 const fake = who => `export const available=true,ready=Promise.resolve(),unreachable=()=>false,user=()=>({id:'${who}',email:'${who}@example.com'}),signInUrl=()=>'/',signOut=async()=>{};
   const call=(name,value)=>window.aws(name,value);
-  export const loadAccount=()=>call('loadAccount'),saveAccount=v=>call('saveAccount',v),loadTeams=()=>call('loadTeams'),saveTeam=v=>call('saveTeam',v),deleteTeam=v=>call('deleteTeam',v);`;
+  export const loadAccount=()=>call('loadAccount'),saveAccount=v=>call('saveAccount',v),loadTeams=()=>call('loadTeams'),saveTeam=v=>call('saveTeam',v),deleteTeam=v=>call('deleteTeam',v),loadGames=()=>call('loadGames'),addGames=v=>call('addGames',v),changeGame=v=>call('changeGame',v),deleteGame=v=>call('deleteGame',v);`;
 
 (async () => {
   const browser = await chromium.launch();

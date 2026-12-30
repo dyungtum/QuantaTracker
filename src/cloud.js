@@ -12,3 +12,7 @@ export const saveAccount = async () => none();
 export const loadTeams = async () => ({});
 export const saveTeam = async () => none();
 export const deleteTeam = async () => none();
+export const loadGames = async () => ({});
+export const addGames = async () => none();
+export const changeGame = async () => none();
+export const deleteGame = async () => none();

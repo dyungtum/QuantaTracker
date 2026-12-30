@@ -6,7 +6,7 @@ export const collections = [
 
 let databaseName = 'quantatracker-prototype-v1';
 // Saved in this browser only. The hosted server doesn't keep a coach's own teams yet.
-export const localCollections = [...collections, 'squads'];
+export const localCollections = [...collections, 'squads', 'squadGames'];
 const seedUrl = new URL('../data/prototype.json', import.meta.url);
 const sampleReset = 'published-samples-reset';
 
