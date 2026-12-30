@@ -2325,12 +2325,15 @@ const A={
     if(person.returns)return history.back();
     ctx.tp=S.teams[person.team]?.tour||'';ctx.tt='';ctx.tdiv='';A.tStatTeam({id:person.team});
   },
-  playerGame:({id})=>{
-    person={...person,game:person.game===id?'':id};render();saveCurrentView();
+  playerGame:({id,b:way})=>{
+    // The view is chosen again, because one game reads best as shots and a season as a heat map.
+    person={...person,game:person.game===id?'':id,view:''};render();saveCurrentView();
+    if(way){const step=$('.shot-step.'+way);(step?.disabled?$('#player-pick'):step)?.focus({preventScroll:true});return;}
     // From a season high, the game's shots may be off the screen.
     const shots=$('.player-shooting-block');
     if(person.game&&shots&&shots.getBoundingClientRect().top>innerHeight*.75)shots.scrollIntoView({block:'nearest',behavior:calm()?'auto':'smooth'});
   },
+  playerShots:({id})=>{person={...person,view:id};render();saveCurrentView()},
   playerStat:({id})=>{person={...person,stat:id};render();saveCurrentView()},
   goHome:()=>A.tab({id:places()[0][0]}),
   tab:d=>{
@@ -7685,7 +7688,10 @@ addEventListener('popstate',event=>{
   const heading=$('#main h1,#main h2');
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
 });
-document.addEventListener('change',e=>{if(e.target.dataset?.ctl==='playerSeason'){person={...person,season:e.target.value,game:''};render();saveCurrentView()}});
+document.addEventListener('change',({target})=>{
+  const change={playerSeason:{season:target.value,game:'',view:''},playerPick:{game:target.value,view:''}}[target.dataset?.ctl];
+  if(change){person={...person,...change};render();saveCurrentView()}
+});
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='q'){ctx.q=e.target.value;queue()}});
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='gamesQuery'){ctx.gq=e.target.value;queue()}});
 document.addEventListener('input',e=>{if(e.target.dataset?.ctl==='tourTeamQuery')filterTournamentTeams(e.target)});

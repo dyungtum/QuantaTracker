@@ -768,6 +768,24 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .player-court .gc-half { --team: var(--stadium); }
 .player-court .court-shot { --c: var(--hot); }
 .player-court .court-shot[aria-disabled] { cursor: default; }
+.player-court .court-shot .gc-lead { display: none; }
+.player-court.many .gc-dot { r: 1.05; } .player-court.many .gc-x { transform: scale(.75); }
+.player-court .seg { display: flex; margin-bottom: 12px; } .player-court .seg button { flex: 1 1 auto; min-height: 44px; padding-inline: 8px; white-space: nowrap; }
+.player-court .gc-under { min-height: 22px; } .player-court .gc-under > * { color: var(--mut); font-size: 13px; white-space: nowrap; }
+.shot-night { fill: var(--stadium); }
+.shot-heat path { fill: color-mix(in oklab, color-mix(in oklab, var(--brand) 38%, white) calc(200% * var(--n) - 100%), color-mix(in oklab, var(--brand) calc(200% * var(--n)), var(--hot))); fill-opacity: calc(.14 + 1.1 * var(--n)); }
+.shot-zone { fill: color-mix(in oklab, var(--brand) calc(100% * var(--n)), white); stroke: white; stroke-width: .5; } .shot-zone.few { fill: color-mix(in srgb, var(--stadium) 8%, white); }
+.shot-lines { fill: none; stroke: white; stroke-opacity: .8; stroke-width: .26; pointer-events: none; } .zones .shot-lines { stroke: var(--stadium); stroke-opacity: .7; }
+.shot-label text { fill: var(--stadium); font: 700 4.2px/1 var(--display); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.shot-label .small { font: 600 2.2px/1 var(--sans); } .shot-label .one { font: 700 2.5px/1 var(--display); }
+.shot-scale { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--mut); font-size: 13px; }
+.shot-scale i { width: clamp(44px,14vw,74px); height: 9px; border-radius: 9px; background: linear-gradient(90deg, color-mix(in oklab, var(--hot) 35%, var(--stadium)), var(--hot), var(--brand), color-mix(in oklab, var(--brand) 38%, white)); }
+.zones .shot-scale i { background: linear-gradient(90deg, white, var(--brand)); box-shadow: inset 0 0 0 1px var(--line); }
+.shot-picker { display: flex; align-items: center; min-width: 0; }
+.shot-picker select { flex: 1 1 auto; min-width: 0; min-height: 44px; max-width: 290px; padding: 0 34px 0 14px; border: 1px solid var(--field-line); border-radius: 10px; background-color: var(--card); color: var(--ink); text-overflow: ellipsis; font-weight: 600; }
+.shot-step { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+.shot-step:disabled { opacity: .28; cursor: default; } .shot-step.older .ui-icon { transform: rotate(180deg); }
+@media (hover: hover) { .shot-step:hover:not(:disabled) { background: var(--track); } }
 .player-splits { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .player-splits li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 5px 12px; font-size: 15px; }
 .player-splits b { font: 700 30px/1 var(--display); font-variant-numeric: tabular-nums; }
@@ -810,6 +828,6 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
   .player-games .wide { display: none; } .player-games :is(th,td) { padding-inline: 7px; }
   .player-hero .team-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .player-line small { margin-left: 0; width: 100%; }
-  .player-page .block-head:has(.seg) { flex-wrap: wrap; }
+  .player-page .block-head:has(.seg, .shot-picker) { flex-wrap: wrap; } .shot-picker { width: 100%; } .shot-picker select { max-width: none; }
 }
 @media (max-width: 480px) { .player-bars:has(button:nth-child(8)) small { font-size: 0; } .player-bars:has(button:nth-child(8)) .player-bar b { padding-inline: 1px; font-size: 19px; } }
