@@ -6251,11 +6251,29 @@ async function inviteDialog(id,fresh=false){
   if(squad?.coach!==me)return;
   const code=!fresh&&inviteCode(id)||await makeInvite(id),url=new URL(location.pathname,location.origin);
   url.searchParams.set('join',code);
-  const sheet=gameDay.shareLink('Invite parents',squad.name,'Team link',url,'Send this to your parents. You approve each one before they see the schedule.');
-  const more=document.createElement('div');
-  more.className='invite-more';
-  more.innerHTML=`<button type="button" class="ghost" data-new>Make a new link</button><button type="button" class="ghost" data-off>Turn off link</button>`;
-  sheet.append(more);
+  // One short message that fits in a text. The link comes last, so messaging apps show its picture.
+  const message=`Join ${squad.name} on QuantaTracker to see our schedule: ${url.href}`,phone=matchMedia('(pointer: coarse)').matches,canShare=typeof navigator.share==='function';
+  const sheet=modal(`<div class="gd-sign-head"><h2>Invite parents</h2><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>
+    <p class="muted">Text this to your parents or a group chat. You approve each one before they see the schedule.</p>
+    <label class="field">Message<textarea rows="4" data-message>${esc(message)}</textarea></label><p class="err" role="alert"></p>
+    <div class="row">${phone||canShare?`<button type="button" class="pri" data-send>${phone?'Text or share':'Share'}</button>`:''}<button type="button" class="${phone||canShare?'btn':'pri'}" data-copy>Copy message</button><span role="status"></span></div>
+    <div class="invite-more"><button type="button" class="ghost" data-new>Make a new link</button><button type="button" class="ghost" data-off>Turn off link</button></div>`);
+  sheet.classList.add('invite-dialog');
+  const box=sheet.querySelector('[data-message]'),note=sheet.querySelector('[role="status"]'),more=sheet;
+  // A coach can change the words. The link always goes along.
+  const text=()=>{const words=box.value.trim();return words.includes(url.href)?words:`${words} ${url.href}`.trim()};
+  const copy=async()=>{
+    try{await navigator.clipboard.writeText(text());note.textContent='Copied. Paste it into a text or group chat.'}
+    catch{box.value=text();box.focus();box.select();note.textContent='Select and copy the message.'}
+  };
+  sheet.querySelector('[data-copy]').onclick=copy;
+  const send=sheet.querySelector('[data-send]');
+  if(send)send.onclick=async()=>{
+    // The phone's own share screen lists Messages and every chat app. Without one, open a new text.
+    if(!canShare){location.href=`sms:?&body=${encodeURIComponent(text())}`;return}
+    try{await navigator.share({text:text()})}
+    catch(error){if(error.name!=='AbortError')await copy()}
+  };
   more.querySelector('[data-new]').onclick=()=>confirmM('Make a new link?',()=>{setTimeout(()=>run(()=>inviteDialog(id,true)))},{summary:'The old link stops working. Parents who already joined stay.',submitLabel:'Make a new link'});
   more.querySelector('[data-off]').onclick=()=>run(async()=>{
     if(account.real){await cloud.removeInvite(id);const {[id]:_,...rest}=cloudInvites;cloudInvites=rest}

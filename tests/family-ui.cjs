@@ -23,8 +23,15 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     assert.match(await main(), /1 request/);
     await open('?signin=coach&screen=teams');
     await page.locator('[data-act=inviteParents]').click();
-    const link = await sheet.locator('input[type=url]').inputValue(), code = new URL(link).searchParams.get('join');
+    const message = await sheet.locator('[data-message]').inputValue(), link = message.split(' ').at(-1), code = new URL(link).searchParams.get('join');
     assert.match(code, /^[0-9a-f]{32}$/);
+    // The message fits in one text, ends with the link, and keeps the link if the coach rewrites it.
+    assert.ok(message.startsWith('Join Cedar Wolves on QuantaTracker') && message.length <= 160 && /^[\x20-\x7e]+$/.test(message));
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.copied = text; } } }); });
+    await sheet.locator('[data-message]').fill('Hi parents!');
+    await sheet.locator('[data-copy]').click();
+    await sheet.getByText('Copied.').waitFor();
+    assert.equal(await page.evaluate(() => window.copied), `Hi parents! ${link}`);
     await page.goto(link);
     await see('This is your team’s link');
     await page.locator('[data-act=joinDemo]').click();
@@ -81,7 +88,7 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await page.locator('[data-act=inviteParents]').click();
     await sheet.locator('[data-new]').click();
     await sheet.locator('#ok').click();
-    await page.waitForFunction(old => { const input = document.querySelector('.sheet input[type=url]'); return input && !input.value.includes(old); }, code);
+    await page.waitForFunction(old => { const input = document.querySelector('.sheet [data-message]'); return input && !input.value.includes(old); }, code);
     await open(`?signin=guest&join=${code}`);
     await see('This link no longer works');
 
@@ -95,6 +102,21 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
       await closed();
       await page.waitForFunction(count => document.querySelectorAll('#main [data-act=seasonOpen].row-open').length === count, left);
       assert.equal(/Harbor Hawks/.test(await main()), Boolean(left));
+    }
+    // On a phone, the share screen gets the whole message. Without one, a new text opens.
+    if (width === 390) for (const share of [true, false]) {
+      const phone = await browser.newContext({ viewport: { width, height: 850 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), device = await phone.newPage();
+      await device.addInitScript(share => { Object.defineProperty(navigator, 'share', { configurable: true, value: share ? async data => { window.shared = data; } : undefined }); }, share);
+      const asked = [];
+      device.on('request', request => asked.push(request.url()));
+      await device.goto(base + '?signin=coach&screen=teams');
+      await device.locator('[data-act=inviteParents]').click();
+      const words = await device.locator('[data-message]').inputValue();
+      if (share) {
+        await device.locator('[data-send]').click();
+        assert.deepEqual(await device.evaluate(() => window.shared), { text: words });
+      } else assert.equal(await device.locator('[data-send]').innerText(), 'Text or share');
+      await phone.close();
     }
     assert.deepEqual(errors, []);
     console.log(`Passed joining a team at ${width}px`);

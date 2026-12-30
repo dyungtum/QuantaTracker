@@ -1502,7 +1502,6 @@ export function createGameDay({ records, account, requestAccess, poolStandings, 
       try { await navigator.share({title: name, url: url.href}); }
       catch(error) { if(error.name!=='AbortError')manualCopy(); }
     };
-    return sheet;
   }
 
   const actions = {

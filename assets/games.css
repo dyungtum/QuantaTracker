@@ -916,5 +916,8 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .join-fields { display: grid; grid-template-columns: minmax(0,1fr) 140px; gap: 12px; width: 100%; }
 .join-page h1 { overflow-wrap: anywhere; }
 .join-page .team-band h1 { margin: 0; font: 700 clamp(28px,4vw,40px)/1 var(--display); letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; }
+.invite-dialog textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; overflow-wrap: anywhere; resize: vertical; }
+.invite-dialog .err:empty { display: none; }
+.invite-dialog .field { margin: 14px 0; }
 .invite-more { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 0 -12px; }
 @media (max-width: 680px) { .join-body { padding: 18px 16px 22px; } .join-body > .pri, .join-page form .pri { width: 100%; } }
