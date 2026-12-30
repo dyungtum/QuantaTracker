@@ -222,6 +222,7 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 
 - Labels sit above their field. In dialogs `form()` builds them. On a page use `<label class="field">`, or `.field.inline` for a short filter.
 - On a phone every dialog comes up from the bottom, as wide as the screen. The plain ones (`src/dialog.js`) can also be pulled down or closed with a tap outside, unless something was typed.
+- A list people build row by row, such as a roster, has its Add button under the last row, where the next one goes.
 - Pick how many with a − and +, not with a list of Add and Remove buttons. In a form use `bump()`: the number can still be typed.
 - A dialog opened from a picture starts with that picture (`.pictured`), with its title on it. Quick play's setup dialogs do this.
 - Signing in from a locked tab returns to that game and that tab.

@@ -806,7 +806,8 @@ main:has(.tour-index) > .gd-heading { margin-bottom: 0; }
 .team-roster-player label { min-width: 0; }
 .team-roster-player input { min-width: 0; padding-inline: 8px; }
 .team-roster-player input, .team-roster-player button { min-height: 44px; }
-.team-roster-player button { padding-inline: 8px; }
+.team-roster-player button { margin-bottom: 12px; padding-inline: 8px; }
+.team-roster-editor > [data-roster-add] { width: 100%; margin-top: 4px; }
 
 .bk-e select { width: 100%; min-width: 0; }
 .bracket-fill summary { min-height: 44px; padding-block: 10px; font-weight: 600; cursor: pointer; }

@@ -6030,9 +6030,10 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
 function rosterEditor(sheet,players,{fresh=false,folded=false,onChange=()=>{}}={}){
   const section=document.createElement('section');
   section.className='team-roster-editor';
-  section.innerHTML=`<div class="row sp"><h4>Roster</h4><button class="btn sm" type="button" data-roster-add>Add player</button></div>
+  section.innerHTML=`<h4>Roster</h4>
     <p class="muted">${fresh?'Live stats credit players by jersey number. You can paste a whole list into any box.':'Edit a row to keep that player’s history. Remove the row and add a player to replace them.'}</p>
-    <div class="team-roster-rows"></div><p class="muted" data-roster-empty>No players on this roster.</p>`;
+    <div class="team-roster-rows"></div><p class="muted" data-roster-empty>No players on this roster.</p>
+    <button class="btn" type="button" data-roster-add>${icon('plus')}Add player</button>`;
   sheet.querySelector('#f .two').after(section);
   const rows=section.querySelector('.team-roster-rows'),empty=section.querySelector('[data-roster-empty]');
   const add=section.querySelector('[data-roster-add]');
@@ -6042,7 +6043,7 @@ function rosterEditor(sheet,players,{fresh=false,folded=false,onChange=()=>{}}={
     row.className='team-roster-player';
     row.dataset.playerId=id;
     row.innerHTML=`<legend class="vh">Player ${++count}</legend>
-      <label>Jersey<input data-jersey inputmode="numeric" maxlength="2" pattern="[0-9]{1,2}" value="${esc(number??'')}" autocomplete="off"></label>
+      <label>Jersey<input data-jersey inputmode="numeric" pattern="[0-9]{1,2}" value="${esc(number??'')}" autocomplete="off"></label>
       <label>Player name<input data-player-name value="${esc(name)}" autocomplete="off"${fresh?'':' required'}></label>
       <button class="ghost sm" type="button" aria-label="Remove player ${count}">Remove</button>`;
     rows.append(row);
@@ -6077,11 +6078,22 @@ function rosterEditor(sheet,players,{fresh=false,folded=false,onChange=()=>{}}={
       row.querySelector('[data-player-name]').value=name;
     }
     announce(`${plural(list.length,'player')} added.`);
-    rows.lastElementChild.querySelector('[data-player-name]').focus();
+    rows.lastElementChild.querySelector('[data-player-name]').focus({preventScroll:true});
+    add.scrollIntoView({block:'nearest'});
     onChange();
   });
-  add.onclick=()=>{append().querySelector(fresh?'[data-jersey]':'[data-player-name]').focus();onChange();};
-  rows.addEventListener('input',()=>onChange());
+  // The button stays under the last player, so several can be added without scrolling.
+  add.onclick=()=>{append().querySelector(fresh?'[data-jersey]':'[data-player-name]').focus({preventScroll:true});add.scrollIntoView({block:'nearest'});onChange();};
+  rows.addEventListener('input',event=>{
+    // Jerseys are one or two digits. Anything else never shows up in the box, typed or pasted.
+    const box=event.target,digits=box.matches('[data-jersey]')&&box.value.replace(/[^0-9]/g,'').slice(0,2);
+    if(digits!==false&&digits!==box.value){
+      const at=box.value.slice(0,box.selectionStart).replace(/[^0-9]/g,'').length;
+      box.value=digits;
+      box.setSelectionRange(at,at);
+    }
+    onChange();
+  });
   if(fresh)rows.addEventListener('keydown',event=>{
     if(event.key!=='Enter'||!event.target.matches('input'))return;
     event.preventDefault();
