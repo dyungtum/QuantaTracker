@@ -62,7 +62,7 @@ async function check(){
     await game.getByText('Save correction',{exact:true}).click();
     await game.locator('#modal [name=result]').waitFor({state:'hidden'});
     await observer.bringToFront();
-    await observer.locator('.fh-replays').waitFor({state:'detached'});
+    await observer.locator('.qt-replays').waitFor({state:'detached'});
     await observer.close();
     await play('retry');
     await score('0–0');

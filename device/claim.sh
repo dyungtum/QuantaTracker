@@ -3,7 +3,8 @@
 # Being able to run this over SSH is the proof of ownership, so keep the link private.
 set -eu
 umask 077
-base=$HOME/.local/share/fieldhouse
+base=$HOME/.local/share/quantatracker
+if [[ ! -d $base && -d $HOME/.local/share/fieldhouse ]]; then base=$HOME/.local/share/fieldhouse; fi
 set -a
 . "$base/data/unit.env"
 set +a

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Home | Quanta Tracker</title>
-<meta name="description" content="Run games and tournaments, follow live scores, and see player history in Quanta Tracker.">
+<title>Home | QuantaTracker</title>
+<meta name="description" content="Run games and tournaments, follow live scores, and see player history in QuantaTracker.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1628" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./assets/styles.css">
 <link rel="stylesheet" href="./assets/game-day.css">
 <link rel="stylesheet" href="./assets/event.css">
-<link rel="stylesheet" href="./assets/fieldhouse.css">
+<link rel="stylesheet" href="./assets/quantatracker.css">
 <link rel="stylesheet" href="./assets/live-tracker.css">
 <link rel="stylesheet" href="./assets/gamecast.css">
 <link rel="stylesheet" href="./assets/replays.css">
@@ -27,12 +27,12 @@
 </head>
 <body>
 
-<header class="top"><div class="mast"><div class="bar"><button type="button" class="brand" data-act="goHome" aria-label="Quanta Tracker home"><span class="logo" aria-hidden="true"></span><span class="wordmark"><b>Quanta</b>Tracker</span><span class="bar-title" aria-hidden="true"></span></button><div class="who" id="who"></div></div><nav id="nav" class="tabbar" aria-label="Main"></nav></div></header>
+<header class="top"><div class="mast"><div class="bar"><button type="button" class="brand" data-act="goHome" aria-label="QuantaTracker home"><span class="logo" aria-hidden="true"></span><span class="wordmark"><b>Quanta</b>Tracker</span><span class="bar-title" aria-hidden="true"></span></button><div class="who" id="who"></div></div><nav id="nav" class="tabbar" aria-label="Main"></nav></div></header>
 
 <main id="main">
-  <section class="gd-loading" aria-busy="true" aria-label="Loading Quanta Tracker">
+  <section class="gd-loading" aria-busy="true" aria-label="Loading QuantaTracker">
     <div class="loading-arena">
-      <p role="status">Loading Quanta Tracker…</p>
+      <p role="status">Loading QuantaTracker…</p>
     </div>
     <div class="loading-tabs" aria-hidden="true"></div>
     <div class="loading-panels" aria-hidden="true"><div></div><div></div></div>
@@ -42,18 +42,18 @@
 
 <template id="startup-failure">
   <section class="gd-panel gd-load-error" aria-labelledby="startup-error-title">
-    <h2 id="startup-error-title" tabindex="-1">Quanta Tracker didn’t load</h2>
+    <h2 id="startup-error-title" tabindex="-1">QuantaTracker didn’t load</h2>
     <p>Check your connection and reload the page.</p>
     <a class="pri gd-retry-link" href="">Try again</a>
   </section>
 </template>
 
-<noscript><p class="noscript">Quanta Tracker needs JavaScript. Turn it on in your browser settings, then reload this page.</p></noscript>
+<noscript><p class="noscript">QuantaTracker needs JavaScript. Turn it on in your browser settings, then reload this page.</p></noscript>
 
 <div id="modal" hidden></div><div id="toast" hidden role="status"></div><div id="gd-feedback" class="vh" aria-live="polite" aria-atomic="true"></div><div id="gd-alert" class="vh" aria-live="assertive" aria-atomic="true"></div>
 
 <script defer src="./assets/vendor/qrcode-generator.js"></script>
 <script src="./src/startup.js"></script>
-<script type="module" src="./src/app.js" data-fieldhouse-app></script>
+<script type="module" src="./src/app.js" data-quantatracker-app></script>
 </body>
 </html>

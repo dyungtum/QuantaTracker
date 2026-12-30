@@ -1,7 +1,7 @@
 // Private profiles are separate from the public tournament demo accounts.
 // A one-use invitation travels in a fragment, never in requests or referrers.
 export const profileSite='https://fieldhouse.duncany12.workers.dev';
-const marker='fieldhouse-linked';
+const marker='quantatracker-linked';
 const eligible=()=>location.origin===profileSite||['localhost','127.0.0.1'].includes(location.hostname);
 let invitation='';
 if(typeof location!=='undefined'&&eligible()&&location.hash.startsWith('#connect=')){

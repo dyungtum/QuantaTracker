@@ -67,7 +67,7 @@ export async function checkout(db,user,request,env,send=fetch){
     mode:'payment','payment_method_types[0]':'card',customer_email:o.email,client_reference_id:o.id,
     'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':o.price+o.fee,
     'line_items[0][price_data][product_data][name]':o.title+(o.team?' entry':' admission including service fee'),
-    'line_items[0][quantity]':o.quantity,'metadata[fieldhouse_order]':o.id,
+    'line_items[0][quantity]':o.quantity,'metadata[quantatracker_order]':o.id,
     'payment_intent_data[transfer_data][destination]':env.STRIPE_DESTINATION,
     success_url:back+'&order='+o.id,cancel_url:back+'&cancelled=1',
     expires_at:Math.floor(Date.now()/1000)+1860,
@@ -91,7 +91,7 @@ export async function emailTickets(db,o,env,send=fetch){
   const codes=Object.values(read(db).data.tix).filter(t=>t.order===o.id).map(t=>t.code);
   const res=await send('https://api.resend.com/emails',{method:'POST',headers:{
     Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':o.id},
-    body:JSON.stringify({from:env.TICKET_FROM,to:[o.email],subject:'Your Quanta Tracker tickets',
+    body:JSON.stringify({from:env.TICKET_FROM,to:[o.email],subject:'Your QuantaTracker tickets',
       text:o.title+'\nShow these codes at the door. Each admits one person.\n\n'+codes.join('\n')}),
     signal:AbortSignal.timeout(10000)});
   requireValue(res.ok,'Delivery failed.',502);
@@ -103,7 +103,7 @@ export async function webhook(db,raw,header,env,send=fetch){
   requireValue(parts.some(p=>/^v1=[0-9a-f]{64}$/.test(p)&&timingSafeEqual(signature,Buffer.from(p.slice(3),'hex'))));
   const event=JSON.parse(raw),session=event.data.object;
   if(!['checkout.session.completed','checkout.session.expired'].includes(event.type))return;
-  const id=session.metadata?.fieldhouse_order;
+  const id=session.metadata?.quantatracker_order ?? session.metadata?.fieldhouse_order;
   if(!id)return;
   const row=current(db,id);
   requireValue(row&&session.client_reference_id===id);

@@ -11,7 +11,7 @@ const {resolve}=require('node:path');
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       page.on('requestfailed',r=>errors.push(r.url().slice(0,60)));
-      await page.goto(process.env.DEMO_URL||pathToFileURL(resolve('../Fieldhouse-Demo.html')).href);
+      await page.goto(process.env.DEMO_URL||pathToFileURL(resolve('../QuantaTracker-Demo.html')).href);
       await page.waitForSelector('.lt-floor');
       const seek=async t=>page.locator('#timeline').evaluate((slider,t)=>{
         slider.value=t==='end'?slider.max:t;slider.dispatchEvent(new Event('input'));
@@ -36,7 +36,7 @@ const {resolve}=require('node:path');
       }
       const close=async()=>{
         await page.locator('[data-close]').click();
-        await page.locator('.fh-replays').waitFor({state:'detached'});
+        await page.locator('.qt-replays').waitFor({state:'detached'});
       };
       await page.locator('[data-jump="1"]').click();
       await page.locator('.rp-empty').getByText(/No ball tracking/).waitFor();
@@ -51,7 +51,7 @@ const {resolve}=require('node:path');
         await page.locator(`[data-angle=${angle}]`).click();
         assert.equal(await page.locator(`[data-angle=${angle}]`).getAttribute('aria-pressed'),'true');
       }
-      assert.equal(await page.locator('.fh-replays').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+      assert.equal(await page.locator('.qt-replays').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/reel'+width+'.png'});
       await close();
       await page.locator('#watch').click();

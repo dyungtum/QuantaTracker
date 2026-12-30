@@ -258,7 +258,7 @@ test('a unit set up at home says so to the app and to every phone that joins',as
 });
 
 test('a database from before homes had their own setup still opens, as a gym',()=>{
-  const path=join(mkdtempSync(join(tmpdir(),'fieldhouse-')),'old.sqlite'),old=new DatabaseSync(path);
+  const path=join(mkdtempSync(join(tmpdir(),'quantatracker-')),'old.sqlite'),old=new DatabaseSync(path);
   old.exec("CREATE TABLE unit (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO unit VALUES (1,'Court 1')");
   old.close();
   for(let i=0;i<2;i++){

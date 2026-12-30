@@ -4,7 +4,7 @@ export const collections = [
   'fa', 'waivers', 'quizzes', 'tours', 'tix', 'settings',
 ];
 
-const databaseName = 'fieldhouse-prototype-v1';
+let databaseName = 'quantatracker-prototype-v1';
 const seedUrl = new URL('../data/prototype.json', import.meta.url);
 const sampleReset = 'published-samples-reset';
 
@@ -28,6 +28,13 @@ function transactionComplete(transaction) {
 }
 
 async function openDatabase() {
+  // Use the original database in place when there are already scores or attachments.
+  // Browsers without enumeration support must also keep using the original database.
+  const legacy = 'fieldhouse-prototype-v1';
+  try {
+    const names = (await indexedDB.databases()).map(item => item.name);
+    if (!names.includes(databaseName) && names.includes(legacy)) databaseName = legacy;
+  } catch { databaseName = legacy; }
   const request = indexedDB.open(databaseName, 1);
   request.onupgradeneeded = () => {
     for (const name of ['changes', 'files', 'metadata']) request.result.createObjectStore(name);

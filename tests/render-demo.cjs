@@ -1,6 +1,6 @@
-// Render the isolated synthetic walkthrough. This never connects to Quanta Tracker or a camera.
-// node tests/render-demo.cjs [Fieldhouse-Demo.html] [Fieldhouse-Walkthrough.mp4]
-const [,,input='../Fieldhouse-Demo.html',output='../Fieldhouse-Walkthrough.mp4']=process.argv;
+// Render the isolated synthetic walkthrough. This never connects to QuantaTracker or a camera.
+// node tests/render-demo.cjs [QuantaTracker-Demo.html] [QuantaTracker-Walkthrough.mp4]
+const [,,input='../QuantaTracker-Demo.html',output='../QuantaTracker-Walkthrough.mp4']=process.argv;
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
@@ -40,7 +40,7 @@ const {once}=require('node:events');
      scenes.push({start,stop:start+duration,hold:start+(s.sample?2.45:.78)});
      start+=duration;
    }
-   for(let frame=0;frame<=Math.ceil((Number(process.env.FIELDHOUSE_SECONDS)||end)*fps);frame++){
+   for(let frame=0;frame<=Math.ceil((Number(process.env.QUANTATRACKER_SECONDS)||end)*fps);frame++){
      await slider.evaluate((el,t)=>{el.value=t;el.dispatchEvent(new Event('input'))},frame/fps);
      const scene=scenes.findLast(s=>s.start<=frame/fps+.00001);
      const repeat=frame/fps>=scene.hold?Math.max(1,Math.round(scene.stop*fps)-frame):1;

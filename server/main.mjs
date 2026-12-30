@@ -37,7 +37,7 @@ async function serve(res,path,camera,place){
   requireValue(type&&(path==='/index.html'||/^\/(assets|src)\/[\w./-]+$/.test(path))&&!path.includes('..'),'Not found.',404);
   let file=await readFile(new URL('..'+path,import.meta.url)).catch(()=>null);
   requireValue(file,'Not found.',404);
-  if(path==='/index.html')file=file.toString().replace('<head>','<head><meta name="fieldhouse-api" content="/api">'+(camera?`<meta name="fieldhouse-camera" content="/device"><meta name="fieldhouse-place" content="${place}">`:''));
+  if(path==='/index.html')file=file.toString().replace('<head>','<head><meta name="quantatracker-api" content="/api">'+(camera?`<meta name="quantatracker-camera" content="/device"><meta name="quantatracker-place" content="${place}">`:''));
   res.writeHead(200,{'Content-Type':type});
   res.end(file);
 }
@@ -65,9 +65,9 @@ export function makeServer(db,env){
       res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:");
       requireValue(URL.canParse(req.url,origin),'Not found.',404);
       const path=new URL(req.url,origin).pathname;
-      if(camera&&env.FIELDHOUSE_REVIEW_DIR&&(path==='/review'||path.startsWith('/review/'))){
+      if(camera&&(env.QUANTATRACKER_REVIEW_DIR ?? env.FIELDHOUSE_REVIEW_DIR)&&(path==='/review'||path.startsWith('/review/'))){
         const user=session(db,req,res,secure);
-        return await practiceReview(req,res,path,user,env.FIELDHOUSE_REVIEW_DIR);
+        return await practiceReview(req,res,path,user,(env.QUANTATRACKER_REVIEW_DIR ?? env.FIELDHOUSE_REVIEW_DIR));
       }
       if(path==='/device'&&camera){
         const staff=session(db,req,res,secure).role;
@@ -168,7 +168,7 @@ export function makeServer(db,env){
           const action=path.slice('/api/play/'.length);
           if(input.id===reviewId||action==='list'){
             // A missing or damaged film must never block a new scoring session.
-            const review=await practiceSession(env.FIELDHOUSE_REVIEW_DIR,user).catch(()=>null);
+            const review=await practiceSession((env.QUANTATRACKER_REVIEW_DIR ?? env.FIELDHOUSE_REVIEW_DIR),user).catch(()=>null);
             if(action==='list'){
               const result=await camera.play(action,user,input);
               if(review){
@@ -209,6 +209,6 @@ export function makeServer(db,env){
   return server;
 }
 if(import.meta.main){
-  const server=makeServer(openDatabase(process.env.FIELDHOUSE_DB),process.env);
-  server.listen(Number(process.env.PORT||3000),process.env.BIND||'127.0.0.1',()=>console.log('Quanta Tracker listening on '+process.env.PUBLIC_ORIGIN));
+  const server=makeServer(openDatabase((process.env.QUANTATRACKER_DB ?? process.env.FIELDHOUSE_DB)),process.env);
+  server.listen(Number(process.env.PORT||3000),process.env.BIND||'127.0.0.1',()=>console.log('QuantaTracker listening on '+process.env.PUBLIC_ORIGIN));
 }

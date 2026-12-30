@@ -1,17 +1,17 @@
-// This module loads only when the Quanta Tracker server opts the page into its API.
+// This module loads only when the QuantaTracker server opts the page into its API.
 async function request(path,input){
   const options=input?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}:{};
   let response,value;
   try{response=await fetch('/api/'+path,{...options,cache:'no-store'})}
-  catch{throw unreachable('Can’t reach Quanta Tracker. Check the connection and try again.')}
+  catch{throw unreachable('Can’t reach QuantaTracker. Check the connection and try again.')}
   // A proxy answers with its own HTML page while the server restarts.
   try{value=await response.json()}
-  catch{throw unreachable('Quanta Tracker isn’t responding. Try again in a minute.')}
+  catch{throw unreachable('QuantaTracker isn’t responding. Try again in a minute.')}
   if(!response.ok)throw Error(value.error||'Unable to save changes.');
   return value;
 }
 const unreachable=message=>Object.assign(Error(message),{offline:true});
-const endedKey='fieldhouse-session-ended';
+const endedKey='quantatracker-session-ended';
 const signedOut='You’ve been signed out. Sign in again to save changes.';
 // Reloading would throw away whatever is typed into an open dialog.
 const draftOpen=()=>Boolean(document.querySelector('#modal:not([hidden]) :is(input,textarea,select)'));
@@ -57,7 +57,7 @@ export async function openHostedStore(onChange,onError){
     }
     setTimeout(poll,interval());
   }
-  const interval=()=>document.querySelector('meta[name=fieldhouse-camera]')&&
+  const interval=()=>document.querySelector('meta[name=quantatracker-camera]')&&
     Object.values(data.games).some(g=>g.status==='live')?1000:5000;
   setTimeout(poll,interval());
   const editCollections=async(names,transform)=>{

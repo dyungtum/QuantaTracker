@@ -138,7 +138,7 @@
         "status": "registration",
         "allowTeams": true,
         "requireCheckin": true,
-        "waiver": "Sample waiver for trying the Quanta Tracker registration workflow.",
+        "waiver": "Sample waiver for trying the QuantaTracker registration workflow.",
         "quiz": {
           "questions": [
             {
@@ -176,7 +176,7 @@
             "teams": 2
           }
         ],
-        "waiver": "I agree to follow league rules and check in before each game. This waiver is for the Quanta Tracker demo.",
+        "waiver": "I agree to follow league rules and check in before each game. This waiver is for the QuantaTracker demo.",
         "quiz": {
           "questions": [
             {
@@ -692,7 +692,7 @@
         "home": "demo-lightning",
         "away": "demo-rush",
         "when": "@today+0T09:00",
-        "location": "North Fieldhouse · Court 1",
+        "location": "North Arena · Court 1",
         "stage": "pool",
         "status": "final",
         "officials": [
@@ -885,7 +885,7 @@
         "home": "demo-storm",
         "away": "demo-select",
         "when": "@today+1T10:00",
-        "location": "North Fieldhouse · Court 2",
+        "location": "North Arena · Court 2",
         "stage": "pool",
         "status": "scheduled",
         "officials": [
@@ -901,7 +901,7 @@
         "home": "demo-lightning",
         "away": "demo-select",
         "when": "@today+0T12:00",
-        "location": "North Fieldhouse · Court 1",
+        "location": "North Arena · Court 1",
         "stage": "pool",
         "status": "live",
         "officials": [
@@ -1408,7 +1408,7 @@
         "home": null,
         "away": null,
         "when": "@today+1T14:00",
-        "location": "North Fieldhouse · Court 1",
+        "location": "North Arena · Court 1",
         "stage": "playoff",
         "status": "scheduled",
         "officials": [
@@ -1428,7 +1428,7 @@
         "home": null,
         "away": null,
         "when": "@today+1T14:00",
-        "location": "North Fieldhouse · Court 2",
+        "location": "North Arena · Court 2",
         "stage": "playoff",
         "status": "scheduled",
         "officials": [
@@ -1448,7 +1448,7 @@
         "home": null,
         "away": null,
         "when": "@today+1T16:00",
-        "location": "North Fieldhouse · Court 1",
+        "location": "North Arena · Court 1",
         "stage": "playoff",
         "status": "scheduled",
         "officials": [
@@ -2134,7 +2134,7 @@
           ]
         }
       },
-      "demo-b-1": {"league": "demo-hoops-open", "home": "demo-kings", "away": "demo-wolves", "when": "@today+0T09:00", "location": "North Fieldhouse · Court 2", "stage": "pool", "status": "final", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B", "hs": 51, "as": 47,
+      "demo-b-1": {"league": "demo-hoops-open", "home": "demo-kings", "away": "demo-wolves", "when": "@today+0T09:00", "location": "North Arena · Court 2", "stage": "pool", "status": "final", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B", "hs": 51, "as": 47,
         "scoring": {
           "version": 2, "opening": {"home": 0, "away": 0}, "period": 4, "audit": [],
           "events": [
@@ -2310,7 +2310,7 @@
             {"id": "demo-b-1-170", "type": "shot", "side": "away", "playerId": "demo-wolves-2", "playerName": "Remy Vance", "jersey": "7", "value": 1, "made": true, "spot": {"x": 75, "y": 25}, "source": "camera", "period": 4, "at": "@today+0T09:54", "actor": "demo-scorekeeper", "version": 0}
           ]
         }},
-      "demo-b-2": {"league": "demo-hoops-open", "home": "demo-sharks", "away": "demo-rockets", "when": "@today+0T10:00", "location": "North Fieldhouse · Court 1", "stage": "pool", "status": "final", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B", "hs": 44, "as": 39,
+      "demo-b-2": {"league": "demo-hoops-open", "home": "demo-sharks", "away": "demo-rockets", "when": "@today+0T10:00", "location": "North Arena · Court 1", "stage": "pool", "status": "final", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B", "hs": 44, "as": 39,
         "scoring": {
           "version": 2, "opening": {"home": 0, "away": 0}, "period": 4, "audit": [],
           "events": [
@@ -2452,7 +2452,7 @@
             {"id": "demo-b-2-136", "type": "rebound", "side": "home", "playerId": "demo-sharks-4", "playerName": "Finley Moss", "jersey": "30", "period": 4, "at": "@today+0T10:54", "actor": "demo-scorekeeper", "version": 0}
           ]
         }},
-      "demo-b-3": {"league": "demo-hoops-open", "home": "demo-kings", "away": "demo-sharks", "when": "@today+0T11:00", "location": "North Fieldhouse · Court 2", "stage": "pool", "status": "final", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B", "hs": 38, "as": 45,
+      "demo-b-3": {"league": "demo-hoops-open", "home": "demo-kings", "away": "demo-sharks", "when": "@today+0T11:00", "location": "North Arena · Court 2", "stage": "pool", "status": "final", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B", "hs": 38, "as": 45,
         "scoring": {
           "version": 2, "opening": {"home": 0, "away": 0}, "period": 4, "audit": [],
           "events": [
@@ -2589,10 +2589,10 @@
             {"id": "demo-b-3-131", "type": "shot", "side": "away", "playerId": "demo-sharks-1", "playerName": "Shiloh Reyes", "jersey": "2", "value": 3, "made": true, "spot": {"x": 70.7, "y": 44.0}, "source": "camera", "period": 4, "at": "@today+0T11:54", "actor": "demo-scorekeeper", "version": 0}
           ]
         }},
-      "demo-b-4": {"league": "demo-hoops-open", "home": "demo-wolves", "away": "demo-rockets", "when": "@today+1T09:00", "location": "North Fieldhouse · Court 1", "stage": "pool", "status": "scheduled", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B"},
-      "demo-b-5": {"league": "demo-hoops-open", "home": "demo-kings", "away": "demo-rockets", "when": "@today+1T11:00", "location": "North Fieldhouse · Court 1", "stage": "pool", "status": "scheduled", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B"},
-      "demo-b-6": {"league": "demo-hoops-open", "home": "demo-sharks", "away": "demo-wolves", "when": "@today+1T11:00", "location": "North Fieldhouse · Court 2", "stage": "pool", "status": "scheduled", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B"},
-      "demo-pool-third": {"league": "demo-hoops-open", "home": "demo-rush", "away": "demo-storm", "when": "@today+1T12:00", "location": "North Fieldhouse · Court 1", "stage": "pool", "status": "scheduled", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "A"}
+      "demo-b-4": {"league": "demo-hoops-open", "home": "demo-wolves", "away": "demo-rockets", "when": "@today+1T09:00", "location": "North Arena · Court 1", "stage": "pool", "status": "scheduled", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B"},
+      "demo-b-5": {"league": "demo-hoops-open", "home": "demo-kings", "away": "demo-rockets", "when": "@today+1T11:00", "location": "North Arena · Court 1", "stage": "pool", "status": "scheduled", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B"},
+      "demo-b-6": {"league": "demo-hoops-open", "home": "demo-sharks", "away": "demo-wolves", "when": "@today+1T11:00", "location": "North Arena · Court 2", "stage": "pool", "status": "scheduled", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "B"},
+      "demo-pool-third": {"league": "demo-hoops-open", "home": "demo-rush", "away": "demo-storm", "when": "@today+1T12:00", "location": "North Arena · Court 1", "stage": "pool", "status": "scheduled", "officials": ["demo-user"], "checkins": [], "sample": true, "tour": "demo-hoops-classic", "pool": "A"}
     },
     "tours": {
       "demo-hoops-classic": {
@@ -2616,7 +2616,7 @@
         "venues": [
           {
             "id": "demo-venue",
-            "name": "North Fieldhouse",
+            "name": "North Arena",
             "courts": [
               "Court 1",
               "Court 2"

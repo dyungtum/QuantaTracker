@@ -1,9 +1,9 @@
 // Optional browser check of tournament mode: a director, a coach, a fan and the door, on a phone and a desktop.
 // Run against the static demo, never the hosted API. Everything it creates stays in its own throwaway browser.
-// FIELDHOUSE_TEST_URL=http://127.0.0.1:3000/ node tests/tournament-ui.cjs
+// QUANTATRACKER_TEST_URL=http://127.0.0.1:3000/ node tests/tournament-ui.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const base = process.env.FIELDHOUSE_TEST_URL || 'http://127.0.0.1:3000/';
+const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
 const river = '?event=demo-river-city';
 const classic = '?event=demo-hoops-classic';
 const event = 'Lakeside Winter Shootout';

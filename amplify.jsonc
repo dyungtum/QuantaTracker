@@ -1,0 +1,25 @@
+{
+  "name": "quanta-tracker",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": "site"
+  },
+  "backend": {
+    "auth": {
+      "appName": "QuantaTracker",
+      "emailAndPassword": {
+        "enabled": true
+      },
+      "platform": {
+        "hostedUi": {
+          "enabled": true
+        }
+      }
+    }
+  }
+}

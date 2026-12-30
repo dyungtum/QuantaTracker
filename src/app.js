@@ -2,7 +2,7 @@ import { advanceText, BEST_RECORDS, placesPerPool, bracketDefs, estGames, feasib
 import { statsPanel, teamReport, teamStatsPanel } from './tournament-stats.js';
 import { importPage, sourceName } from './import-page.js';
 import { followTeam, followingStore, pickPlayer, unfollowTeam } from './following.js';
-import { startScanner, serviceFee, feeLabel, ticketAlphabet } from './tickets.js';
+import { startScanner, serviceFee, feeLabel, ticketAlphabet, normCode } from './tickets.js';
 import { NEW_TIEBREAKERS, TIEBREAKERS, rankRows, advanceOrder, tieOrder, tieText } from './standings.js';
 import { arenaMark, crest, icon, matchColors, setTeamNames, nameColors } from './identity.js';
 import { stageMatch } from './stage.js';
@@ -32,10 +32,10 @@ const byWhen=(a,b)=>(a.when||'').localeCompare(b.when||'');
 
 const S=Object.fromEntries(collections.map(name=>[name,{}]));
 setTeamNames(id=>S.teams[id]?.name||'');
-const preferenceKey='fieldhouse-prototype-ui';
-const draftKey='fieldhouse-prototype-draft';
-const viewKey='fieldhouse-view';
-const hosted=!!document.querySelector('meta[name=fieldhouse-api]');
+const preferenceKey='quantatracker-prototype-ui';
+const draftKey='quantatracker-prototype-draft';
+const viewKey='quantatracker-view';
+const hosted=!!document.querySelector('meta[name=quantatracker-api]');
 let account=hosted?null:readDemoSession();
 let me=account?.id || '';
 let store,viewAs='',tab='home',publishedSchedule='';
@@ -70,7 +70,7 @@ function gameRoute(id,{push=false,view}={}){
     if(view.tab==='play')url.searchParams.set('play',view.play||'1');
     else url.searchParams.delete('play');
   }
-  const state=view?{...history.state,fieldhouseView:view}:history.state;
+  const state=view?{...history.state,quantaTrackerView:view}:history.state;
   if(push)history.pushState(state,'',url);
   else if(view||url.href!==location.href)history.replaceState(state,'',url);
 }
@@ -293,7 +293,7 @@ function modal(html){
   if(opening)sheet.classList.add('opening');
   const heading=sheet.querySelector('h2,h3');
   if(heading){
-    if(!heading.id)heading.id='fh-dialog-title';
+    if(!heading.id)heading.id='qt-dialog-title';
     sheet.setAttribute('aria-labelledby',heading.id);
   }
   sheet.focus({preventScroll:true});
@@ -746,7 +746,7 @@ function goCampus(move){
   renderWorkspacePage();
 }
 /* The same few places for everyone, in the same order. Setup pages wait in the account menu, so the bar never needs a More. */
-const atHome=document.querySelector('meta[name=fieldhouse-place]')?.content==='home';
+const atHome=document.querySelector('meta[name=quantatracker-place]')?.content==='home';
 const PLACES={
   // A court unit at someone's house is for playing first.
   house:[['play','Quick play'],['games','Games'],['tours','Tournaments']],
@@ -1274,7 +1274,7 @@ const gameDay=createGameDay({
   esc, formatDate:fmtWhen, shortDate:fmtDate, draw:render, patchChildren:updateLiveChildren, openForm:form, openDialog:modal, closeDialog:closeM, resumeDialog:resumeModal, confirm:confirmM,
   fail:error=>toast(errMsg(error)),
   save:(id,command)=>saveScoreCommand(id,command),
-  extraActions:game=>!game.tour||!gameDay.isBasketball(game)?[]:[document.querySelector('meta[name=fieldhouse-camera]')?
+  extraActions:game=>!game.tour||!gameDay.isBasketball(game)?[]:[document.querySelector('meta[name=quantatracker-camera]')?
     {href:`/device?game=${encodeURIComponent(game.id)}`,icon:'court',label:'Live tracker',attrs:{target:'_blank',rel:'noopener'}}:
     {act:'cameraTest',id:game.id,icon:'scan',label:'Camera feed'}],
   moreMenu, infoTip:(...tip)=>infoTip(...tip),
@@ -1282,13 +1282,13 @@ const gameDay=createGameDay({
 // ───────────────────────────────────────────────────────────────────────────
 // CAMERA FEED — where the court cameras plug in. Full guide: docs/camera-feed.md
 // In the browser console (signed in as a scorekeeper or organizer):
-//   Fieldhouse.camera.games()                      → games you can send plays to
-//   Fieldhouse.camera.send(gameId, {team:'home', jersey:'12', event:'shot', points:3, made:true, x:70.5, y:12})
-//   Fieldhouse.camera.simulate(gameId)             → sends a few random plays, like a camera would
+//   QuantaTracker.camera.games()                      → games you can send plays to
+//   QuantaTracker.camera.send(gameId, {team:'home', jersey:'12', event:'shot', points:3, made:true, x:70.5, y:12})
+//   QuantaTracker.camera.simulate(gameId)             → sends a few random plays, like a camera would
 // Plays go through the same scorebook as the scorekeeper screen (scores, box score, Gamecast all update).
 // ───────────────────────────────────────────────────────────────────────────
 const cameraFeed=(()=>{
-  const gameFor=id=>{const g=S.games[id];if(!g)throw new Error(`No game with id "${id}". Use Fieldhouse.camera.games() to list them.`);return g};
+  const gameFor=id=>{const g=S.games[id];if(!g)throw new Error(`No game with id "${id}". Use QuantaTracker.camera.games() to list them.`);return g};
   const matchup=g=>({home:g.home,away:g.away});
   const player=(g,side,jersey)=>jersey==null||jersey===''?null:rosterFor(S.teams[g[side]]).find(p=>String(p.number)===String(jersey))||null;
   async function send(gameId,play={}){
@@ -1328,9 +1328,11 @@ const cameraFeed=(()=>{
   const games=()=>Object.values(S.games).filter(g=>g.tour&&g.home&&g.away&&gameDay.isBasketball(g))
     .map(g=>({id:g.id,home:tName(g.home),away:tName(g.away),when:g.when||'',court:g.location||'',status:g.status||'scheduled'}));
   const roster=gameId=>{const g=gameFor(gameId);return Object.fromEntries(['home','away'].map(side=>[side,rosterFor(S.teams[g[side]]).map(p=>({jersey:p.number,name:p.name}))]))};
-  return {version:1,games,roster,send,simulate,help:()=>'See docs/camera-feed.md. Example: Fieldhouse.camera.send(id,{team:"home",jersey:"12",event:"shot",points:3,made:true,x:70.5,y:12})'};
+  return {version:1,games,roster,send,simulate,help:()=>'See docs/camera-feed.md. Example: QuantaTracker.camera.send(id,{team:"home",jersey:"12",event:"shot",points:3,made:true,x:70.5,y:12})'};
 })();
-window.Fieldhouse={camera:cameraFeed};
+window.QuantaTracker={camera:cameraFeed};
+// Keep pre-rename court controllers working without exposing a second menu.
+window.Fieldhouse=window.QuantaTracker;
 V.gameDay=()=>gameDay.view();
 V.playerHistory=gameDay.history;
 // A player's numbers are for people who can already see them on this team's box score. Games from other tournaments
@@ -1342,10 +1344,10 @@ const players=playerPage({records:S,esc,infoTip:(...args)=>infoTip(...args),day:
   canReplay:game=>canSeeTournamentStats(gameDayAccount(),game.tour)});
 V.player=()=>players.view(person);
 let playTarget;
-const quick=quickPlay({hosted,unit:!!document.querySelector('meta[name=fieldhouse-camera]'),staff:()=>Boolean(account),toast,
+const quick=quickPlay({hosted,unit:!!document.querySelector('meta[name=quantatracker-camera]'),staff:()=>Boolean(account),toast,
   navigate:()=>{if(tab==='play')gameRoute('',{push:true,view:currentView()})}});
 
-// Tournaments that live in another system. Quanta Tracker copies the schedule and adds the scores and stats.
+// Tournaments that live in another system. QuantaTracker copies the schedule and adds the scores and stats.
 const importer=importPage({S,esc,icon,infoTip:(...args)=>infoTip(...args),goIcon:()=>goIcon(),dayName:day=>dayName(day),clock:time=>hm(time),today,now:()=>nowS(),newId:()=>rid(),toast,message:error=>errMsg(error),
   save:build=>store.editCollections(['tours','leagues','teams','games','sports'],records=>{
     const known=Object.values(records.sports).find(item=>/^basketball$/i.test(item.name)&&!item.sample)?.id,sport=known||rid();
@@ -1425,7 +1427,7 @@ const accountPagesHtml=()=>{const pages=accountPages();return pages.length?`<sec
   `<button type="button" data-act="gdMenuTab" data-id="${id}"${id===tab?' aria-current="page"':''}>${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('right')}</button>`).join('')}</section>`:''};
 // On a court unit the same menu leads to the cameras and to pairing another phone.
 function hostedMenu(){
-  const camera=document.querySelector('meta[name=fieldhouse-camera]'),organizer=account.role==='organizer';
+  const camera=document.querySelector('meta[name=quantatracker-camera]'),organizer=account.role==='organizer';
   const link=(href,glyph,label,hint)=>`<a href="${href}">${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('right')}</a>`;
   const sheet=modal(`${accountHead(account.paired?'phone':roleIcons[account.role],account.label,`${atHome?organizer?'Can play and manage the hoop':'Can play':`${organizer?'Organizer':'Scorekeeper'}${account.paired?' · Paired device':''}`}`)}
     ${accountPagesHtml()}${camera?`<section class="account-rows">${link('/device','camera','Court camera',atHome?'See the cameras and line them up':'Live tracking, review and calibration')}${organizer?link('/device#add','phone','Add a phone or tablet',atHome?'Let family and friends play too':'Scan a code to pair it'):''}</section>`:''}
@@ -1617,7 +1619,7 @@ function render(){
   // A league has no single game to show without a link, so it opens the list.
   if(!pageOpens(tab)||tab==='gameDay'&&leagueSpace()&&!new URL(location.href).searchParams.has('game'))tab=tab==='gameDay'?gamesPlace():places()[0][0];
   const place=placeOf(tab),setupPage=accountPages().find(([key])=>key===tab);
-  document.title=(places().find(([key])=>key===place)?.[1]||setupPage?.[1]||'Tournaments')+' | Quanta Tracker';
+  document.title=(places().find(([key])=>key===place)?.[1]||setupPage?.[1]||'Tournaments')+' | QuantaTracker';
   const ae=document.activeElement;
   const main=$('#main');
   const nav=$('#nav');
@@ -4278,7 +4280,7 @@ const bSeeded=lid=>bracketsOf(lid).every(b=>bGames(lid,b.id).some(g=>g.home||g.a
 // What a tournament from another system needs next. Its schedule, sign-ups and brackets are handled over there.
 const sourceNext=T=>{const left=tGames(T.id).filter(g=>!done(g)).length;return T.status==='complete'?{t:'Tournament complete',s:'Results stay up for teams and families.'}:
   left?{t:`${pl1(left,'game')} left`,s:''}:{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}};
-const sourceCard=T=>!T.source||T.status==='complete'?'':`<section class="card source-card"><div><h2>Schedule from ${esc(sourceName(T.source))}${infoTip('Make schedule changes there, then update here. Games you’ve already scored in Quanta Tracker stay as they are.','How updates work')}</h2><p class="muted">Updated ${esc(fmtWhen(T.source.at))}${T.source.name?` · ${esc(T.source.name)}`:''}</p></div><button type="button" class="btn" data-act="tImport" data-id="${esc(T.id)}">Update schedule</button></section>`;
+const sourceCard=T=>!T.source||T.status==='complete'?'':`<section class="card source-card"><div><h2>Schedule from ${esc(sourceName(T.source))}${infoTip('Make schedule changes there, then update here. Games you’ve already scored in QuantaTracker stay as they are.','How updates work')}</h2><p class="muted">Updated ${esc(fmtWhen(T.source.at))}${T.source.name?` · ${esc(T.source.name)}`:''}</p></div><button type="button" class="btn" data-act="tImport" data-id="${esc(T.id)}">Update schedule</button></section>`;
 function tNext(T){if(T.source)return sourceNext(T);const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T),divs=tDivs(T.id);
   if(st==='complete'){if(T.status==='complete')return{t:'Tournament complete',s:'Results and brackets stay up for teams and families.'};return{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}}
   if(!gs.length){
@@ -4937,7 +4939,7 @@ function tourPage(T){
   const visitor=!admin&&!staff;
   const cover=eventCover(T);
   const quote=visitor&&canStart&&tixOn(T)&&tixLeft(T)>0&&ctx.tt!=='mytix'?ticketQuote(T):'';
-  document.title=T.name+' · '+current[1]+' | Quanta Tracker';
+  document.title=T.name+' · '+current[1]+' | QuantaTracker';
   return `<header class="tour-heading${compact?' compact':''}${ctx.tt==='door'?' tour-door-heading':''}${visitor?' event-hub':''} ${cover}">
     <div class="event-title">
       <div class="event-links">
@@ -5584,7 +5586,7 @@ async function setTournamentRegistration(original,open,replacement){
 }
 
 // A new tournament's setup can be saved part-way and finished later (kept in this browser).
-const tourDraftKey='fieldhouse-tournament-draft';
+const tourDraftKey='quantatracker-tournament-draft';
 const tourDraft=()=>{try{return JSON.parse(localStorage.getItem(tourDraftKey)||'null')}catch(e){return null}};
 const setTourDraft=d=>{try{d?localStorage.setItem(tourDraftKey,JSON.stringify(d)):localStorage.removeItem(tourDraftKey)}catch(e){}};
 const newTourLabel=()=>{const d=tourDraft();return d?`Continue ${d.w?.name?'“'+esc(d.w.name)+'”':'draft'}`:'New tournament'};
@@ -5775,7 +5777,7 @@ function tourWizard(T,initialStep='event',{onCancel,onSave}={}){const edit=!!T,o
       <button type="button" class="division-add" data-x="addDiv">${icon('plus')}<span><b>Add another division</b><small>Starts with the same settings, so you only change what’s different.</small></span></button>`;
     if(k==='courts'){
       const same=sameHours(),hours=(key,label,d)=>`<div class="wrow d"><span class="dl">${label}</span><label>First game<input data-dy="${key}:start" type="time" value="${esc(d.start)}"></label><label>Done by<input data-dy="${key}:end" type="time" value="${esc(d.end)}"></label></div>`;
-      return `<div class="fl">Where</div>${w.venues.map((v,i)=>`<div class="wrow v${w.venues.length>1?' many':''}"><label>Venue name<input data-vn="${i}:name" value="${esc(v.name)}" placeholder="${i?'Westside Rec Center':'North Fieldhouse'}"></label>${bump('Courts',`data-vn="${i}:courts"`,v.courts,{min:1,max:20})}${w.venues.length>1?`<button type="button" class="x" data-x="rmVen" data-i="${i}" aria-label="Remove ${esc(v.name||'venue')}">${icon('close')}</button>`:''}</div>`).join('')}<button type="button" class="btn sm" data-x="addVen">${icon('plus')}Add a venue</button>
+      return `<div class="fl">Where</div>${w.venues.map((v,i)=>`<div class="wrow v${w.venues.length>1?' many':''}"><label>Venue name<input data-vn="${i}:name" value="${esc(v.name)}" placeholder="${i?'Westside Rec Center':'North Arena'}"></label>${bump('Courts',`data-vn="${i}:courts"`,v.courts,{min:1,max:20})}${w.venues.length>1?`<button type="button" class="x" data-x="rmVen" data-i="${i}" aria-label="Remove ${esc(v.name||'venue')}">${icon('close')}</button>`:''}</div>`).join('')}<button type="button" class="btn sm" data-x="addVen">${icon('plus')}Add a venue</button>
       <div class="fl">When ${infoTip('The first game can start at the opening time. The last game has to finish by closing.','About game hours')}</div>${!w.days.length?'<p class="muted">Pick dates on the Event step first.</p>':same?hours('all',w.days.length>1?`Every day<small>${esc(tRange(w))}</small>`:esc(dayName(w.days[0].date)),w.days[0]):w.days.map((d,i)=>hours(i,esc(dayName(d.date)),d)).join('')}${w.days.length>1?`<button type="button" class="btn sm" data-x="${same?'eachDay':'everyDay'}">${same?'Set each day':'Same hours every day'}</button>`:''}
       <div class="fl">How long</div><div class="court-time">${bump('Minutes per game','data-k="gameLen"',w.gameLen,{by:5,min:10,max:240})}<p class="hint">Include warm-up and time to clear the court.</p></div>${roomBox()}`;
     }
@@ -6025,7 +6027,7 @@ function teamForm(T,t){
   const divs=tDivs(T.id),A=role()==='admin',isNew=!t;t=t||{};const open=divs.filter(l=>t.league===l.id||spotsLeft(l)>0);
   if(isNew&&tournamentHasSchedule(T.id))return toast('Team registration closed when the schedule was set.');
   if(!open.length)return toast('Every division is full.');
-  const draftKey=isNew&&!A&&!preview?`fieldhouse-registration-draft:${walletOwner()}:${T.id}`:'';
+  const draftKey=isNew&&!A&&!preview?`quantatracker-registration-draft:${walletOwner()}:${T.id}`:'';
   let quotedFee=+T.fee||0,updatedFee=null;
   const feeTerms=fee=>fee?`<b>${esc(money(fee))} per team</b> · Pay now or later.`:'Entry is free.';
   let readRoster,conflicts=[];
@@ -6769,7 +6771,7 @@ function publishDraft(T){
 const buildChoices=T=>`<section class="card schedule-start" data-tour-schedule="${esc(T.id)}"><h2>Build the schedule</h2>
   <p class="muted">Start either way, then change anything you like. Only you see it until you publish.</p>
   <div class="schedule-start-options">
-    <button class="preset" type="button" data-act="tBuild" data-id="${esc(T.id)}" data-b="random"><b>${icon('games')}Random build</b><span>Quanta Tracker ${allFormat(T,'only')?'sets the bracket':'draws the pools'} and gives every game a court and time.${allFormat(T,'only')?'':' Pools you set yourself are kept.'}</span></button>
+    <button class="preset" type="button" data-act="tBuild" data-id="${esc(T.id)}" data-b="random"><b>${icon('games')}Random build</b><span>QuantaTracker ${allFormat(T,'only')?'sets the bracket':'draws the pools'} and gives every game a court and time.${allFormat(T,'only')?'':' Pools you set yourself are kept.'}</span></button>
     <button class="preset" type="button" data-act="tBuild" data-id="${esc(T.id)}" data-b="manual"><b>${icon('list')}Manual build</b><span>Get the list of games that need to be played, and place each one yourself.</span></button>
   </div></section>`;
 function draftBar(T){
@@ -7129,7 +7131,7 @@ Object.assign(A,{
 /* ---------- tickets ----------
    One ticket type per tournament: T.tix = {on, price, cap}. Each ticket admits its holder once, on any event day.
    Each ticket is its own doc in "tix" so the door can mark it used: {tour, order, code, holder, buyer, price, fee, status:'valid'|'used', usedAt, usedBy, created}.
-   The fan pays face value plus a Quanta Tracker service fee; the director keeps face value. Payments are simulated until a processor is connected. */
+   The fan pays face value plus a QuantaTracker service fee; the director keeps face value. Payments are simulated until a processor is connected. */
 const ticketQuote=T=>`${money(+T.tix.price+serviceFee(+T.tix.price))} per ticket including fees`;
 const tTix=tid=>arr('tix').filter(x=>x.tour===tid);
 const myTix=tid=>tTix(tid).filter(x=>x.buyer===walletOwner()).sort((a,b)=>(a.created||'').localeCompare(b.created||'')||a.code.localeCompare(b.code));
@@ -7138,11 +7140,7 @@ const tixOn=T=>!!T.tix?.on&&ticketSalesAvailable(T);
 const tixLeft=(T,sold=T.sold??tTix(T.id).length)=>T.tix?.cap?Math.max(0,+T.tix.cap-sold):Infinity;
 const admissionSoldOut='<span class="pill ticket-sold-out">Admission sold out</span>';
 const newCode=(used=new Set(Object.values(S.tix).map(ticket=>ticket.code)))=>{let c;do{c=Array.from({length:8},()=>ticketAlphabet[Math.floor(Math.random()*ticketAlphabet.length)]).join('');c=c.slice(0,4)+'-'+c.slice(4)}while(used.has(c));return c};
-const normCode=value=>{
-  const code=String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-  return code.length===10&&code.startsWith('FH')?code.slice(2):code;
-};
-const qrSVG=code=>{try{const q=window.qrcode(0,'M'),cellSize=5;q.addData('FH-'+code);q.make();return q.createSvgTag({cellSize,margin:4*cellSize,scalable:true})}catch(e){return ''}};
+const qrSVG=code=>{try{const q=window.qrcode(0,'M'),cellSize=5;q.addData('QT-'+code);q.make();return q.createSvgTag({cellSize,margin:4*cellSize,scalable:true})}catch(e){return ''}};
 function focusTicket(ticket,align=false){
   ticket.focus({preventScroll:true});
   const headerBottom=$('.top').getBoundingClientRect().bottom,frame=ticket.getBoundingClientRect();
@@ -7662,7 +7660,7 @@ function refreshCalendarDay(){
 setInterval(refreshCalendarDay,60_000);
 document.addEventListener('visibilitychange',refreshCalendarDay);
 addEventListener('popstate',event=>{
-  const view=event.state?.fieldhouseView;
+  const view=event.state?.quantaTrackerView ?? event.state?.fieldhouseView;
   if(!store||!view)return;
   closeM();
   if(view.account===undefined||view.account===me){
@@ -7828,7 +7826,7 @@ async function start(){
       signIn({id:linkedEvent,guestOnly:true});
     }
   }catch(error){
-    console.warn('Quanta Tracker data could not load',error);
+    console.warn('QuantaTracker data could not load',error);
     const message=navigator.onLine===false?'Reconnect to load the games.':'Game data is temporarily unavailable.';
     $('#main').innerHTML=`<div class="gd-page"><div class="gd-heading"><h1>Home</h1></div><div class="gd-layout"><section class="gd-panel gd-load-error"><h2>Games didn’t load</h2><p class="muted">${esc(message)}</p><button class="pri" data-act="retryLoad"><span data-retry-label>Try again</span></button></section></div></div>`;
   }
@@ -7889,7 +7887,7 @@ document.addEventListener('keydown', event => {
 A.cameraTest=({id})=>{
   const sample=JSON.stringify({team:'home',jersey:rosterFor(S.teams[S.games[id]?.home])[0]?.number||'12',event:'shot',points:3,made:true,x:70.5,y:12});
   const sh=modal(`<h3>Camera feed (test)</h3>
-    <p class="muted">Send plays the way the court cameras will. One play per line, as JSON. They go into the real scorebook, so the score, box score and Gamecast update. ${infoTip('Fields: team ("home" or "away"), jersey, event ("shot", "rebound" or "assist"), points (1, 2 or 3) and made (true or false) for shots, x (0–94) and y (0–50) in feet, and an optional period. The full guide is docs/camera-feed.md in GitHub, and the same thing works from the browser console with Fieldhouse.camera.send().')}</p>
+    <p class="muted">Send plays the way the court cameras will. One play per line, as JSON. They go into the real scorebook, so the score, box score and Gamecast update. ${infoTip('Fields: team ("home" or "away"), jersey, event ("shot", "rebound" or "assist"), points (1, 2 or 3) and made (true or false) for shots, x (0–94) and y (0–50) in feet, and an optional period. The full guide is docs/camera-feed.md in GitHub, and the same thing works from the browser console with QuantaTracker.camera.send().')}</p>
     <label class="fl" for="cam-plays">Plays</label><textarea id="cam-plays" rows="5" spellcheck="false" style="width:100%;font:13px/1.5 ui-monospace,monospace">${esc(sample)}</textarea>
     <p class="err" id="cam-err" role="alert"></p><ol id="cam-log" class="muted" style="font-size:13px;margin:0;padding-left:18px"></ol>
     <div class="row sp" style="margin-top:12px"><button class="btn" type="button" id="cam-sim">Simulate 5 plays</button><div class="row"><button class="ghost" data-act="close">Close</button><button class="pri" type="button" id="cam-send">Send plays</button></div></div>`);

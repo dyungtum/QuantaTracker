@@ -1,4 +1,4 @@
-// Isolated localhost game with its own in-memory Quanta Tracker and temporary Python outbox.
+// Isolated localhost game with its own in-memory QuantaTracker and temporary Python outbox.
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {readFileSync} from 'node:fs';
@@ -65,8 +65,8 @@ const site=makeServer(db,{PUBLIC_ORIGIN:origin,VISION_PORT:+workerPort,VISION_TO
 const actor={username,role:'organizer'};
 const base={game,mode:'auto',team:'home',basket:'right',colors:{home:'#2262e9',away:'#db334d'}};
 assign(db,actor,base);
-const [fieldhouse]=site.listeners('request');
-site.off('request',fieldhouse);
+const [quantatracker]=site.listeners('request');
+site.off('request',quantatracker);
 const files={'/practice':['practice.html','text/html; charset=utf-8'],'/practice.js':['practice.js','text/javascript'],
   '/practice.css':['practice.css','text/css']};
 site.on('request',async (req,res)=>{
@@ -103,7 +103,7 @@ site.on('request',async (req,res)=>{
     }catch{fail(503,'Practice service offline.')}
     return;
   }
-  return fieldhouse(req,res);
+  return quantatracker(req,res);
 });
 site.listen(port,host,()=>console.log(origin+'/practice'));
 unit.on('exit',()=>{site.close();process.exitCode=1});

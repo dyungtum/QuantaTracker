@@ -1,6 +1,6 @@
-# Quanta Tracker design rules
+# QuantaTracker design rules
 
-How Quanta Tracker should look and feel. **Read this before building or changing any screen.** It is written for people and for AI coding assistants alike. Match these rules instead of inventing new colors, fonts or components.
+How QuantaTracker should look and feel. **Read this before building or changing any screen.** It is written for people and for AI coding assistants alike. Match these rules instead of inventing new colors, fonts or components.
 
 The visual reference is [`docs/style-guide.png`](docs/style-guide.png). Where the picture and this file disagree, this file wins.
 
@@ -12,7 +12,7 @@ Game night at a gym: a dark navy arena, bright orange energy, clean white cards.
 
 ## Show less first
 
-A person should know what a screen is for, and what to press, within a second. Quanta Tracker has a lot of features. Most of them wait one tap away instead of all standing on the screen at once.
+A person should know what a screen is for, and what to press, within a second. QuantaTracker has a lot of features. Most of them wait one tap away instead of all standing on the screen at once.
 
 - **One screen answers one question.** Put that answer first and biggest: the score, the next game, what needs attention.
 - **One main action, at most two others.** Anything more goes in a **More menu** (below). Things people press many times in a game, such as Make and Miss, always stay out.
@@ -27,13 +27,13 @@ A person should know what a screen is for, and what to press, within a second. Q
 
 ## Logo
 
-The QT mark stands beside QuantaTracker in one word, with Quanta in orange. In a sentence the name is two words: Quanta Tracker. In the page, use `<span class="logo"></span><span class="wordmark"><b>Quanta</b>Tracker</span>`; it follows light and dark mode by itself.
+The QT mark stands beside QuantaTracker in one word, with Quanta in orange. In a sentence use the same spelling, QuantaTracker. In the page, use `<span class="logo"></span><span class="wordmark"><b>Quanta</b>Tracker</span>`; it follows light and dark mode by itself.
 
 **A new logo changes four files:** `assets/logo.svg`, `assets/logo-on-dark.svg`, `assets/mark.svg` (the browser tab) and `src/logo.js` (3D replays, saved videos and the camera setup). `assets/favicon.png` is the phone's home screen icon.
 
 ## Colors
 
-Use the CSS variables, never raw hex codes, so light and dark mode both work. They are all defined once, in `:root` at the top of `assets/fieldhouse.css`. `assets/styles.css` holds the shared controls that use them.
+Use the CSS variables, never raw hex codes, so light and dark mode both work. They are all defined once, in `:root` at the top of `assets/quantatracker.css`. `assets/styles.css` holds the shared controls that use them.
 
 | Name | Hex | Variable | Use it for |
 |---|---|---|---|
@@ -158,7 +158,7 @@ Keep badge text to one or two words. Most badges are neutral; save the solid col
 
 ## Keep screens short: info bubbles
 
-Quanta Tracker should look clean and professional, so screens don't carry paragraphs of explanation.
+QuantaTracker should look clean and professional, so screens don't carry paragraphs of explanation.
 - Keep the key fact on screen, as a short heading plus numbers. For example: **Not enough court time** · 19 games needed · 18 court slots · 3 won't fit.
 - Put the *why* and *how to fix it* in an **info bubble**: a small ⓘ button right after the heading. It opens on hover, keyboard focus or tap. In code: `infoTip(text, label)`.
 - One bubble per heading, a few sentences at most.

@@ -1,24 +1,24 @@
 # Camera feed: sending plays from the court cameras
 
-This is where the court cameras plug into Fieldhouse. A play sent here goes into the same scorebook as the scorekeeper screen, so the score, box score, team stats and the **Gamecast court view** all update right away.
+This is where the court cameras plug into QuantaTracker. A play sent here goes into the same scorebook as the scorekeeper screen, so the score, box score, team stats and the **Gamecast court view** all update right away.
 
 > For a physical camera, follow the [Pi installation and court validation guide](court-device.md). The hosted scorebook uses durable event IDs, staff review and a private worker bridge. The browser API below is a separate manual test tool. The demo passwords only work on the static demo. Do not run simulated plays against an official game.
 
 ## Quick start
 
 1. Open a game page signed in as a scorekeeper, for example:
-   `https://fieldhouse.duncany12.workers.dev/?signin=scorekeeper&game=demo-pool-second`
+   `https://quantatracker.com/?signin=scorekeeper&game=demo-pool-second`
 2. Either:
    - click **Camera feed** (top right), paste plays (one JSON object per line) and click **Send plays**, or **Simulate 5 plays**; or
-   - open the browser console and use `Fieldhouse.camera`:
+   - open the browser console and use `QuantaTracker.camera`:
 
 ```js
-Fieldhouse.camera.games()                    // games you can send to: id, teams, time, court, status
-Fieldhouse.camera.roster('demo-pool-second') // jersey numbers and names for both teams
-Fieldhouse.camera.send('demo-pool-second', {
+QuantaTracker.camera.games()                    // games you can send to: id, teams, time, court, status
+QuantaTracker.camera.roster('demo-pool-second') // jersey numbers and names for both teams
+QuantaTracker.camera.send('demo-pool-second', {
   team: 'home', jersey: '12', event: 'shot', points: 3, made: true, x: 70.5, y: 12,
 })                                           // → { ok: true, play: 40, score: '25–20' }
-Fieldhouse.camera.simulate('demo-pool-second', { count: 10, every: 1500 }) // fake camera plays
+QuantaTracker.camera.simulate('demo-pool-second', { count: 10, every: 1500 }) // fake camera plays
 ```
 
 3. Open the **Gamecast** tab on the game page (or add `&section=gamecast` to the link). The newest shot plays out: the ball flies from the spot and goes in or bounces off. **Go deeper → Shot chart** shows every shot.
@@ -61,7 +61,7 @@ Rules the feed applies:
 
 ## Where the code is
 
-- `src/app.js`: the `CAMERA FEED` block (`Fieldhouse.camera`) and the **Camera feed** test panel (`A.cameraTest`).
+- `src/app.js`: the `CAMERA FEED` block (`QuantaTracker.camera`) and the **Camera feed** test panel (`A.cameraTest`).
 - `src/scoring.js`: `spot` and `source` on plays, with validation (`COURT`, `spotFrom`).
 - `src/game-day.js`: `gamecast()`, the Gamecast page. `src/arena.js` draws its court.
 - `data/prototype.json`: the sample games have camera spots on every shot.
