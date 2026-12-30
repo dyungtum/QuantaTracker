@@ -8,7 +8,12 @@ export function serviceFee(price) {
 }
 
 export const ticketAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const codePattern = new RegExp(`^FH-[${ticketAlphabet}]{4}-[${ticketAlphabet}]{4}$`);
+const codePattern = new RegExp(`^(?:QT|FH)-[${ticketAlphabet}]{4}-[${ticketAlphabet}]{4}$`);
+
+export const normCode=value=>{
+  const code=String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  return code.length===10&&/^(?:QT|FH)/.test(code)?code.slice(2):code;
+};
 
 // Decode the exact payload emitted by qrSVG. Never follow links in a QR code.
 export function ticketCode(payload) {
@@ -73,7 +78,7 @@ export function startScanner(modal, onTicket) {
     if (!result) return false;
     const code = ticketCode(result.data);
     if (!code) {
-      status.textContent = 'This isn’t a Quanta Tracker ticket. Try another code.';
+      status.textContent = 'This isn’t a QuantaTracker ticket. Try another code.';
       return true;
     }
     stop();

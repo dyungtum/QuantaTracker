@@ -1,7 +1,7 @@
 // Run in Chromium against the static sample data. Scoring writes stay in the test context.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const base = process.env.FIELDHOUSE_TEST_URL || 'http://127.0.0.1:3000/';
+const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
 
 async function check(browser, width, height) {
   const page = await browser.newPage({
@@ -24,7 +24,7 @@ async function check(browser, width, height) {
   assert.equal(await page.locator('main .pri:visible').count(), 1, 'one main action on Home');
   await page.locator('#nav [data-id=games]').click();
   await page.locator('[data-games=next] .group-live').waitFor();
-  assert.equal(await page.title(), 'Games | Quanta Tracker');
+  assert.equal(await page.title(), 'Games | QuantaTracker');
   await page.locator('[data-act=gamesView][data-id=done]').click();
   assert.match(await page.locator('[data-games=done]').innerText(), /Final/);
   await page.locator('[data-games=done] [data-act=gdOpen]').first().click();
@@ -35,7 +35,7 @@ async function check(browser, width, height) {
   await page.goBack();
   await page.locator('#game-scoreboard').waitFor();
   await openLead();
-  assert.equal(await page.locator('meta[name=fieldhouse-api]').count(), 0, 'Only run against the static demo');
+  assert.equal(await page.locator('meta[name=quantatracker-api]').count(), 0, 'Only run against the static demo');
   const end = Number(await plot.getAttribute('aria-valuemax'));
   assert.ok(end > 2);
   const readout = page.locator('.play-reader');
@@ -88,9 +88,9 @@ async function check(browser, width, height) {
   const chart = page.locator('.player-shots .court-shot:visible');
   assert.ok(await chart.count() > 1);
   await page.locator('.player-shots [data-act=gdReels]').click();
-  await page.locator('dialog.fh-replays').waitFor();
+  await page.locator('dialog.qt-replays').waitFor();
   assert.match(await page.locator('.rp-who').innerText(), /Alex Ellis/i);
-  await page.locator('dialog.fh-replays [data-close]').click();
+  await page.locator('dialog.qt-replays [data-close]').click();
 
   await page.goto(base + '?signin=scorekeeper');
   await page.getByRole('button', {name: 'Keep score'}).click();

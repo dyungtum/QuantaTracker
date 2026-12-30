@@ -1,4 +1,4 @@
-name: Fieldhouse preview links
+name: QuantaTracker preview links
 on:
   pull_request:
     types: [opened, reopened, synchronize, edited, ready_for_review]
@@ -9,7 +9,7 @@ permissions:
   pull-requests: write
   issues: read
 concurrency:
-  group: fieldhouse-review-${{ github.event.number || github.event.issue.number }}
+  group: quantatracker-review-${{ github.event.number || github.event.issue.number }}
   cancel-in-progress: true
 jobs:
   link:

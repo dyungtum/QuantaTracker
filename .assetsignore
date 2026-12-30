@@ -15,3 +15,13 @@ device
 DESIGN.md
 AGENTS.md
 docs
+
+aws
+migrations
+.amplifyignore
+amplify.jsonc
+package.json
+package-lock.json
+site
+.secrets
+amplify.local.json

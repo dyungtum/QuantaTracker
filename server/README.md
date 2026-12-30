@@ -1,4 +1,4 @@
-# Hosted Fieldhouse pilot
+# Hosted QuantaTracker pilot
 
 The server serves the same site as the static demo, with a separate SQLite database. Run one instance per organization and Stripe destination. Each database starts empty. Demo accounts and the `signin` query have no privileges here.
 
@@ -8,8 +8,8 @@ Use Node.js 24.2 or newer and Bash. No npm dependencies are required.
 
 ```bash
 umask 077
-mkdir -p "$HOME/.fieldhouse"
-export FIELDHOUSE_DB="$HOME/.fieldhouse/fieldhouse.sqlite"
+mkdir -p "$HOME/.quantatracker"
+export QUANTATRACKER_DB="$HOME/.quantatracker/quantatracker.sqlite"
 export PUBLIC_ORIGIN="http://127.0.0.1:3000"
 read -r -s -p "Choose a director password (14+ characters) " STAFF_PASSWORD
 export STAFF_PASSWORD

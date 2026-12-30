@@ -2,8 +2,8 @@
 // Run against the static demo, never the hosted API. Everything stays in a throwaway browser profile.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const base = process.env.FIELDHOUSE_TEST_URL || 'http://127.0.0.1:3000/';
-const shots = process.env.FIELDHOUSE_SHOTS;
+const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
+const shots = process.env.QUANTATRACKER_SHOTS;
 const coRec = 'demo-corec-volleyball';
 const usernames = { morgan: 'morgan', sam: 'sam', casey: 'official' };
 
@@ -93,7 +93,7 @@ async function check(browser, width, height, colorScheme) {
   /* ---------- player ---------- */
   await page.goto(new URL('?signin=morgan', base).href);
   await page.locator('[data-campus-home]').waitFor();
-  assert.equal(await page.locator('meta[name=fieldhouse-api]').count(), 0, 'Only run against the static demo');
+  assert.equal(await page.locator('meta[name=quantatracker-api]').count(), 0, 'Only run against the static demo');
   await fits('home');
   await go('leagues');
   await main.locator(`[data-act=newTeam][data-id=${coRec}]`).click();

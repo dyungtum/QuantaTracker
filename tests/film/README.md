@@ -21,7 +21,7 @@ node tests/demo-ui.cjs
 node tests/practice-ui.cjs
 $env:REEL='Rim contact'
 $env:VERTICAL='0'
-node tests/film/render.cjs ../Fieldhouse-Review/rim-contact-landscape.mp4
+node tests/film/render.cjs ../QuantaTracker-Review/rim-contact-landscape.mp4
 ```
 
 Omit the output path for preview frames. Other groups include Made baskets, Three-pointers, Free throws or a player's name. Set VERTICAL to 1 for portrait output. These silent films use the same renderer, title cards and graphics as Save video.

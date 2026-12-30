@@ -98,11 +98,11 @@ export function video(output,{simulation=false}={}){
 
   function brandTag(x,y,k){
     const tag=simulation?'Simulation':'3D reconstruction';
-    const w=78*k+measure('QUANTA TRACKER',38*k)+18*k,extra=measure(tag,20*k,'text')+44*k;
+    const w=78*k+measure('QuantaTracker',38*k)+18*k,extra=measure(tag,20*k,'text')+44*k;
     plate(x,y,w+10*k,54*k,tone.navy,{left:false});
     plate(x+w,y,extra,54*k,simulation?'#fff':'#1d2c48');
     logo(x+14*k,y+15*k,24*k);
-    text('QUANTA TRACKER',x+68*k,y+41*k,38*k);
+    text('QuantaTracker',x+68*k,y+41*k,38*k);
     text(tag,x+w+(extra)/2,y+34*k,20*k,{face:'text',align:'center',fill:simulation?tone.navy:'#fff'});
   }
   const before=()=>{
@@ -178,9 +178,9 @@ export function video(output,{simulation=false}={}){
     }
     ctx.globalAlpha=show;
     logo(x,y-(tall?330:250)*k,60*k);
-    text('QUANTA TRACKER',x+130*k,y-(tall?281:201)*k,58*k);
+    text('QuantaTracker',x+130*k,y-(tall?281:201)*k,58*k);
     if(simulation){
-      const at=x+(130+20)*k+measure('QUANTA TRACKER',58*k),w2=measure('Simulation',24*k,'text')+40*k;
+      const at=x+(130+20)*k+measure('QuantaTracker',58*k),w2=measure('Simulation',24*k,'text')+40*k;
       plate(at,y-(tall?325:245)*k,w2,46*k,'#fff');
       text('Simulation',at+w2/2,y-(tall?293:213)*k,24*k,{face:'text',align:'center',fill:tone.navy});
     }

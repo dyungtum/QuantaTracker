@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs';
 // Outbound only. Never read a recording, open a camera or write the scorebook.
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -20,7 +21,7 @@ export function archive(s){
 }
 
 async function run(){
-  const dir=process.env.FIELDHOUSE_DATA,review=process.env.FIELDHOUSE_REVIEW_DIR;
+  const dir=process.env.QUANTATRACKER_DATA ?? process.env.FIELDHOUSE_DATA,review=process.env.QUANTATRACKER_REVIEW_DIR ?? process.env.FIELDHOUSE_REVIEW_DIR;
   if(!dir||!review)throw Error('Missing court paths');
   const key=(await readFile(join(dir,'profile-writer'),'utf8')).trim();
   if(!/^[a-f0-9]{64}$/.test(key))throw Error('Invalid court key');
@@ -37,7 +38,7 @@ async function run(){
   }
   const {owner}=JSON.parse(await readFile(join(review,'review.json'),'utf8'));
   if(!owner)throw Error('Missing enrolled owner');
-  const db=new DatabaseSync(join(dir,'fieldhouse.sqlite'),{readOnly:true});
+  const db=new DatabaseSync(join(dir,existsSync(join(dir,'quantatracker.sqlite'))?'quantatracker.sqlite':'fieldhouse.sqlite'),{readOnly:true});
   const changed=new Map();
   async function sync(){
     const film=await practiceSession(review,{username:owner});

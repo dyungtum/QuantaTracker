@@ -125,13 +125,13 @@ def straighten(side=900, focal=700):
 
 
 def setup_codes(reader, flat, image):
-    """Read a Fieldhouse setup QR code. Returns the codes and whether any QR code was visible."""
+    """Read a QuantaTracker setup QR code. Returns the codes and whether any QR code was visible."""
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     seen = False
     for view in (cv2.remap(gray, *flat, cv2.INTER_CUBIC), gray):
         found, texts, _, _ = reader.detectAndDecodeMulti(view)
         seen = seen or bool(found)
-        codes = {t for t in texts or () if len(t)==18 and t.startswith('FH') and t.isalnum()}
+        codes = {t for t in texts or () if len(t)==18 and t.startswith(('QT','FH')) and t.isalnum()}
         if codes:
             return codes, True
     return set(), seen

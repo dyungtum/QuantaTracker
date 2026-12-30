@@ -8,7 +8,7 @@ export const demoAccounts = [
   { id: 'demo-official', username: 'official', password: 'official1', role: 'official', workspace: 'im', label: 'Casey Referee' },
 ];
 
-const sessionKey = 'fieldhouse-demo-session';
+const sessionKey = 'quantatracker-demo-session';
 
 // These accounts exercise the UI with fictional data served by GitHub Pages.
 export function readDemoSession() {

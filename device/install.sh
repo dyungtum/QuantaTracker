@@ -6,10 +6,11 @@ cd "$(dirname "$0")/.."
 [[ $(uname -m) == aarch64 && $EUID != 0 ]] || { echo 'Use a non-root arm64 account'; exit 1; }
 host=${1:-$(hostname).local}
 [[ $host =~ ^[a-zA-Z0-9.-]+$ ]] || exit 1
-base=$HOME/.local/share/fieldhouse
+base=$HOME/.local/share/quantatracker
+if [[ ! -d $base && -d $HOME/.local/share/fieldhouse ]]; then base=$HOME/.local/share/fieldhouse; fi
 units=$HOME/.config/systemd/user
 mkdir -p "$base"/{data,ocr,releases} "$units"
-version=${FIELDHOUSE_VERSION:-$(git rev-parse --short HEAD 2>/dev/null || date +%s)}
+version=${QUANTATRACKER_VERSION:-${FIELDHOUSE_VERSION:-$(git rev-parse --short HEAD 2>/dev/null || date +%s)}}
 [[ $version =~ ^[a-zA-Z0-9._-]+$ ]] || exit 1
 release=$(mktemp -d "$base/releases/$version.XXXXXX")
 cp -r server src assets index.html device "$release/"
@@ -41,7 +42,7 @@ cp -r server src assets index.html device "$release/"
 VISION_TOKEN=$(openssl rand -hex 32)
 VISION_DB=$base/data/vision.sqlite
 VISION_MODEL=$base/nano.onnx
-FIELDHOUSE_DB=$base/data/fieldhouse.sqlite
+QUANTATRACKER_DB=$base/data/quantatracker.sqlite
 PUBLIC_ORIGIN=https://$host:8443
 TLS_KEY=$base/data/tls.key
 TLS_CERT=$base/data/tls.pem
@@ -52,12 +53,15 @@ EOF
  openssl x509 -in data/tls.pem -noout -fingerprint -sha256
 )
 loginctl enable-linger "$USER"
-for service in fieldhouse fieldhouse-vision; do
+unit=quantatracker
+if [[ -f "$units/fieldhouse.service" ]]; then unit=fieldhouse; fi
+for service in "$unit" "$unit-vision"; do
+ component=scoreboard
  cmd="$base/node/bin/node server/main.mjs"
- if [[ $service == fieldhouse-vision ]]; then cmd="$base/venv/bin/python -u device/worker.py"; fi
+ if [[ $service == "$unit-vision" ]]; then component=camera; cmd="$base/venv/bin/python -u device/worker.py"; fi
  cat >"$units/$service.service" <<EOF
 [Unit]
-Description=$service
+Description=QuantaTracker court $component
 StartLimitIntervalSec=0
 [Service]
 WorkingDirectory=$base/current
@@ -85,12 +89,12 @@ done
 ln -s "$release" "$base/next-$$"
 mv -Tf "$base/next-$$" "$base/current"
 systemctl --user daemon-reload
-systemctl --user enable fieldhouse.service fieldhouse-vision.service
-systemctl --user restart fieldhouse.service fieldhouse-vision.service
+systemctl --user enable "$unit.service" "$unit-vision.service"
+systemctl --user restart "$unit.service" "$unit-vision.service"
 sleep 4
-systemctl --user is-active fieldhouse fieldhouse-vision
+systemctl --user is-active "$unit" "$unit-vision"
 curl --noproxy '*' --resolve "$host:8443:127.0.0.1" --cacert "$base/data/tls.pem" -fsS "https://$host:8443/" >/dev/null
-echo "Fieldhouse at https://$host:8443/"
+echo "QuantaTracker at https://$host:8443/"
 if [[ $(nmcli -t general permissions 2>/dev/null | grep -c '\(network-control\|modify.system\):yes') != 2 ]]; then
   echo 'To let this unit join a home Wi-Fi from a phone, run once: sudo bash device/wifi.sh'
 fi

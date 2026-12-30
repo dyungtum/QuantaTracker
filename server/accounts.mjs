@@ -85,7 +85,7 @@ export function session(db,req,res,secure,login,remember=false) {
 }
 
 if(import.meta.main){
-  const db=openDatabase(process.env.FIELDHOUSE_DB);
+  const db=openDatabase((process.env.QUANTATRACKER_DB ?? process.env.FIELDHOUSE_DB));
   provision(db,process.argv[2],process.argv[3],process.env.STAFF_PASSWORD);
   db.close();
 }

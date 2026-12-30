@@ -1,5 +1,5 @@
 // The stage: one game as a broadcast scoreboard. Two solid fields in the teams' colors, cut at the slant of the
-// Quanta Tracker mark. Home opens with it and every game page is headed by it.
+// QuantaTracker mark. Home opens with it and every game page is headed by it.
 import { arenaMark, crest, matchColors } from './identity.js';
 const esc = text => String(text ?? '').replace(/[&<>"']/g, letter => `&#${letter.charCodeAt(0)};`);
 
