@@ -5,6 +5,7 @@
 // and later updates are shared.
 import { addRosters, buildImport, isExposureTable, isGrid, missingColumns, nameFromExport, inferColumns, namesHidden, planDates, planFromExposure, planProblem, readTable, rosterFields, scheduleFields, scheduleFromTable, usualLength } from './imports.js';
 import { sampleExposure, sampleSchedule } from './import-samples.js';
+import { calm } from './motion.js';
 
 export const sources = [
   { id: 'exposure', name: 'Exposure Events', hint: 'Upload the schedule it exports.', icon: 'trophy', panel: 'exposurePanel' },
@@ -14,7 +15,7 @@ export const sourceName = source => source?.type === 'file' ? 'your spreadsheet'
 
 export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, today, now, newId, save, toast, message, open, leave, canConnect = true, gameTile, crest }) {
   let root, state = fresh();
-  function fresh(tour = '') { return { step: 'source', type: '', tour, plan: null, details: null, table: null, columns: null, file: '', rosterNote: '', events: null, event: null, sample: false, all: false, busy: '', error: '', field: '' }; }
+  function fresh(tour = '') { return { step: 'source', type: '', tour, plan: null, details: null, table: null, columns: null, file: '', rosterNote: '', given: null, shot: false, nameless: false, done: null, events: null, event: null, sample: false, all: false, busy: '', error: '', field: '' }; }
   // Keys stay in this variable only. Leaving the page or reloading clears them.
   let keys = { key: '', secret: '' };
   const $ = selector => root.querySelector(selector);
@@ -26,22 +27,31 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
     <div class="gd-heading"><h1 tabindex="-1">${title}</h1></div>${lead ? `<p class="muted import-lead">${lead}</p>` : ''}`;
 
   /* The way in looks like game night: the arena, a big headline and a hoop to drop the file into. */
-  const backButton = () => `<button type="button" class="ghost import-back" data-import="back">${icon('right')}${state.step === 'source' || state.tour && state.step === 'setup' ? state.tour ? esc(tour()?.name || 'Tournament') : 'Tournaments' : 'Back'}</button>`;
-  const arena = ({ eyebrow = '', title, lead = '', body = '', side = '', look = '' }) => `<section class="import-stage${look ? ` ${look}` : ''}"><div class="import-stage-words">${backButton()}
+  const backButton = () => `<button type="button" class="ghost import-back" data-import="back">${icon('right')}${['source', 'done'].includes(state.step) || state.tour && state.step === 'setup' ? state.tour ? esc(tour()?.name || 'Tournament') : 'Tournaments' : 'Back'}</button>`;
+  const arena = ({ eyebrow = '', title, lead = '', body = '', side = '', look = '' }) => `<section class="import-stage${look ? ` ${look}` : ''}"><div class="import-stage-words">${backButton()}${trail()}
     ${eyebrow ? `<p class="import-eyebrow">${eyebrow}</p>` : ''}<h1 tabindex="-1">${title}</h1>${lead ? `<p class="import-stage-lead">${lead}</p>` : ''}${body}</div>${side}</section>`;
+  // Where this page sits: add the file, check it, done.
+  const trail = () => {
+    const at = state.step === 'done' ? 3 : state.step === 'review' && (state.nameless || !planProblem(state.plan)) ? 1 : 0;
+    return `<ol class="import-trail" aria-label="Steps">${['Add your file', 'Check it', state.tour ? 'Updated' : 'Imported'].map((name, i) => `<li${i === at ? ' aria-current="step"' : ''}${i < at ? ' class="past"' : ''}>${i < at ? icon('check') : `<i>${i + 1}</i>`}<span>${name}</span></li>`).join('')}</ol>`;
+  };
   const steps = items => `<ol class="import-plays">${items.map(item => `<li><div>${item}</div></li>`).join('')}</ol>`;
   // The buttons to press in the other system, in order. The last one is the one people get wrong.
   const path = (...names) => `<span class="import-path">${names.map((name, i) => i === names.length - 1 ? `<b>${name}</b>` : `<span>${name}</span>`).join(icon('right'))}</span>`;
   const exportPath = () => `${path('Scores', 'Export', 'Default')} ${infoTip('Default lists one game in each row. Full and Condensed are grids, so they can’t be read.', 'Why Default')}`;
-  const hoop = `<svg class="import-hoop" viewBox="0 0 320 236" aria-hidden="true"><defs><radialGradient id="import-ball" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#ffa45c"/><stop offset=".55" stop-color="#e56717"/><stop offset="1" stop-color="#8f3807"/></radialGradient></defs>
+  const hoop = look => `<svg class="import-hoop${look ? ` ${look}` : ''}" viewBox="0 0 320 236" aria-hidden="true"><defs><radialGradient id="import-ball" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#ffa45c"/><stop offset=".55" stop-color="#e56717"/><stop offset="1" stop-color="#8f3807"/></radialGradient></defs>
     <rect class="glass" x="42" y="42" width="236" height="134" rx="8"/><rect class="square" x="118" y="92" width="84" height="62" rx="3"/>
     <path class="rim back" d="M108 172a52 11 0 0 1 104 0"/>
     <g class="ball"><circle cx="160" cy="62" r="39" fill="url(#import-ball)"/><path d="M121 62h78M160 23v78M133 34c17 16 17 40 0 56M187 34c-17 16-17 40 0 56"/></g>
     <path class="net" d="M110 176l14 46M127 181l10 47M144 183l5 48M160 184v48M176 183l-5 48M193 181l-10 47M210 176l-14 46M113 188c30 10 64 10 94 0M118 203c27 9 57 9 84 0M122 217c25 8 51 8 76 0M127 181l22 50M144 183l27 48M176 183l-27 48M193 181l-22 50"/>
     <path class="rim" d="M108 172a52 11 0 0 0 104 0"/></svg>`;
-  const picker = (note, label = 'Drop your file in the hoop') => `<div class="import-drop">${hoop}<b>${state.busy ? esc(state.busy) : `<span class="import-can-drop">${label}</span><span class="import-can-tap">Add your file</span>`}</b>
-        <label class="pri">${icon('plus')}Choose a file<input type="file" class="vh" data-import-file="schedule" accept=".xlsx,.csv,.tsv,.txt"></label>
-        <span>${note}</span>${err('file')}</div>`;
+  // The file someone added stays in view, with what we found in it.
+  const size = bytes => bytes < 1024 ? `${bytes} bytes` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+  const given = () => state.given && `<div class="import-file${state.error && state.field === 'file' ? ' bad' : ''}"><i>${icon('list')}</i><span><b>${esc(state.given.name)}</b><small>${esc(state.busy || state.given.note || size(state.given.size))}</small></span>${state.shot ? icon('check') : ''}</div>`;
+  const picker = (note, label = 'Drop your file in the hoop', next = '') => `<div class="import-drop">${hoop(state.shot ? 'shot' : next ? 'stuck' : '')}
+        ${given() ? `<div role="status">${given()}</div>` : `<b><span class="import-can-drop">${label}</span><span class="import-can-tap">Add your file</span></b>`}${err('file')}${next}
+        ${state.busy || state.shot ? '' : `<label class="${next ? 'btn' : 'pri'}">${icon('plus')}${state.given ? next ? 'Add the new file' : 'Choose another file' : 'Choose a file'}<input type="file" class="vh" data-import-file="schedule" accept=".xlsx,.csv,.tsv,.txt"></label>
+        ${note ? `<span>${note}</span>` : ''}`}</div>`;
   // What an import does, in one picture: their rows on the left become our live game.
   const promise = () => `<div class="import-promise" aria-hidden="true"><div class="import-sheet"><table><tr><th>Time</th><th>Away</th><th>Home</th></tr>${[['8:00', 'Owls', 'Rush'], ['9:00', 'Lightning', 'Summit'], ['10:00', 'Bears', 'Hawks'], ['11:00', 'Rush', 'Heat']].map((row, i) => `<tr${i === 1 ? ' class="on"' : ''}>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</table></div>
     <ul class="tiles">${gameTile({ home: 'demo-lightning', away: 'demo-select', live: true, first: { id: 'demo-lightning', name: 'Lakeside Lightning', score: 22 }, second: { id: 'demo-select', name: 'Summit Select', score: 20 }, top: '<span class="live-dot"></span><b>Live Q2</b>', lines: ['Court 1'] })}</ul></div>`;
@@ -70,38 +80,48 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
         <div class="row"><button class="pri"${state.busy ? ' disabled' : ''}>${state.busy ? esc(state.busy) : state.tour && tour()?.source?.event ? 'Get the latest schedule' : 'Find my tournaments'}</button></div></form></details>` : ''}</div>`,
 
     reviewPanel: () => {
-      const { plan, details } = state, problem = planProblem(plan), missing = state.table ? missingColumns(state.columns) : [];
+      const { plan, details } = state, problem = planProblem(state.nameless ? { ...plan, hidden: 0 } : plan), missing = state.table ? missingColumns(state.columns) : [];
       if (missing.length) return askColumns(missing);
       if (problem) return stopped(plan, problem);
       const result = preview(), dates = planDates(plan), games = [...plan.games].sort((a, b) => (a.when || a.date).localeCompare(b.when || b.date)), shown = state.all ? games : games.slice(0, 4);
       const count = (number, word) => `<div><dt>${number === 1 ? word : `${word}s`}</dt><dd>${number}</dd></div>`;
       const bracket = plan.games.filter(game => game.bracket).length, players = plan.teams.reduce((sum, team) => sum + (team.roster?.length || 0), 0);
       const days = dates.length > 1 ? `${dayName(dates[0])} to ${dayName(dates.at(-1))}` : dayName(dates[0]);
-      return `<section class="import-stage import-band"><div class="import-stage-words">${backButton()}<p class="import-eyebrow">${state.tour ? 'Ready to update' : 'Does this look right?'}</p>
-          <h1 tabindex="-1" data-band-name>${esc(details.name || 'Your tournament')}</h1><p class="import-stage-lead">${esc(days)} · ${esc(state.sample ? 'Sample data' : `From ${sourceName(sourceDetails())}`)}</p></div>
-          <dl>${count(plan.games.length, 'Game')}${count(plan.teams.length, 'Team')}${count(plan.divisions.length, 'Division')}${players ? count(players, 'Player') : ''}</dl></section>
+      return `<section class="import-stage import-band"><div class="import-stage-words">${backButton()}${trail()}<p class="import-eyebrow">${state.tour ? 'Ready to update' : 'Does this look right?'}</p>
+          <h1 tabindex="-1" data-band-name>${esc(details.name || 'Your tournament')}</h1><p class="import-stage-lead">${esc(days)} · ${esc(state.sample ? 'Sample data' : state.file || `From ${sourceName(sourceDetails())}`)}</p></div>
+          <dl>${count(plan.games.length, 'Game')}${plan.teams.length ? count(plan.teams.length, 'Team') : ''}${count(plan.divisions.length, 'Division')}${players ? count(players, 'Player') : ''}</dl></section>
       <div class="import-review">
         <div class="import-side">
           <form class="card import-card" data-import-form="save"><label class="field">Tournament name<input data-detail="name" maxlength="80" value="${esc(details.name)}"${invalid('name')}>${err('name')}</label>
             <div class="import-details"><label class="field">City<input data-detail="city" maxlength="60" value="${esc(details.city)}" placeholder="Optional"></label>
             <label class="field">Minutes per game<input data-detail="gameLen" type="number" min="10" max="240" value="${esc(details.gameLen)}"${invalid('gameLen')}>${err('gameLen')}</label></div>
             ${err('save')}<button class="pri"${state.busy ? ' disabled' : ''}>${state.busy ? esc(state.busy) : state.tour ? 'Update tournament' : 'Import tournament'}</button></form>
-          ${state.table ? `<section class="card import-card import-roster"><div><h2>Player names</h2><p class="muted">${esc(state.rosterNote || 'Optional. Add a file with team, player and jersey number.')}</p></div>
+          ${state.table && plan.teams.length ? `<section class="card import-card import-roster"><div><h2>Player names</h2><p class="muted">${esc(state.rosterNote || 'Optional. Add a file with team, player and jersey number.')}</p></div>
             <label class="btn">${icon('plus')}${state.rosterNote ? 'Choose another file' : 'Add rosters'}<input type="file" class="vh" data-import-file="roster" accept=".xlsx,.csv,.tsv,.txt"></label>${err('roster')}</section>` : ''}
         </div>
         <div class="import-main">
           ${state.tour ? changes(result.summary) : ''}
-          ${plan.issues.map(issue => `<p class="warn">${esc(issue)}</p>`).join('')}
+          ${state.nameless ? '<p class="warn">The team names are still hidden, so every game says TBD. They fill in when you update with a new export.</p>' : ''}${plan.issues.map(issue => `<p class="warn">${esc(issue)}</p>`).join('')}
           <section><header class="block-head"><h2>${state.all || games.length <= 4 ? 'Games' : 'First games'}</h2>${games.length > 4 ? `<button type="button" class="ghost" data-import="allGames" aria-expanded="${state.all}">${state.all ? 'Show fewer' : `Show all ${games.length}`}</button>` : ''}</header>
             <ul class="tiles">${shown.map(game => tile(plan, game)).join('')}</ul>
             ${bracket ? `<p class="muted">${plural(bracket, 'bracket game')} included. Teams that aren’t known yet fill in when you update.</p>` : ''}</section>
-          <section><header class="block-head"><h2>Teams</h2></header><div class="card import-teams">${plan.divisions.map(division => {
+          ${plan.teams.length ? `<section><header class="block-head"><h2>Teams</h2></header><div class="card import-teams">${plan.divisions.map(division => {
             const teams = plan.teams.filter(team => team.division === division.key).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
             const list = `<ul>${teams.map(team => `<li>${crest(team.key, team.name)}<span>${esc(team.name)}</span></li>`).join('')}</ul>`, name = `${esc(division.name)} <small>${plural(teams.length, 'team')}</small>`;
-            return plan.teams.length > 24 ? `<details class="division-${esc(division.key)}" data-keep-open><summary>${name}</summary>${list}</details>` : `<div><h3>${name}</h3>${list}</div>`; }).join('')}</div></section>
+            return plan.teams.length > 24 ? `<details class="division-${esc(division.key)}" data-keep-open><summary>${name}</summary>${list}</details>` : `<div><h3>${name}</h3>${list}</div>`; }).join('')}</div></section>` : ''}
           ${state.table && !isExposureTable(state.table) ? `<details class="import-fix" data-keep-open><summary>Something look wrong?</summary><p class="muted">Check which column in your file each one comes from.</p>${mapper(scheduleFields)}</details>` : ''}
         </div>
       </div>`;
+    },
+
+    // After an import: it worked, here it is, and here's what comes next.
+    donePanel: () => {
+      const { plan, details, done } = state, games = [...plan.games].sort((a, b) => (a.when || a.date).localeCompare(b.when || b.date));
+      return arena({ look: 'finished', eyebrow: 'You’re all set', title: `${esc(details.name)} is in`, lead: esc([plural(plan.games.length, 'game'), plan.teams.length && plural(plan.teams.length, 'team')].filter(Boolean).join(' and ') + (plan.teams.length ? ', ready for scores and stats.' : ' on the schedule. The team names come next.')),
+        body: `<button type="button" class="pri import-open" data-import="open" data-id="${esc(done)}">Open tournament${icon('right')}</button>
+          <h2 class="import-next">What’s next</h2>${steps([...(plan.teams.length ? [] : ['<b>Fill in the team names</b>Export again after you apply credits, then choose Update schedule.']),
+            '<b>On game day, open a game</b>Score it there, and the stats build as you go.', ...(plan.teams.length ? ['<b>If the schedule changes</b>Export it again and choose Update schedule. Games move, and your scores stay.'] : [])])}`,
+        side: `<ul class="tiles import-ready">${games.slice(0, 3).map(game => tile(plan, game)).join('')}</ul>` });
     },
   };
   // One real value from the file says more than a heading: "Host (Lake Hawks)".
@@ -111,11 +131,11 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
   const askColumns = missing => arena({ title: 'One quick question', lead: `We read the rest of your file. Which column has ${esc(missing.length > 1 ? 'these' : `the ${missing[0].toLowerCase()}`)}?`, side: `<section class="card import-card">${mapper(scheduleFields.filter(field => missing.includes(field.label)))}</section>` });
   // A file that can't be used yet: what we did get, what to do, and the place to add the next one.
   function stopped(plan, problem) {
-    if (!namesHidden(plan)) return `${arena({ title: 'This file needs another look', lead: `<span role="alert">${esc(problem)}</span>`, side: picker('Excel or CSV', 'Drop another file in') })}
+    if (!namesHidden(plan)) return `${arena({ title: 'This file needs another look', lead: `<span role="alert">${esc(problem)}</span>`, side: picker('Excel or CSV') })}
       ${state.table && !plan.games.length ? `<div class="import-more"><details class="card import-fix" data-keep-open open><summary>Match the columns yourself</summary>${mapper(scheduleFields)}</details></div>` : ''}`;
     const games = [...plan.games].sort((a, b) => (a.when || a.date).localeCompare(b.when || b.date));
-    return `${arena({ eyebrow: `${plural(plan.games.length, 'game')} found`, title: 'So close. The team names are hidden.', side: picker('The new Default export', 'Drop the new file in'), body: steps([
-        '<b>Apply a credit to each team</b>Exposure Events hides a team’s name until you do.', `<b>Export it again</b>${exportPath()}`, '<b>Drop it in</b>The names fill in right here.']) })}
+    return `${arena({ eyebrow: `${plural(plan.games.length, 'game')} found`, title: 'So close. The team names are hidden.', side: picker('', '', '<button type="button" class="pri" data-import="nameless">Continue without names</button><span>They fill in when you update.</span>'), lead: 'Bring the games in now and add the names later. Or get the names first:', body: steps([
+        '<b>Apply a credit to each team</b>Exposure Events hides a team’s name until you do.', `<b>Export it again</b>${exportPath()}`, '<b>Add the new file</b>The names fill in right here.']) })}
       <section class="import-found"><header class="block-head"><h2>What we already have</h2></header><ul class="tiles">${games.slice(0, 6).map(game => tile(plan, { ...game, homeText: 'Name hidden', awayText: 'Name hidden' }, 'nameless')).join('')}</ul>
         ${games.length > 6 ? `<p class="muted">And ${plural(games.length - 6, 'more game')}.</p>` : ''}</section>`;
   }
@@ -135,7 +155,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
 
   function draw(focus) {
     if (!root?.isConnected) return;
-    const panel = state.step === 'source' ? 'sourcePanel' : state.step === 'review' ? 'reviewPanel' : sources.find(source => source.id === state.type).panel;
+    const panel = state.step === 'source' ? 'sourcePanel' : state.step === 'done' ? 'donePanel' : state.step === 'review' ? 'reviewPanel' : sources.find(source => source.id === state.type).panel;
     const opened = [...root.querySelectorAll('details[open]')].map(item => item.className);
     root.innerHTML = panels[panel]();
     for (const item of root.querySelectorAll('details')) if (opened.includes(item.className)) item.open = true;
@@ -155,14 +175,26 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
     table = inferColumns(table, today());
     const plan = scheduleFromTable(table, table.columns, today());
     if (isExposureTable(table)) plan.name = nameFromExport(file);
-    review(plan, { table, columns: { ...table.columns }, file, rosterNote: '', rosters: null, all: false, ...(state.tour ? {} : { details: { name: plan.name, city: plan.city, gameLen: usualLength(plan) } }) });
+    return Object.assign(() => review(plan, { nameless: false, table, columns: { ...table.columns }, file, rosterNote: '', rosters: null, all: false, ...(state.tour ? {} : { details: { name: plan.name, city: plan.city, gameLen: usualLength(plan) } }) }), { plan });
   }
   async function chooseFile(kind, file) {
     if (!file) return;
     try {
       if (kind === 'schedule') {
-        state.busy = 'Reading…'; draw();
-        useTable(await readTable(file), file.name);
+        const mine = state;
+        Object.assign(state, { given: { name: file.name, size: file.size }, busy: 'Reading…', error: '', field: '' }); draw();
+        const show = useTable(await readTable(file), file.name);
+        if (state !== mine) return;
+        const { plan } = show, good = !planProblem(plan);
+        state.given.note = `${plural(plan.games.length, 'game')}${namesHidden(plan) ? ', names hidden' : ' found'}`;
+        // Nothing but net. A file that needs more work goes straight to what's missing.
+        if (good && !calm()) {
+          Object.assign(state, { busy: '', shot: true }); draw();
+          await new Promise(done => setTimeout(done, 1000));
+          if (state !== mine || !state.shot) return;
+        }
+        state.shot = false;
+        show();
         return;
       }
       const table = await readTable(file, rosterFields);
@@ -221,9 +253,9 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
         result = buildImport(plan, { tour: target, records, details, source, sport, now: now(), newId });
         return { ...extra, ...result.changes };
       });
-      reset();
-      open(result.id);
-      toast(target ? 'Tournament updated.' : 'Tournament imported.');
+      if (target) { reset(); open(result.id); return toast('Tournament updated.'); }
+      keys = { key: '', secret: '' };
+      go('done', { done: result.id });
     } catch (error) {
       const text = message(error);
       fail('save', !state.tour && /already booked/.test(text) ? `${text} If you’ve already imported this tournament, open it and choose Update schedule.` : text);
@@ -232,7 +264,8 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
   function reset(tournament = '') { state = fresh(tournament); keys = { key: '', secret: '' }; }
 
   function back() {
-    if (state.step === 'review') return go('setup', { plan: null, details: null, table: null, rosters: null, rosterNote: '', events: state.type === 'exposure' ? state.events : null, sample: false });
+    if (state.step === 'review' && state.nameless) return go('review', { nameless: false });
+    if (state.step === 'review') return go('setup', { given: null, plan: null, details: null, table: null, rosters: null, rosterNote: '', events: state.type === 'exposure' ? state.events : null, sample: false });
     if (state.step === 'setup' && state.events) return go('setup', { events: null });
     if (state.step === 'setup' && !state.tour) { keys = { key: '', secret: '' }; return go('source', { type: '' }); }
     const from = state.tour;
@@ -255,13 +288,15 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       if (action === 'back') back();
       if (action === 'allGames') { state.all = !state.all; draw('[data-import=allGames]'); }
       if (action === 'source') go('setup', { type: id });
+      if (action === 'nameless') go('review', { nameless: true });
+      if (action === 'open') { reset(); open(id); }
       if (action === 'event') getEvent(+id);
       if (action === 'sampleFile') download();
       if (action === 'sampleEvent') { Object.assign(state, { event: 0, sample: true }); review(planFromExposure(sampleExposure(today()))); }
       if (action === 'paste') {
         const text = $('[data-import-paste]').value;
         if (!text.trim()) return fail('paste', 'Paste your schedule first.');
-        readTable(new Blob([text])).then(table => useTable(table, 'Pasted schedule')).catch(error => fail('paste', error));
+        readTable(new Blob([text])).then(table => useTable(table, 'Pasted schedule')()).catch(error => fail('paste', error));
       }
     });
     node.addEventListener('change', event => {

@@ -178,10 +178,19 @@ test('Exposure Events: signed requests, every page, and nothing private passed o
   assert.deepEqual(plan.teams.map(team => [team.name, team.pool, team.roster]), [['Hawks', 'A', [{ key: '100', num: '12', name: 'Alex Ellis' }]], ['Bulls', 'A', [{ key: '200', num: '12', name: 'Alex Ellis' }]]]);
   assert.deepEqual(plan.games.slice(0, 3).map(game => [game.key, game.when, game.hs, game.bracket, game.homeText]), [['64', '2027-01-09T09:00', 58, false, ''], ['65', '2027-01-09T09:00', null, false, ''], ['66', '2027-01-09T09:00', null, true, 'Winner Game 1']]);
 });
+test('keys are signed the way Exposure’s guide shows', async () => {
+  const { createHmac: sign } = await import('../server/hmac.mjs');
+  assert.equal(await sign('m9E9pk999m9LyZ99JFNgCVb3gz8Ixojy', '999A99HE0TR297&GET&2012-09-27T20:33:55.3564453Z&/API/V1/EVENTS'), '4IyM4Cn6ZYDalubdz7SxJb0E4355KZBzQpJWieBlLns=');
+});
 test('Exposure Events: wrong keys and outages say what to do', async () => {
   const send = exposureSite();
   await assert.rejects(exposure({ ...keys, secret: 'wrongkey', action: 'events' }, { send }), { status: 400, message: /didn’t accept/ });
   await assert.rejects(exposure({ key: '', secret: '', action: 'events' }, { send }), { status: 400 });
+  const says = (status, body) => assert.rejects.bind(null, exposure({ ...keys, action: 'events' }, { send: async () => new Response(body, { status }) }));
+  const fault = (Code, Message) => JSON.stringify({ Errors: [{ Code, Message }] });
+  await says(403, fault(6, 'Permission denied.'))(/turn on API access.*“Permission denied\.”/);
+  await says(200, fault(2, 'Authentication Header is invalid.'))(/didn’t accept.*“Authentication Header is invalid\.”/);
+  await says(403, '<html>')({ status: 502, message: /before checking the keys/ });
   await assert.rejects(exposure({ ...keys, action: 'event', event: '30/../x' }, { send }), /Choose/);
   await assert.rejects(exposure({ ...keys, action: 'events' }, { send: async () => { throw Error('down'); } }), { status: 502 });
   await assert.rejects(exposure({ ...keys, action: 'events' }, { send: async () => new Response('<html>') }), { status: 502 });
