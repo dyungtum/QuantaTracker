@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { addRosters, buildImport, findTable, isPlaceholder, missingColumns, parseDelimited, planFromExposure, planProblem, readDate, readTable, readTime, rosterFields, scheduleFromTable, usualLength } from '../src/imports.js';
+import { inferColumns, isExposureTable, isGrid, nameFromExport } from '../src/imports.js';
 import { sampleExposure, sampleSchedule } from '../src/import-samples.js';
 import { exposure } from '../server/exposure.mjs';
 import worker from '../server/profile-worker.mjs';
@@ -40,6 +41,47 @@ test('other layouts work: tabs, one matchup column, days on their own line, repe
   const twice = read('Game,Date,Time,Division,Home,Away\n1,1/9/2027,9:00,14U,A Team,B Team\n1,1/9/2027,9:00,16U,A Team,B Team\n');
   assert.deepEqual(twice.games.map(game => game.key), ['14u#1', '16u#1']);
   assert.equal(twice.teams.length, 4);
+});
+// The three files a director gets from Exposure Events, Scores → Export. Real layout, made-up teams.
+const exported = (names, change = text => text) => change(['GameId,Type,Date,Time,Location,Division,Away,Home,AwayScore,HomeScore,StreamingType,StreamingUrl,Label,Status,Note',
+  ...[['44481152', 'Pool A', '8:00 AM', 'The High School (1)', '16U', 0, 1], ['44481155', 'Pool A', '8:00 AM', 'The Middle School (Main)', '17U', 3, 4], ['44481153', 'Pool A', '9:00 AM', 'The High School (1)', '16U', 1, 2]]
+    .map(([id, type, time, place, division, away, home]) => [id, type, '1/9/2027', time, place, division, names[away], names[home], '', '', '', '', '', '', ''].map(cell => `"${cell}"`).join(','))].join('\r\n') + '\r\n');
+const five = ['Lake Hawks', 'Minneapolis Lakers Elite 16U Black', 'Bay Bears', 'Owls', 'Rush'];
+test('Exposure’s Default export imports as it is', () => {
+  const text = exported(five), table = findTable(parseDelimited(text)), plan = read(text);
+  assert.ok(isExposureTable(table) && !isGrid(table));
+  assert.deepEqual(plan.issues, []);
+  assert.equal(planProblem(plan), '');
+  assert.deepEqual(plan.games.map(game => [game.key, game.when, game.venue, game.court, game.bracket]), [['44481152', '2027-01-09T08:00', 'The High School', 'Court 1', false],
+    ['44481155', '2027-01-09T08:00', 'The Middle School', 'Main', false], ['44481153', '2027-01-09T09:00', 'The High School', 'Court 1', false]]);
+  assert.deepEqual(plan.teams.map(team => [team.name, team.pool]), [[five[1], 'A'], [five[0], 'A'], ['Rush', 'A'], ['Owls', 'A'], ['Bay Bears', 'A']]);
+  assert.equal(plan.teams.find(team => team.key === plan.games[0].home).name, five[1], 'the second team is home');
+  const scored = read(exported(five, text => text.replace('"Lake Hawks","Minneapolis Lakers Elite 16U Black","",""', '"Lake Hawks","Minneapolis Lakers Elite 16U Black","41","38"')));
+  assert.deepEqual([scored.games[0].as, scored.games[0].hs], [41, 38]);
+  // Exported again after a game moved: the same game, not a second one.
+  const first = build(plan), records = apply({}, first.changes);
+  const again = build(read(exported(five, text => text.replace('"9:00 AM","The High School (1)"', '"2:00 PM","The Middle School (Main)"'))), records, first.id);
+  assert.deepEqual([again.summary.moved, again.summary.added, again.summary.same], [1, 0, 2]);
+});
+test('Exposure hides a team’s name until its credit is applied', () => {
+  const hidden = '(Apply Credit)', none = read(exported(Array(5).fill(hidden)));
+  assert.equal(none.teams.length, 0);
+  assert.match(planProblem(none), /hid the team names/);
+  const some = read(exported([five[0], hidden, ...five.slice(2)]));
+  assert.equal(planProblem(some), '');
+  assert.match(some.issues.join(' '), /2 games are missing a team name/);
+  assert.deepEqual([some.games[0].home, some.games[0].homeText, some.games[0].bracket], [null, 'TBD', false]);
+  // The name fills in on the next export.
+  const first = build(some), records = apply({}, first.changes), next = build(read(exported(five)), records, first.id);
+  assert.deepEqual([next.summary.added, next.summary.removed], [0, 0]);
+  assert.ok(Object.values(apply(records, next.changes).games).every(game => game.home && game.away));
+});
+test('Exposure’s grids are recognized, and its file name gives the tournament’s name', () => {
+  const full = 'Test Tournament\n"","The High School","The Middle School"\n"","1","1"\n"","1/9/2027",""\n"8:00 AM","Hawks\nvs.\nBears\n16U - Pool A","Owls\nvs.\nRush\n17U - Pool A"\n';
+  const condensed = 'Test Tournament\n"","The High School","The Middle School"\n"","1","1"\n"","1/9/2027",""\n"8:00 AM","A1 vs. A2\n16U","A1 vs. A2\n17U"\n';
+  for (const text of [full, condensed]) assert.ok(isGrid(findTable(parseDelimited(text))));
+  assert.ok(!isGrid(findTable(parseDelimited(sampleSchedule(today)))));
+  for (const [file, want] of [['test-tournament-game.csv', 'Test Tournament'], ['15th-annual-run-n-slam-game (1).csv', '15th Annual Run N Slam'], ['test-tournament-games_1.csv', 'Test Tournament'], ['schedule.csv', '']]) assert.equal(nameFromExport(file), want);
 });
 test('missing columns, long seasons and likely typos are pointed out', () => {
   assert.deepEqual(missingColumns(findTable(parseDelimited('Day,Host,Guest\n1/9,A,B')).columns), ['Home team']);
@@ -158,4 +200,16 @@ test('the hosted server connects only for a signed-in organizer', async t => {
   t.after(() => { server.close(); server.closeAllConnections(); db.close(); });
   const response = await fetch(`http://127.0.0.1:${server.address().port}/connect/exposure`, { method: 'POST', headers: { 'content-type': 'application/json', origin: env.PUBLIC_ORIGIN }, body: JSON.stringify({ ...keys, action: 'events' }) });
   assert.ok([401, 403].includes(response.status), String(response.status));
+});
+test('columns are worked out from what is in them when the headings don’t say', () => {
+  const infer = text => inferColumns(findTable(parseDelimited(text)), today), named = table => Object.fromEntries(Object.entries(table.columns).map(([id, i]) => [id, table.headings[i]]));
+  assert.deepEqual(named(infer('Played on,Tip-time,Lvl,Squad X,Squad Y,Where at\n1/9/2027,9:00 AM,14U,Hawks,Bears,Main\n1/9/2027,10:00 AM,14U,Bears,Owls,Main\n1/9/2027,11:00 AM,14U,Owls,Hawks,East\n')),
+    { date: 'Played on', time: 'Tip-time', division: 'Lvl', home: 'Squad X', away: 'Squad Y' });
+  assert.equal(named(infer('Day,Contest\n1/9/2027,Hawks vs Bears\n1/9/2027,Owls vs. Rush\n')).matchup, 'Contest');
+  // No headings at all: the first row is a game, not a heading.
+  const bare = infer('1/9/2027,9:00 AM,Hawks,Bears\n1/9/2027,10:00 AM,Bears,Owls\n1/9/2027,11:00 AM,Owls,Hawks\n'), plan = scheduleFromTable(bare, bare.columns, today);
+  assert.equal(plan.games.length, 3);
+  assert.deepEqual(plan.issues, []);
+  // Two columns that share nothing aren't guessed to be teams.
+  assert.deepEqual(missingColumns(infer('Date,Coach,Snack\n1/9/2027,Ann,Chips\n1/9/2027,Ben,Fruit\n').columns), ['Home team', 'Away team']);
 });

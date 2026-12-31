@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `quantatracker-shell:${scope.pathname}:`;
-const cacheName = `${cachePrefix}39`;
+const cacheName = `${cachePrefix}42`;
 const shell = [
   'src/player-profile.js',
   './',

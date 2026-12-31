@@ -1356,7 +1356,7 @@ const quick=quickPlay({hosted,unit:!!document.querySelector('meta[name=quantatra
   navigate:()=>{if(tab==='play')gameRoute('',{push:true,view:currentView()})}});
 
 // Tournaments that live in another system. QuantaTracker copies the schedule and adds the scores and stats.
-const importer=importPage({S,esc,icon,infoTip:(...args)=>infoTip(...args),goIcon:()=>goIcon(),dayName:day=>dayName(day),clock:time=>hm(time),today,now:()=>nowS(),newId:()=>rid(),toast,message:error=>errMsg(error),
+const importer=importPage({S,canConnect:!cloud.available,gameTile:(...args)=>gameTile(...args),crest,esc,icon,infoTip:(...args)=>infoTip(...args),goIcon:()=>goIcon(),dayName:day=>dayName(day),clock:time=>hm(time),today,now:()=>nowS(),newId:()=>rid(),toast,message:error=>errMsg(error),
   save:build=>store.editCollections(['tours','leagues','teams','games','sports'],records=>{
     const known=Object.values(records.sports).find(item=>/^basketball$/i.test(item.name)&&!item.sample)?.id,sport=known||rid();
     return build(records,sport,known?{}:{sports:{[sport]:{name:'Basketball',minRoster:5,maxRoster:15,minToPlay:5,ejectionGames:1,allowTies:false}}});
@@ -6494,7 +6494,7 @@ V.seasonUpload=()=>{
       <details data-keep-open class="import-paste"><summary>Paste it instead</summary><label class="field">Copy the cells in your spreadsheet, headings too, then paste them here<textarea rows="6" id="season-paste" spellcheck="false"></textarea></label>
         <button type="button" class="btn" data-act="seasonPaste">Use this schedule</button></details></section></div>`;
   const {found,add,change,same,covered}=seasonPlan(),missing=seasonFile.table?missingSeasonColumns(seasonFile.columns):[],games=[...add.map(game=>[game,'New']),...change.map(game=>[game,'Updated'])].sort(([a],[b])=>byWhen(a,b)),many=add.length&&change.length;
-  const columns=seasonFile.table?`<details class="card import-columns" data-keep-open${missing.length||!found.games.length?' open':''}><summary>Columns</summary>${missing.length?`<p class="field-err" role="alert">Choose the column for ${andList(missing)}.</p>`:''}
+  const columns=seasonFile.table?`<details class="card import-columns" data-keep-open${missing.length||!found.games.length?' open':''}><summary>${missing.length?'Columns':'Something look wrong?'}</summary>${missing.length?`<p class="field-err" role="alert">Choose the column for ${andList(missing)}.</p>`:''}
     <div class="import-map">${seasonFields.map(field=>`<label class="field">${esc(field.label)}<select data-ctl="seasonColumn" data-id="${field.id}"><option value="">Not in this file</option>${seasonFile.table.headings.map((name,i)=>`<option value="${i}"${seasonFile.columns[field.id]===i?' selected':''}>${esc(name)}</option>`).join('')}</select></label>`).join('')}</div></details>`:'';
   const who=found.teams.length?`<label class="field card season-us">Which team is yours?<select data-ctl="seasonUs"><option value="">Choose your team</option>${found.teams.map(name=>`<option${name===found.us?' selected':''}>${esc(name)}</option>`).join('')}</select></label>`:'';
   const left=[same.length?`${plural(same.length,'game')} already on your schedule.`:'',covered.length?`${plural(covered.length,'game')} already in a QuantaTracker tournament.`:''].filter(Boolean).join(' ');
