@@ -1064,3 +1064,51 @@ main:has(> .import-page > .import-stage) { padding-top: 0; }
 .invite-dialog .field { margin: 14px 0; }
 .invite-more { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 0 -12px; }
 @media (max-width: 680px) { .join-body { padding: 18px 16px 22px; } .join-body > .pri, .join-page form .pri { width: 100%; } }
+
+/* ---------- Moving a game on the schedule: src/schedule-grid.js ---------- */
+.tour-panel .schedule-draft + .schedule-courts { margin-top: 16px; }
+.unplaced-games li[data-id] { user-select: none; }
+@media (hover: hover) and (pointer: fine) { .unplaced-games li[data-id], .cb-g[data-act="tGame"] { cursor: grab; } }
+.moving-game, .moving-game .cb-g, .moving-game .spot-bar { user-select: none; }
+.moving-game:has(.spot-ghost) * { cursor: grabbing !important; }
+.spot {
+  position: absolute; z-index: 0; left: 3px; right: 3px; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 0; padding: 3px 9px; overflow: hidden;
+  border: 1.5px dashed var(--spot); border-radius: 9px; background: color-mix(in srgb,var(--spot) 11%,var(--card)); color: var(--ink); font: 500 13px/16px var(--sans); text-align: left; cursor: pointer;
+}
+.spot.fits { --spot: var(--ok); }
+.spot.tight { --spot: var(--warn); }
+.spot b { display: flex; align-items: center; gap: 5px; font: 600 14px/18px var(--sans); }
+.spot b .ui-icon { width: 15px; height: 15px; color: var(--spot); }
+.spot em { color: var(--warn); font-style: normal; }
+.spot i { margin-left: auto; padding: 0 7px; border-radius: 6px; background: var(--ok); color: var(--card); font: 600 13px/20px var(--sans); }
+.spot span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--mut); }
+.spot.best { border-style: solid; border-width: 2px; }
+.spot.shut { --spot: var(--line); border-style: solid; border-width: 1px; background: repeating-linear-gradient(-45deg,transparent 0 7px,color-mix(in srgb,var(--mut) 13%,transparent) 7px 9px); color: var(--mut); cursor: not-allowed; }
+.spot:is(.over,:focus-visible) { background: color-mix(in srgb,var(--spot) 26%,var(--card)); border-style: solid; }
+.spot.shut.over { background: color-mix(in srgb,var(--bad) 12%,var(--card)); border-color: var(--bad); color: var(--ink); }
+.moving-game .cb-g { opacity: .62; }
+.moving-game .cb-g.shares-team { opacity: 1; outline: 2px solid var(--ink); outline-offset: -1px; }
+.moving-game .cb-g.moving { opacity: .4; outline: 0; border-style: dashed; }
+.moving-game .cb-g.over { z-index: 2; opacity: 1; outline: 3px solid var(--ok); outline-offset: -1px; }
+.moving-game .cb-g.swap-tight.over { outline-color: var(--warn); }
+.moving-game .cb-g.swap-shut.over { outline-color: var(--bad); }
+.cb-g.spot-ghost, li.spot-ghost {
+  position: fixed; z-index: 90; inset: 0 auto auto 0; margin: 0; overflow: hidden; border: 1px solid var(--line); border-left: 5px solid var(--dc); border-radius: 9px; background: var(--card); color: var(--ink);
+  list-style: none; opacity: 1; box-shadow: 0 18px 44px rgba(8,16,32,.34); pointer-events: none;
+}
+li.spot-ghost { padding: 8px 12px; } li.spot-ghost .btn { display: none; }
+.spot-ghost.lifted { rotate: 1.5deg; scale: 1.02; }
+.spot-bar {
+  position: fixed; z-index: 80; left: 50%; bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 18px; width: min(640px,calc(100vw - 24px)); padding: 12px 14px 12px 20px; translate: -50% 0;
+  border-radius: 14px; background: var(--stadium); color: white; box-shadow: 0 18px 44px rgba(8,16,32,.4);
+}
+.moving-game:has(.spot-ghost) .spot-bar { pointer-events: none; }
+.spot-bar div { min-width: 0; }
+.spot-bar b { display: block; overflow: hidden; font: 600 15px/1.35 var(--sans); text-overflow: ellipsis; white-space: nowrap; }
+.spot-bar span { display: block; min-height: 20px; color: #c9d4e6; font-size: 14px; line-height: 20px; }
+.spot-bar span.fits::before, .spot-bar span.tight::before, .spot-bar span.shut::before { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: #45c983; content: ''; }
+.spot-bar span.tight::before { background: #ffc773; }
+.spot-bar span.shut::before { background: #ff7b85; }
+.spot-bar .btn { flex: none; border-color: rgba(255,255,255,.4); background: transparent; color: white; }
+@media (max-width: 680px) { .spot-bar { bottom: calc(72px + env(safe-area-inset-bottom)); } }
+.moving-game #toast { visibility: hidden; }

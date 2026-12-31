@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `quantatracker-shell:${scope.pathname}:`;
-const cacheName = `${cachePrefix}48`;
+const cacheName = `${cachePrefix}49`;
 const shell = [
   'src/player-profile.js',
   './',
@@ -13,7 +13,7 @@ const shell = [
   'src/court.js', 'src/gamecast.js', 'src/live-tracker.js',
   'src/replays.js', 'src/replay-track.js', 'src/replay-video.js', 'src/replay-scene.js', 'src/replay-motion.js', 'src/three.js',
   'assets/gamecast.css', 'assets/live-tracker.css', 'assets/replays.css',
-  'src/tournament-stats.js', 'src/following.js', 'src/player-page.js', 'src/rosters.js', 'src/season.js', 'src/cloud.js', 'src/player-season.js', 'src/shot-map.js', 'src/logo.js', 'src/import-page.js', 'src/import-samples.js', 'src/imports.js', 'src/workbook.js', 'src/tickets.js', 'assets/vendor/jsQR.js',
+  'src/tournament-stats.js', 'src/following.js', 'src/player-page.js', 'src/rosters.js', 'src/season.js', 'src/schedule-grid.js', 'src/cloud.js', 'src/player-season.js', 'src/shot-map.js', 'src/logo.js', 'src/import-page.js', 'src/import-samples.js', 'src/imports.js', 'src/workbook.js', 'src/tickets.js', 'assets/vendor/jsQR.js',
   'assets/event.css', 'assets/quantatracker.css', 'assets/fonts/inter.woff2', 'assets/fonts/manrope.woff2',
   'assets/styles.css',
   'assets/game-day.css',

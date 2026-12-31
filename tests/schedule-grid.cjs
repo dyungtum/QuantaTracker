@@ -1,0 +1,167 @@
+// Moving games on the schedule: drag, swap, warnings, blocked spots, another day, tapping, the keyboard and Undo.
+// node tests/schedule-grid.cjs, with the static demo on port 3000. Everything stays in a throwaway browser.
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
+
+(async () => {
+  const browser = await chromium.launch();
+  const open = async (width, query, options = {}) => {
+    const page = await browser.newPage({ viewport: { width, height: width > 500 ? 1500 : 850 }, serviceWorkers: 'block', ...options });
+    page.setDefaultTimeout(6000);
+    page.errors = [];
+    page.on('pageerror', error => page.errors.push(error.message));
+    await page.goto(base + query);
+    await page.locator('#main h1').waitFor();
+    return page;
+  };
+  const places = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.cb-g')].map(card => [card.dataset.id, `${card.closest('.cb-col').dataset.court} ${card.dataset.at}`])));
+  const shot = async (page, name) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }); };
+  const drag = async (page, from, to, hold) => {
+    const a = await from.boundingBox();
+    await page.mouse.move(a.x + 40, a.y + 24); await page.mouse.down(); await page.mouse.move(a.x + 52, a.y + 34, { steps: 3 });
+    await page.locator('.spot-ghost').waitFor();
+    const b = await (typeof to === 'function' ? await to() : to).boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+    await page.waitForTimeout(80);
+    if (hold) await hold();
+    await page.mouse.up();
+  };
+  // A broken rule asks first. Either way it ends with the message.
+  const agree = async (page, message) => {
+    const ask = page.locator('#modal').getByRole('button', { name: /anyway$/ }), said = page.locator('#toast').getByText(message);
+    await ask.or(said).first().waitFor();
+    if (await ask.isVisible()) await ask.click();
+    await said.waitFor();
+  };
+  const idle = page => page.waitForFunction(() => !document.querySelector('.spot, .spot-bar, .spot-ghost, .moving-game'));
+  const river = '?event=demo-river-city&signin=organizer&tab=board';
+
+  // A draft on a computer.
+  {
+    const page = await open(1280, river);
+    await page.click('[data-act=tBuild][data-b=random]');
+    await page.locator('.cb-g').first().waitFor();
+    const before = await places(page), card = page.locator('.cb-g').nth(2), id = await card.getAttribute('data-id');
+    // Nothing overlaps an existing game, and every spot that isn't fine says why.
+    await drag(page, card, () => page.locator('.spot.shut').first(), async () => {
+      const spots = await page.evaluate(() => [...document.querySelectorAll('.spot')].map(spot => [spot.dataset.state, spot.dataset.why]));
+      assert.ok(spots.length > 2);
+      assert.ok(spots.every(([state, why]) => (state === 'fits') === !why), 'a reason for every spot that breaks a rule');
+      assert.match(await page.locator('[data-spot-note]').innerText(), /can’t start until|plays at|is playing/);
+      await shot(page, 'shut');
+    });
+    await idle(page);
+    assert.deepEqual(await places(page), before, 'a blocked spot changes nothing');
+    assert.equal(await page.locator('#modal').isVisible(), false, 'letting go of a drag does not open the game');
+
+    // A broken rule asks first.
+    await drag(page, page.locator(`.cb-g[data-id="${id}"]`), () => page.locator('.spot.tight').first(), () => shot(page, 'tight'));
+    await page.getByRole('button', { name: 'Move anyway' }).click();
+    await page.getByText('Game moved.').waitFor();
+    assert.notEqual((await places(page))[id], before[id]);
+    await page.click('#toast .toast-undo');
+    await page.waitForFunction(([key, was]) => { const now = document.querySelector(`.cb-g[data-id="${key}"]`); return `${now?.closest('.cb-col').dataset.court} ${now?.dataset.at}` === was; }, [id, before[id]]);
+
+    // Dropping a game on another trades their places.
+    let other;
+    await drag(page, page.locator(`.cb-g[data-id="${id}"]`), async () => {
+      other = await page.locator('.cb-g:is(.swap-fits, .swap-tight)').first().getAttribute('data-id');
+      return page.locator(`.cb-g[data-id="${other}"]`).boundingBox().then(box => ({ boundingBox: () => box }));
+    }, () => shot(page, 'swap'));
+    await agree(page, 'Games swapped.');
+    const after = await places(page);
+    assert.deepEqual([after[id], after[other]], [before[other], before[id]]);
+
+    // Escape puts a dragged game back.
+    const box = await page.locator(`.cb-g[data-id="${id}"]`).boundingBox();
+    await page.mouse.move(box.x + 30, box.y + 20); await page.mouse.down(); await page.mouse.move(box.x + 90, box.y + 80, { steps: 4 });
+    await page.locator('.spot-ghost').waitFor();
+    await page.keyboard.press('Escape');
+    await idle(page);
+    await page.mouse.up();
+    assert.deepEqual(await places(page), after);
+
+    // With the keyboard: open the game, pick a new spot, choose one.
+    await page.waitForTimeout(100);
+    await page.locator(`.cb-g[data-id="${id}"]`).focus();
+    await page.keyboard.press('Enter');
+    await page.click('[data-draft=off]');
+    await page.locator('.unplaced-games').waitFor();
+    await page.click('[data-act=tDraftPlace]');
+    await page.waitForFunction(() => document.activeElement?.matches('.spot:not(.shut)'));
+    await page.keyboard.press('Escape');
+    await idle(page);
+    // From the list of games that need a time, straight onto the schedule.
+    await drag(page, page.locator('.unplaced-games li').first(), () => page.locator('.spot:not(.shut)').first(), () => shot(page, 'tray'));
+    await agree(page, 'Game placed.');
+    await page.locator('.unplaced-games').waitFor({ state: 'detached' });
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+
+  // An empty schedule still shows its courts, so the first game has somewhere to go.
+  {
+    const page = await open(1280, river);
+    await page.click('[data-act=tBuild][data-b=manual]');
+    await page.locator('#court-board').waitFor();
+    await drag(page, page.locator('.unplaced-games li').first(), () => page.locator('.spot.fits').first(), () => shot(page, 'empty'));
+    await page.getByText('Game placed.').waitFor();
+    assert.equal(await page.locator('.cb-g').count(), 1);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+
+  // A published schedule: another day, and a game that has been played stays put.
+  {
+    const page = await open(1280, '?event=demo-hoops-classic&signin=organizer&tab=board');
+    await page.locator('#court-board').waitFor();
+    const days = page.locator('.schedule-dates button');
+    const final = page.locator('.cb-g:has(.w)').first();
+    if (await final.count()) {
+      const box = await final.boundingBox();
+      await page.mouse.move(box.x + 30, box.y + 20); await page.mouse.down(); await page.mouse.move(box.x + 90, box.y + 90, { steps: 4 });
+      assert.equal(await page.locator('.spot-ghost').count(), 0, 'a finished game can’t be dragged');
+      await page.mouse.move(box.x + 30, box.y + 20); await page.mouse.up();
+      if (await page.locator('#modal').isVisible()) await page.keyboard.press('Escape');
+    }
+    const id = await page.evaluate(() => [...document.querySelectorAll('.cb-g')].map(card => card.dataset.id).find(key => key === 'demo-b-1' || key === 'demo-b-3'));
+    if (id && await days.count() > 1) {
+      const card = page.locator(`.cb-g[data-id="${id}"]`), box = await card.boundingBox();
+      await page.mouse.move(box.x + 40, box.y + 20); await page.mouse.down(); await page.mouse.move(box.x + 70, box.y + 50, { steps: 4 });
+      if (await page.locator('.spot-ghost').count()) {
+        const day = page.locator('.schedule-dates button[aria-pressed=false]').first(), name = await day.innerText(), target = await day.boundingBox();
+        await page.mouse.move(target.x + 20, target.y + 15, { steps: 6 });
+        await page.locator('.schedule-dates button[aria-pressed=true]', { hasText: name }).waitFor();
+        await page.locator('.spot').first().waitFor();
+        await page.keyboard.press('Escape');
+      }
+      await page.mouse.up();
+      await idle(page);
+    }
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+
+  // A phone: choose the game, then tap a spot.
+  {
+    const page = await open(390, river, { hasTouch: true, isMobile: true, colorScheme: 'dark' });
+    await page.click('[data-act=tBuild][data-b=random]');
+    await page.locator('.schedule-draft').waitFor();
+    await page.locator('#main [data-act=tGame]').nth(2).click();
+    await page.click('[data-draft=spot]');
+    await page.locator('.spot').first().waitFor();
+    await page.waitForTimeout(500);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page does not scroll sideways');
+    await shot(page, 'phone');
+    await page.locator('.spot.shut').first().click({ force: true });
+    assert.match(await page.locator('[data-spot-note]').innerText(), /can’t|plays|playing|already/);
+    await page.locator('.spot:not(.shut)').first().click();
+    await agree(page, 'Game moved.');
+    await idle(page);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+  await browser.close();
+  console.log('Passed moving games on the schedule');
+})().catch(error => { console.error(error); process.exit(1); });
