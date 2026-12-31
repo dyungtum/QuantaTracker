@@ -64,7 +64,7 @@ export async function deleteTeam(id){
 
 // A team's own schedule. A game's day and time are separate on AWS, because the time isn't always known.
 const games=()=>db.from('team_games');
-const unpackGame=row=>({id:row.id,squad:row.team_id,coach:current.id,when:row.day+(row.tip?`T${row.tip.slice(0,5)}`:''),
+const unpackGame=row=>({id:row.id,squad:row.team_id,coach:row.owner_id,when:row.day+(row.tip?`T${row.tip.slice(0,5)}`:''),
   opponent:row.opponent,side:row.side,place:row.place,event:row.event,us:row.us,them:row.them,ref:row.ref});
 const packGame=game=>({day:game.when.slice(0,10),tip:game.when.slice(11)||null,opponent:game.opponent,side:game.side,place:game.place,event:game.event,us:game.us,them:game.them,ref:game.ref||''});
 const gameProblem='Couldn’t save the schedule. Check your connection and try again.';
@@ -86,4 +86,46 @@ export async function changeGame(game){
 }
 export async function deleteGame(id){
   await checked(games().delete().eq('id',id).select('id'),'Couldn’t delete the game. Check your connection and try again.');
+}
+
+// Parents. A coach shares one link for each team and approves who joins. A parent only ever gets their own players back.
+const invites=()=>db.from('team_invites'),members=()=>db.from('team_members');
+export async function loadInvites(){
+  return Object.fromEntries((await checked(invites().select('team_id,code').limit(200))).map(row=>[row.team_id,row.code]));
+}
+// A new link replaces the old one, which stops working.
+export async function makeInvite(team){
+  await removeInvite(team);
+  return (await checked(invites().insert({team_id:team}).select('code'),'Couldn’t make a link. Check your connection and try again.'))[0].code;
+}
+export async function removeInvite(team){
+  await checked(invites().delete().eq('team_id',team).select('team_id'),'Couldn’t change the link. Check your connection and try again.');
+}
+export async function loadMembers(){
+  const rows=await checked(members().select('*').order('created_at').limit(1000));
+  return rows.map(row=>({id:row.id,squad:row.team_id,parentName:row.parent_name,player:row.player_name,number:row.player_number,playerId:row.player_id,status:row.status}));
+}
+export async function approveMember(id,playerId){
+  const rows=await checked(members().update({status:'in',player_id:playerId}).eq('id',id).select('id'),'Couldn’t save that. Check your connection and try again.');
+  if(!rows.length)throw Error('This request was taken back.');
+}
+export async function removeMember(id){
+  await checked(members().delete().eq('id',id).select('id'),'Couldn’t save that. Check your connection and try again.');
+}
+export async function openInvite(code){
+  const [row]=await checked(db.rpc('team_invite',{invite:code}),'Can’t open this link right now. Check your connection and try again.');
+  return row?{id:row.team_id,name:row.name,club:row.club,coachName:row.coach_name}:null;
+}
+export async function joinTeam({code,player,number}){
+  try{await checked(db.rpc('join_team',{invite:code,player,jersey:number}),'Couldn’t send your request. Check your connection and try again.')}
+  catch(error){
+    if(error.code==='QT001')throw Error('This link no longer works. Ask the coach for a new one.');
+    if(error.code==='QT002')throw Error('Add your name in Your details first.');
+    if(error.code==='QT003')throw Error('There are too many requests right now. Ask the coach to look at them first.');
+    throw error;
+  }
+}
+export async function loadPlayers(){
+  return (await checked(db.rpc('my_players'))).map(row=>({id:row.id,squad:row.team_id,status:row.status,playerId:row.player_id,player:row.player_name,number:row.player_number,
+    team:{id:row.team_id,name:row.team_name,club:row.club,coachName:row.coach_name}}));
 }
