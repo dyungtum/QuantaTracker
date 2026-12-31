@@ -232,6 +232,10 @@
         "sample": true
       }
     },
+    "squadMembers": {
+      "demo-member-1": {"squad": "demo-squad-wolves", "parent": "demo-guest", "parentName": "Taylor Brooks", "player": "Sage Holt", "number": "20", "playerId": "", "status": "waiting", "sample": true},
+      "demo-member-2": {"squad": "demo-squad-wolves", "parent": "demo-sample-parent", "parentName": "Quinn Cole", "player": "Lennon Cole", "number": "1", "playerId": "demo-wolves-1", "status": "in", "sample": true}
+    },
     "squadGames": {
       "demo-season-1": {"squad": "demo-squad-wolves", "coach": "demo-coach", "when": "@today-9T18:30", "opponent": "Northside Falcons", "side": "home", "place": "Cedar Community Gym", "event": "Metro Winter League", "us": 41, "them": 36, "ref": "", "sample": true},
       "demo-season-2": {"squad": "demo-squad-wolves", "coach": "demo-coach", "when": "@today+6T18:30", "opponent": "Harbor Hawks", "side": "away", "place": "Harbor Middle School", "event": "Metro Winter League", "us": null, "them": null, "ref": "", "sample": true},

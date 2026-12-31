@@ -680,43 +680,31 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 @media (min-width: 710px) and (max-width: 1090px) { .event-home .tiles > :nth-child(3):last-child { grid-column: 1 / -1; } }
 
 /* Bringing in a tournament from another system */
-.import-page { max-width: 760px; margin-inline: auto; }
+.import-page { width: 100%; max-width: 760px; margin-inline: auto; }
 .import-page > * + * { margin-top: 16px; }
 .import-back { display: inline-flex; align-items: center; gap: 4px; margin-left: -10px; }
 .import-back .ui-icon { width: 16px; height: 16px; transform: rotate(180deg); }
 .import-page .gd-heading { margin: 4px 0 0; }
-.import-page .import-lead { margin-top: 6px; }
-.import-sources .with-icon { display: flex; align-items: center; gap: 14px; }
-.import-sources i { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--track); }
 .import-card { display: grid; gap: 16px; }
 .import-card > * { margin: 0; }
-.import-drop { display: grid; justify-items: center; gap: 10px; padding: 28px 16px; border: 2px dashed var(--field-line); border-radius: 12px; text-align: center; }
-.import-drop.over { border-color: var(--focus); background: var(--track); }
 .import-page label:is(.btn, .pri) { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .import-page label:is(.btn, .pri):focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .import-page label:is(.btn, .pri) .ui-icon { width: 18px; height: 18px; }
 .import-paste textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--card); color: var(--ink); font: 14px/1.5 var(--sans); }
+.import-connect form { margin-top: 14px; }
 .import-paste[open] > .btn { margin-top: 10px; }
 .import-sample { justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin-left: -10px; }
-.import-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.import-counts > div { display: grid; }
-.import-counts dt { color: var(--mut); font-size: 14px; }
-.import-counts dd { margin: 0; font: 700 32px/1.1 var(--display); font-variant-numeric: tabular-nums; }
 .import-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
-.import-details { display: grid; grid-template-columns: 2fr 1fr 140px; gap: 12px; align-items: start; }
+.import-details { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; align-items: end; }
 .import-games .row-end { text-align: right; font-size: 14px; }
 .import-diff { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .import-diff b { display: inline-block; min-width: 2ch; font-variant-numeric: tabular-nums; }
-.import-roster small { color: var(--mut); font: 450 14px var(--sans); text-transform: none; }
 .import-roster p { margin: 4px 0 0; }
 .source-card { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
 .source-card :is(h2, p) { margin: 0; }
 @media (max-width: 680px) {
-  .import-counts { grid-template-columns: repeat(2, 1fr); }
-  .import-details { grid-template-columns: 1fr; }
-}
+  }
 
-@media (hover: none) { .import-can-drop { display: none; } }
 .directory-heading .director-actions .btn .ui-icon { width: 17px; height: 17px; }
 @media (max-width: 680px) {
   #main .directory-heading .director-actions { flex: 1 1 auto; min-width: 0; max-width: 100%; }
@@ -866,7 +854,8 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .squads { display: grid; gap: 28px; }
 .squad .team-band { padding: 22px 28px; }
 .squad-body { display: grid; gap: 28px 44px; padding: 22px 28px 26px; background: var(--card); color: var(--ink); }
-.squad-body > section { min-width: 0; }
+.squad-body > div { display: grid; gap: 28px; align-content: start; min-width: 0; }
+.squad-body section { min-width: 0; }
 .squad-body .block-head { align-items: center; min-height: 44px; margin: 0; }
 .squad-body h3 { margin: 0; font-size: 20px; }
 .squad-body .coach-roster { columns: 2; column-gap: 40px; }
@@ -885,7 +874,7 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .season-teams { margin-bottom: 16px; max-width: 100%; overflow-x: auto; }
 @media (max-width: 680px) { .sheet [data-another] { flex: 1 1 100%; } }
 .season-us { display: grid; gap: 6px; }
-@media (min-width: 900px) { .squad-body { grid-template-columns: repeat(2,minmax(0,1fr)); } .squad-body > :first-child { grid-row: span 2; } }
+@media (min-width: 900px) { .squad-body { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 680px) { .squad .team-band { padding: 18px 16px; } .squad-body { padding: 16px 16px 20px; } .squad-body .coach-roster { columns: 1; } }
 .roster-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .roster-summary p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
@@ -900,3 +889,150 @@ button.player-next { cursor: pointer; outline-offset: -4px; }
 .account-kind { margin: 18px 0 0; padding: 0; border: 0; }
 .account-kind legend { padding: 0; font-weight: 600; }
 .child-picker { margin: 0 0 16px; }
+
+/* ---------- Checking an import: the tournament as it will look, with one button ---------- */
+.import-page:has(.import-stage) { max-width: 1160px; }
+.import-review { display: grid; gap: 24px; }
+.import-side, .import-main { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.import-main { gap: 28px; }
+.import-main > * { margin: 0; min-width: 0; }
+.import-side .pri { width: 100%; justify-content: center; }
+.import-roster .btn { justify-self: start; }
+.import-main .tiles { grid-template-columns: repeat(auto-fill,minmax(min(100%,400px),1fr)); }
+.import-teams { display: grid; gap: 20px; }
+.import-teams h3, .import-teams summary { margin: 0; font: 600 15px/1.4 var(--sans); }
+.import-teams small { color: var(--mut); font: 400 14px var(--sans); }
+.import-teams ul { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,220px),1fr)); gap: 10px 16px; margin: 12px 0 0; padding: 0; list-style: none; }
+.import-teams li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.import-teams li span { overflow-wrap: anywhere; min-width: 0; }
+.import-teams .club { flex: none; width: 32px; height: 32px; margin: 0; }
+.import-fix > summary { color: var(--mut); }
+/* On a phone the games come before the optional roster. */
+@media (max-width: 899px) { .import-side { display: contents; } .import-roster { order: 1; } }
+@media (min-width: 900px) {
+  .import-review { grid-template-columns: minmax(0,1fr) 340px; gap: 28px; }
+    .import-main { grid-column: 1; grid-row: 1; }
+  .import-side { grid-column: 2; position: sticky; top: 90px; align-self: start; }
+}
+
+/* ---------- Bringing a schedule in: the arena, a headline and a hoop ---------- */
+main:has(> .import-page > .import-stage) { padding-top: 0; }
+.import-stage {
+  position: relative; isolation: isolate; display: grid; gap: 32px; padding: 22px 0 44px; color: white;
+  --ink: white; --mut: #c9d4e6; --focus: white; --line: rgba(255,255,255,.2);
+}
+.import-stage::before {
+  content: ''; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw);
+  background: linear-gradient(180deg,transparent 40%,var(--stadium)), linear-gradient(90deg,color-mix(in srgb,var(--stadium) 62%,transparent),transparent 45%,color-mix(in srgb,var(--stadium) 45%,transparent)), url(arena.webp) top center/cover var(--stadium);
+}
+.import-stage-words { display: grid; align-content: center; justify-items: start; min-width: 0; }
+.import-stage .import-back { margin-bottom: clamp(14px,3vw,34px); color: white; }
+.import-eyebrow { margin: 0 0 10px; color: var(--go); font: 700 21px/1 var(--display); letter-spacing: .05em; text-transform: uppercase; }
+.import-stage h1 { margin: 0; max-width: 16ch; font: 800 clamp(38px,5.6vw,68px)/1.02 var(--heading); letter-spacing: -.045em; text-wrap: balance; overflow-wrap: anywhere; }
+.import-stage-lead { margin: 16px 0 0; max-width: 40ch; color: #dbe3f1; font-size: 18px; line-height: 1.5; }
+.import-stage .pri { background: var(--go); color: var(--on-go); font-weight: 700; }
+.import-stage .card { padding: 24px; border: 1px solid rgba(255,255,255,.24); background: rgba(8,16,32,.62); box-shadow: none; }
+.import-stage .field { color: white; }
+.import-stage select { background-color: white; color: #171a1f; }
+
+.import-plays { display: grid; gap: 18px; margin: 28px 0 0; padding: 0; list-style: none; counter-reset: play; }
+.import-plays li { display: grid; grid-template-columns: 44px minmax(0,1fr); align-items: start; counter-increment: play; }
+.import-plays li::before { content: counter(play); color: var(--go); font: 700 46px/.86 var(--display); }
+.import-plays b { display: block; font: 600 17px/1.35 var(--sans); }
+.import-plays div { color: #dbe3f1; }
+.import-path { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; vertical-align: middle; }
+.import-path > * { padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,.12); color: white; font: 600 14px/1.3 var(--sans); }
+.import-plays .import-path > b { display: inline; font-size: 14px; line-height: 1.3; background: white; color: #171a1f; }
+.import-path > .ui-icon { width: 16px; height: 16px; padding: 0; background: none; opacity: .7; }
+
+.import-drop {
+  display: grid; justify-items: center; align-content: center; gap: 12px; padding: 20px 20px 30px; border: 2px dashed rgba(255,255,255,.34); border-radius: 24px;
+  background: rgba(8,16,32,.62); backdrop-filter: blur(6px); text-align: center; transition: border-color 200ms var(--ease), background 200ms var(--ease);
+}
+.import-drop > b { font: 800 24px/1.2 var(--heading); letter-spacing: -.03em; }
+.import-drop > span:not(.field-err) { color: #c9d4e6; }
+.import-drop .pri { min-height: 52px; padding-inline: 26px; font-size: 16px; }
+.import-drop .field-err { max-width: 40ch; padding: 10px 14px; border-radius: 10px; background: white; color: #a3202b; }
+.import-can-tap { display: none; }
+@media (hover: none) { .import-can-drop { display: none; } .import-can-tap { display: inline; } }
+.import-hoop { width: min(100%,300px); height: auto; overflow: visible; }
+.import-hoop :is(rect,path) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.import-hoop .glass { fill: rgba(255,255,255,.07); stroke: rgba(255,255,255,.75); stroke-width: 4; }
+.import-hoop .square { stroke: rgba(255,255,255,.6); stroke-width: 3.5; }
+.import-hoop .net { stroke: rgba(255,255,255,.72); stroke-width: 2; }
+.import-hoop .rim { stroke: var(--go); stroke-width: 7; }
+.import-hoop .ball { transition: transform 260ms var(--ease); }
+.import-hoop .ball path { stroke: #4b1d04; stroke-width: 2.4; }
+.import-drop.over { border-color: var(--go); border-style: solid; background: rgba(8,16,32,.8); }
+.import-drop.over .ball { transform: translateY(12px); }
+
+.import-choices { display: grid; gap: 12px; width: 100%; max-width: 480px; margin-top: 30px; }
+.import-choices button {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 16px; min-height: 84px; padding: 14px 18px; border: 1px solid rgba(255,255,255,.24); border-radius: 16px;
+  background: rgba(8,16,32,.62); backdrop-filter: blur(6px); color: white; font: inherit; text-align: left; cursor: pointer; transition: background 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
+}
+.import-choices i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--go); color: var(--on-go); }
+.import-choices i .ui-icon { width: 24px; height: 24px; }
+.import-choices b { display: block; font: 800 20px/1.25 var(--heading); letter-spacing: -.025em; }
+.import-choices small { color: #c9d4e6; font-size: 14px; }
+@media (hover: hover) { .import-choices button:hover { border-color: white; background: rgba(8,16,32,.86); } }
+.import-promise { position: relative; display: grid; align-content: center; min-width: 0; padding: 8px 0 0; }
+.import-sheet { width: min(92%,400px); padding: 8px; border-radius: 12px; background: white; color: #171a1f; box-shadow: 0 24px 60px rgba(0,0,0,.5); rotate: -4deg; }
+.import-sheet table { width: 100%; border-collapse: collapse; font: 500 15px/1.2 var(--sans); }
+.import-sheet :is(th,td) { padding: 11px 12px; border: 1px solid #e3e1db; text-align: left; }
+.import-sheet th { background: #f7f6f2; color: #5c6269; font-size: 13px; font-weight: 600; }
+.import-sheet .on td { background: #ffe3d3; font-weight: 600; }
+.import-promise .tiles { width: min(100%,470px); margin: -34px 0 0 auto; grid-template-columns: minmax(0,1fr); }
+.import-promise .tile { box-shadow: 0 24px 60px rgba(0,0,0,.6); rotate: 1.5deg; }
+.import-promise .tile-main { min-height: 136px; }
+
+.import-page > * + .import-more, .import-page > * + .import-found, .import-page > * + .import-review { margin-top: 28px; }
+.import-more { display: grid; gap: 12px; max-width: 620px; margin-inline: auto; justify-items: center; }
+.import-more > details { width: 100%; }
+.import-more .import-sample { margin: 0; justify-self: center; }
+.import-found { display: grid; gap: 14px; }
+.nameless .tile-team b { width: 100%; max-width: 150px; height: 14px; border-radius: 7px; background: var(--track); color: transparent; user-select: none; }
+.nameless .tile-team + .tile-team b { max-width: 110px; }
+
+.import-stage.import-band { gap: 26px; padding-bottom: 0; }
+.import-stage.import-band::before { background: linear-gradient(90deg,var(--stadium) 20%,color-mix(in srgb,var(--stadium) 25%,transparent)), url(ball.webp) center/cover var(--stadium); }
+.import-stage.import-band .import-back { margin-bottom: 18px; }
+.import-stage.import-band h1 { max-width: 20ch; font-size: clamp(34px,5vw,60px); }
+.import-stage.import-band .import-stage-lead { margin-top: 10px; }
+.import-band dl { display: flex; flex-wrap: wrap; gap: 8px clamp(18px,4vw,52px); margin: 0; padding: 18px 0; border-top: 1px solid rgba(255,255,255,.2); }
+.import-band dl div { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 8px; }
+.import-band dt { color: #dbe3f1; }
+.import-band dd { margin: 0; font: 700 40px/1 var(--display); font-variant-numeric: tabular-nums; }
+@media (min-width: 900px) {
+  .import-stage:not(.import-band) { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: 56px; min-height: 600px; padding-bottom: 60px; }
+  .import-stage:not(.import-band) > :last-child { align-self: center; }
+  .import-stage .import-back { position: absolute; top: 22px; margin: 0; }
+  .import-stage.import-band .import-back { position: static; margin: 0 0 18px -10px; }
+  .import-stage:not(.import-band) > .import-stage-words { padding-top: 52px; }
+}
+@media (max-width: 899px) {
+  .import-hoop { width: 170px; }
+  .import-drop { padding: 14px 16px 22px; gap: 10px; }
+  .import-plays { gap: 14px; margin-top: 22px; }
+  .import-stage { gap: 26px; padding: 14px 0 32px; }
+}
+
+/* ---------- Joining a team from the coach's link ---------- */
+.join-page { width: 100%; max-width: 620px; margin-inline: auto; }
+.join-page form { display: grid; gap: 14px; justify-items: start; }
+.join-page form > * { margin: 0; }
+.join-page .field { width: 100%; }
+.join-page .err:empty { display: none; }
+.join-body { display: grid; gap: 14px; justify-items: start; padding: 24px 28px 28px; background: var(--card); color: var(--ink); }
+.join-body > * { margin: 0; }
+.join-body > :is(.rows, form) { width: 100%; }
+.join-body .rows + * + form, .join-body .rows + form { padding-top: 20px; border-top: 1px solid var(--line); }
+.join-page .join-body h2 { margin: 0; font: 700 22px/1.2 var(--sans); letter-spacing: -.01em; text-transform: none; }
+.join-fields { display: grid; grid-template-columns: minmax(0,1fr) 140px; gap: 12px; width: 100%; }
+.join-page h1 { overflow-wrap: anywhere; }
+.join-page .team-band h1 { margin: 0; font: 700 clamp(28px,4vw,40px)/1 var(--display); letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; }
+.invite-dialog textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; overflow-wrap: anywhere; resize: vertical; }
+.invite-dialog .err:empty { display: none; }
+.invite-dialog .field { margin: 14px 0; }
+.invite-more { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 0 -12px; }
+@media (max-width: 680px) { .join-body { padding: 18px 16px 22px; } .join-body > .pri, .join-page form .pri { width: 100%; } }

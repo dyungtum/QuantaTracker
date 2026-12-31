@@ -78,7 +78,8 @@ export const rosterFields = [
   { id: 'first', label: 'First name', names: ['first', 'first name', 'player first name', 'firstname', 'athlete first name'] },
   { id: 'last', label: 'Last name', names: ['last', 'last name', 'player last name', 'lastname', 'athlete last name'] },
 ];
-const heading = value => fold(value).replace(/[_\-:*]+/g, ' ').replace(/\s+/g, ' ').trim();
+// Some systems write headings as one word: "HomeScore" is "home score".
+const heading = value => fold(clean(value).replace(/([a-z])([A-Z])/g, '$1 $2')).replace(/[_\-:*]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function matchColumns(header, fields = scheduleFields) {
   const cells = header.map(heading), used = new Set(), columns = {};
@@ -110,6 +111,59 @@ export const missingColumns = columns => {
   }
   return missing;
 };
+
+/* ---------- Exposure Events' own export ---------- */
+// Scores → Export has three choices. Default is a list with one game per row. Full and Condensed are grids, with the
+// times down the side and the courts across the top.
+export const isExposureTable = table => ['GameId', 'StreamingType', 'AwayScore'].every(name => table.headings.includes(name));
+export const isGrid = table => !('date' in table.columns) && table.rows.some(([time, ...cells]) => /^\d{1,2}:\d\d\s*[ap]m$/i.test(clean(time)) && cells.some(cell => /\bvs\.?\s/i.test(clean(cell))));
+// What Exposure writes in place of a team's name until its credit is applied.
+const hiddenName = /^\(?apply credit\)?$/i;
+// It names the file after the tournament: "spring-classic-game.csv". A second download adds a number.
+export const nameFromExport = file => {
+  const [, slug] = clean(file).match(/^(.+?)-games?(?:[\s_-]*\(?\d+\)?)?\.csv$/i) || [];
+  return slug ? slug.split('-').filter(Boolean).map(word => /^\d/.test(word) ? word : word[0].toUpperCase() + word.slice(1)).join(' ') : '';
+};
+
+// When the headings don't say what a column holds, its cells usually do: dates look like dates, and the two team columns
+// share the same names. A file with no headings at all starts with its first game.
+export function inferColumns(table, today) {
+  const isDate = cell => (/[/-]|[a-z]{3}/i.test(cell) || /^[45]\d{4}(\.\d+)?$/.test(cell)) && Boolean(readDate(cell, today));
+  if (!table.found && table.headings.some(isDate)) {
+    table = { ...table, headings: table.headings.map((_, i) => `Column ${i + 1}`), rows: [table.headings.map(cell => /^Column \d+$/.test(cell) ? '' : cell), ...table.rows], blank: false, offset: table.offset - 1 };
+  }
+  if (!missingColumns(table.columns).length) return table;
+  const columns = { ...table.columns }, sample = table.rows.slice(0, 300), width = Math.max(0, ...sample.map(row => row.length));
+  const cells = i => sample.map(row => clean(row[i])).filter(Boolean), free = () => Array.from({ length: width }, (_, i) => i).filter(i => !Object.values(columns).includes(i));
+  const guess = (id, test, share = .8) => {
+    if (id in columns) return;
+    const at = free().find(i => { const list = cells(i); return list.length && list.filter(test).length / list.length >= share; });
+    if (at !== undefined) columns[id] = at;
+  };
+  guess('date', isDate);
+  guess('time', cell => /:\d\d|\d\s*[ap]\.?m/i.test(cell) && Boolean(readTime(cell)));
+  guess('division', cell => /\b\d{1,2}\s?u\b|grade|varsity|\b(boys|girls|men|women|jv)\b/i.test(cell));
+  guess('court', cell => /^(court|ct)\b/i.test(cell));
+  if (!('home' in columns) && !('away' in columns)) guess('matchup', cell => /\s(vs?\.?|@|at)\s/i.test(cell), .6);
+  if (!('matchup' in columns) && missingColumns(columns).some(name => /team/.test(name))) {
+    // Home and away are the two columns with names in common and never the same name twice in a row of the sheet.
+    const names = i => new Set(cells(i).filter(cell => /[a-z]{2}/i.test(cell)).map(fold));
+    const known = ['home', 'away'].find(id => id in columns), firsts = known ? [columns[known]] : free();
+    let best = { score: .25 };
+    for (const a of firsts) for (const b of free()) {
+      if (a === b || !known && b < a) continue;
+      const x = names(a), y = names(b), small = Math.min(x.size, y.size);
+      if (small < 2 || sample.some(row => clean(row[a]) && fold(row[a]) === fold(row[b]))) continue;
+      const score = [...x].filter(name => y.has(name)).length / small;
+      if (score > best.score) best = { score, a, b };
+    }
+    if (best.b !== undefined) {
+      if (known) columns[known === 'home' ? 'away' : 'home'] = best.b;
+      else Object.assign(columns, { home: best.a, away: best.b });
+    }
+  }
+  return { ...table, columns };
+}
 
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const real = (y, m, d) => { const at = new Date(Date.UTC(y, m - 1, d)); return at.getUTCMonth() === m - 1 && at.getUTCDate() === d ? `${y}-${pad(m)}-${pad(d)}` : ''; };
@@ -157,8 +211,11 @@ const isBye = name => /^bye\b/i.test(name);
 function splitPlace(venue, court) {
   venue = clean(venue); court = clean(court);
   if (venue && !court) {
-    const parts = venue.split(/\s+[-–|·]\s+|,\s+|:\s+/);
-    if (parts.length > 1 && /\b(court|ct|floor|gym)\b|^\d+$/i.test(parts.at(-1))) { court = parts.pop(); venue = parts.join(' '); }
+    // "Lincoln High School (1)"
+    const inside = venue.match(/^(.+?)\s*\(((?:(?:court|ct\.?|floor)\s*)?#?\d+[a-z]?)\)$/i);
+    const parts = inside ? [venue] : venue.split(/\s+[-–|·]\s+|,\s+|:\s+/);
+    if (inside) [, venue, court] = inside;
+    else if (parts.length > 1 && /\b(court|ct|floor|gym)\b|^\d+$/i.test(parts.at(-1))) { court = parts.pop(); venue = parts.join(' '); }
     else if (/^(court|ct)\b/i.test(venue)) { court = venue; venue = ''; }
     else {
       const tail = venue.match(/^(.+?)\s+((?:court|ct\.?)\s*#?\w+)$/i);
@@ -171,13 +228,19 @@ function splitPlace(venue, court) {
 
 export function scheduleFromTable(table, columns, today) {
   const at = (row, id) => id in columns ? clean(row[columns[id]]) : '';
-  const divisions = new Map(), teams = new Map(), games = [], unread = [], byes = [];
+  const divisions = new Map(), teams = new Map(), games = [], unread = [], byes = [], exposure = isExposureTable(table);
+  let hidden = 0;
   const team = (name, division, pool) => {
     if (!name || isPlaceholder(name)) return null;
     const key = `${division}|${fold(name)}`;
     if (!teams.has(key)) teams.set(key, { key, name, division, pool: '', roster: null });
     if (pool && !teams.get(key).pool) teams.get(key).pool = pool;
     return key;
+  };
+  // Exposure always ends the place with the court, whatever the court is called: "Lincoln High School (Main)".
+  const place = (venue, court) => {
+    const [, gym, inside] = exposure && !court && venue.match(/^(.+?)\s*\(([^()]+)\)$/) || [];
+    return splitPlace(gym || venue, inside || court);
   };
   let lastDate = '';
   table.rows.forEach((row, i) => {
@@ -188,21 +251,26 @@ export function scheduleFromTable(table, columns, today) {
     // A heading repeated for each day, or a day on a line of its own.
     if (!home && !away) { lastDate = readDate(dateCell || clean(row.find(cell => clean(cell))), today) || lastDate; return; }
     if (matchesHeading(row, table)) return;
+    if (hiddenName.test(home) || hiddenName.test(away)) {
+      hidden++;
+      [home, away] = [home, away].map(name => hiddenName.test(name) ? 'TBD' : name);
+    }
     if (isBye(home) || isBye(away)) { byes.push(line); return; }
     const date = readDate(dateCell, today) || lastDate, time = readTime(timeCell) || (/[:.]/.test(dateCell) ? readTime(dateCell.replace(/^\S+\s+(?=\d{1,2}:)/, '')) : '');
     if (!date || !home || !away) { unread.push(line); return; }
     if (dateCell) lastDate = date;
     const divisionName = at(row, 'division') || 'All teams', division = fold(divisionName);
     if (!divisions.has(division)) divisions.set(division, { key: division, name: divisionName });
-    const type = at(row, 'type'), poolName = at(row, 'pool'), pool = poolName.replace(/^pool\s+/i, '');
+    const type = at(row, 'type'), poolName = at(row, 'pool') || type.match(/^pool\s+\S+$/i)?.[0] || '', pool = poolName.replace(/^pool\s+/i, '');
     const waiting = isPlaceholder(home) || isPlaceholder(away), poolPlay = poolWords.test(type) || /^pool\b/i.test(poolName);
     const bracket = !poolPlay && (waiting || bracketWords.test(type) || bracketWords.test(poolName));
     const homeKey = team(home, division, bracket ? '' : pool), awayKey = team(away, division, bracket ? '' : pool);
     const score = id => /^\d{1,3}$/.test(at(row, id)) ? +at(row, id) : null, hs = score('hs'), as = score('as'), id = at(row, 'id');
     games.push({
-      key: /\d/.test(id) ? `#${fold(id)}` : '', line, division, home: homeKey, away: awayKey,
+      // The same number Exposure uses when it is connected with keys, so a director can switch between the two.
+      key: /\d/.test(id) ? `${exposure ? '' : '#'}${fold(id)}` : '', line, division, home: homeKey, away: awayKey,
       homeText: homeKey ? '' : home, awayText: awayKey ? '' : away, when: time ? `${date}T${time}` : '', date,
-      ...splitPlace(at(row, 'venue'), at(row, 'court')), bracket, typed: Boolean(type || poolName), label: bracket ? type || (bracketWords.test(poolName) ? poolName : '') : '',
+      ...place(at(row, 'venue'), at(row, 'court')), bracket, typed: Boolean(type || poolName), label: bracket ? type || (bracketWords.test(poolName) ? poolName : '') : '',
       hs: hs != null && as != null ? hs : null, as: hs != null && as != null ? as : null,
     });
   });
@@ -216,9 +284,11 @@ export function scheduleFromTable(table, columns, today) {
   const lines = list => `row${list.length === 1 ? '' : 's'} ${list.slice(0, 5).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more` : ''}`;
   const issues = [];
   if (unread.length) issues.push(`${plural(unread.length, 'row')} left out, because a date or team is missing: ${lines(unread)}.`);
+  if (hidden && teams.size) issues.push(`${plural(hidden, 'game')} ${hidden === 1 ? 'is' : 'are'} missing a team name. ${applyCredit}`);
   if (byes.length) issues.push(`${plural(byes.length, 'bye')} left out: ${lines(byes)}.`);
-  return check({ name: '', city: '', divisions: [...divisions.values()], teams: [...teams.values()], games, issues });
+  return check({ name: '', city: '', divisions: [...divisions.values()], teams: [...teams.values()], games, issues, hidden });
 }
+const applyCredit = 'Exposure Events shows “(Apply Credit)” until a team’s credit is applied there. Apply it, export Default again and bring in the new file.';
 const matchesHeading = (row, table) => ['home', 'away', 'matchup'].some(id => id in table.columns && fold(row[table.columns[id]]) === fold(table.headings[table.columns[id]]));
 
 /* ---------- Exposure Events ---------- */
@@ -316,8 +386,11 @@ function check(plan) {
   return { ...plan, issues };
 }
 export const planDates = plan => [...new Set(plan.games.map(game => game.date))].sort();
+// Every team's name is hidden, so there is nothing to bring in yet and the columns aren't the problem.
+export const namesHidden = plan => Boolean(plan.hidden) && !plan.teams.length;
 export function planProblem(plan) {
   if (!plan.games.length) return 'No games found. Check that the columns are matched to the right headings.';
+  if (namesHidden(plan)) return 'Exposure Events hid the team names in this file.';
   const dates = planDates(plan), days = Math.round((Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 86400000) + 1;
   if (days > 7) return `These games cover ${days} days. A tournament can run up to 7, so keep one weekend and import the rest separately.`;
   return '';
