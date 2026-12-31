@@ -78,7 +78,8 @@ export const rosterFields = [
   { id: 'first', label: 'First name', names: ['first', 'first name', 'player first name', 'firstname', 'athlete first name'] },
   { id: 'last', label: 'Last name', names: ['last', 'last name', 'player last name', 'lastname', 'athlete last name'] },
 ];
-const heading = value => fold(value).replace(/[_\-:*]+/g, ' ').replace(/\s+/g, ' ').trim();
+// Some systems write headings as one word: "HomeScore" is "home score".
+const heading = value => fold(clean(value).replace(/([a-z])([A-Z])/g, '$1 $2')).replace(/[_\-:*]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function matchColumns(header, fields = scheduleFields) {
   const cells = header.map(heading), used = new Set(), columns = {};
@@ -109,6 +110,19 @@ export const missingColumns = columns => {
     if (!('away' in columns)) missing.push('Away team');
   }
   return missing;
+};
+
+/* ---------- Exposure Events' own export ---------- */
+// Scores → Export has three choices. Default is a list with one game per row. Full and Condensed are grids, with the
+// times down the side and the courts across the top.
+export const isExposureTable = table => ['GameId', 'StreamingType', 'AwayScore'].every(name => table.headings.includes(name));
+export const isGrid = table => !('date' in table.columns) && table.rows.some(([time, ...cells]) => /^\d{1,2}:\d\d\s*[ap]m$/i.test(clean(time)) && cells.some(cell => /\bvs\.?\s/i.test(clean(cell))));
+// What Exposure writes in place of a team's name until its credit is applied.
+const hiddenName = /^\(?apply credit\)?$/i;
+// It names the file after the tournament: "spring-classic-game.csv". A second download adds a number.
+export const nameFromExport = file => {
+  const [, slug] = clean(file).match(/^(.+?)-games?(?:[\s_-]*\(?\d+\)?)?\.csv$/i) || [];
+  return slug ? slug.split('-').filter(Boolean).map(word => /^\d/.test(word) ? word : word[0].toUpperCase() + word.slice(1)).join(' ') : '';
 };
 
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -157,8 +171,11 @@ const isBye = name => /^bye\b/i.test(name);
 function splitPlace(venue, court) {
   venue = clean(venue); court = clean(court);
   if (venue && !court) {
-    const parts = venue.split(/\s+[-–|·]\s+|,\s+|:\s+/);
-    if (parts.length > 1 && /\b(court|ct|floor|gym)\b|^\d+$/i.test(parts.at(-1))) { court = parts.pop(); venue = parts.join(' '); }
+    // "Lincoln High School (1)"
+    const inside = venue.match(/^(.+?)\s*\(((?:(?:court|ct\.?|floor)\s*)?#?\d+[a-z]?)\)$/i);
+    const parts = inside ? [venue] : venue.split(/\s+[-–|·]\s+|,\s+|:\s+/);
+    if (inside) [, venue, court] = inside;
+    else if (parts.length > 1 && /\b(court|ct|floor|gym)\b|^\d+$/i.test(parts.at(-1))) { court = parts.pop(); venue = parts.join(' '); }
     else if (/^(court|ct)\b/i.test(venue)) { court = venue; venue = ''; }
     else {
       const tail = venue.match(/^(.+?)\s+((?:court|ct\.?)\s*#?\w+)$/i);
@@ -171,13 +188,19 @@ function splitPlace(venue, court) {
 
 export function scheduleFromTable(table, columns, today) {
   const at = (row, id) => id in columns ? clean(row[columns[id]]) : '';
-  const divisions = new Map(), teams = new Map(), games = [], unread = [], byes = [];
+  const divisions = new Map(), teams = new Map(), games = [], unread = [], byes = [], exposure = isExposureTable(table);
+  let hidden = 0;
   const team = (name, division, pool) => {
     if (!name || isPlaceholder(name)) return null;
     const key = `${division}|${fold(name)}`;
     if (!teams.has(key)) teams.set(key, { key, name, division, pool: '', roster: null });
     if (pool && !teams.get(key).pool) teams.get(key).pool = pool;
     return key;
+  };
+  // Exposure always ends the place with the court, whatever the court is called: "Lincoln High School (Main)".
+  const place = (venue, court) => {
+    const [, gym, inside] = exposure && !court && venue.match(/^(.+?)\s*\(([^()]+)\)$/) || [];
+    return splitPlace(gym || venue, inside || court);
   };
   let lastDate = '';
   table.rows.forEach((row, i) => {
@@ -188,21 +211,26 @@ export function scheduleFromTable(table, columns, today) {
     // A heading repeated for each day, or a day on a line of its own.
     if (!home && !away) { lastDate = readDate(dateCell || clean(row.find(cell => clean(cell))), today) || lastDate; return; }
     if (matchesHeading(row, table)) return;
+    if (hiddenName.test(home) || hiddenName.test(away)) {
+      hidden++;
+      [home, away] = [home, away].map(name => hiddenName.test(name) ? 'TBD' : name);
+    }
     if (isBye(home) || isBye(away)) { byes.push(line); return; }
     const date = readDate(dateCell, today) || lastDate, time = readTime(timeCell) || (/[:.]/.test(dateCell) ? readTime(dateCell.replace(/^\S+\s+(?=\d{1,2}:)/, '')) : '');
     if (!date || !home || !away) { unread.push(line); return; }
     if (dateCell) lastDate = date;
     const divisionName = at(row, 'division') || 'All teams', division = fold(divisionName);
     if (!divisions.has(division)) divisions.set(division, { key: division, name: divisionName });
-    const type = at(row, 'type'), poolName = at(row, 'pool'), pool = poolName.replace(/^pool\s+/i, '');
+    const type = at(row, 'type'), poolName = at(row, 'pool') || type.match(/^pool\s+\S+$/i)?.[0] || '', pool = poolName.replace(/^pool\s+/i, '');
     const waiting = isPlaceholder(home) || isPlaceholder(away), poolPlay = poolWords.test(type) || /^pool\b/i.test(poolName);
     const bracket = !poolPlay && (waiting || bracketWords.test(type) || bracketWords.test(poolName));
     const homeKey = team(home, division, bracket ? '' : pool), awayKey = team(away, division, bracket ? '' : pool);
     const score = id => /^\d{1,3}$/.test(at(row, id)) ? +at(row, id) : null, hs = score('hs'), as = score('as'), id = at(row, 'id');
     games.push({
-      key: /\d/.test(id) ? `#${fold(id)}` : '', line, division, home: homeKey, away: awayKey,
+      // The same number Exposure uses when it is connected with keys, so a director can switch between the two.
+      key: /\d/.test(id) ? `${exposure ? '' : '#'}${fold(id)}` : '', line, division, home: homeKey, away: awayKey,
       homeText: homeKey ? '' : home, awayText: awayKey ? '' : away, when: time ? `${date}T${time}` : '', date,
-      ...splitPlace(at(row, 'venue'), at(row, 'court')), bracket, typed: Boolean(type || poolName), label: bracket ? type || (bracketWords.test(poolName) ? poolName : '') : '',
+      ...place(at(row, 'venue'), at(row, 'court')), bracket, typed: Boolean(type || poolName), label: bracket ? type || (bracketWords.test(poolName) ? poolName : '') : '',
       hs: hs != null && as != null ? hs : null, as: hs != null && as != null ? as : null,
     });
   });
@@ -216,9 +244,11 @@ export function scheduleFromTable(table, columns, today) {
   const lines = list => `row${list.length === 1 ? '' : 's'} ${list.slice(0, 5).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more` : ''}`;
   const issues = [];
   if (unread.length) issues.push(`${plural(unread.length, 'row')} left out, because a date or team is missing: ${lines(unread)}.`);
+  if (hidden && teams.size) issues.push(`${plural(hidden, 'game')} ${hidden === 1 ? 'is' : 'are'} missing a team name. ${applyCredit}`);
   if (byes.length) issues.push(`${plural(byes.length, 'bye')} left out: ${lines(byes)}.`);
-  return check({ name: '', city: '', divisions: [...divisions.values()], teams: [...teams.values()], games, issues });
+  return check({ name: '', city: '', divisions: [...divisions.values()], teams: [...teams.values()], games, issues, hidden });
 }
+const applyCredit = 'Exposure Events shows “(Apply Credit)” until a team’s credit is applied there. Apply it, export Default again and bring in the new file.';
 const matchesHeading = (row, table) => ['home', 'away', 'matchup'].some(id => id in table.columns && fold(row[table.columns[id]]) === fold(table.headings[table.columns[id]]));
 
 /* ---------- Exposure Events ---------- */
@@ -316,8 +346,11 @@ function check(plan) {
   return { ...plan, issues };
 }
 export const planDates = plan => [...new Set(plan.games.map(game => game.date))].sort();
+// Every team's name is hidden, so there is nothing to bring in yet and the columns aren't the problem.
+export const namesHidden = plan => Boolean(plan.hidden) && !plan.teams.length;
 export function planProblem(plan) {
   if (!plan.games.length) return 'No games found. Check that the columns are matched to the right headings.';
+  if (namesHidden(plan)) return `This file has no team names. ${applyCredit}`;
   const dates = planDates(plan), days = Math.round((Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 86400000) + 1;
   if (days > 7) return `These games cover ${days} days. A tournament can run up to 7, so keep one weekend and import the rest separately.`;
   return '';

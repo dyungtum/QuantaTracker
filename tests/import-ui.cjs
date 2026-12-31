@@ -1,0 +1,53 @@
+// A director uploads the file Exposure Events makes, gets a tournament, and uploads it again after a change.
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
+const day = (() => { const date = new Date(Date.now() + 9 * 864e5); return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`; })();
+const listed = (teams, late = '9:00 AM') => ['GameId,Type,Date,Time,Location,Division,Away,Home,AwayScore,HomeScore,StreamingType,StreamingUrl,Label,Status,Note',
+  ...[['701', '8:00 AM', 0, 1], ['702', late, 1, 2]].map(([id, time, away, home]) => [id, 'Pool A', day, time, 'Lincoln High (1)', '16U', teams[away], teams[home], '', '', '', '', '', '', ''].map(cell => `"${cell}"`).join(','))].join('\r\n');
+const teams = ['Lake Hawks', 'Minneapolis Elite Black', 'Bay Bears'];
+const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM","A1 vs. A2\n16U"\n`;
+
+(async () => {
+  const browser = await chromium.launch();
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage({ viewport: { width, height: 850 }, serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const add = (name, text) => page.locator('[data-import-file=schedule]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+    const main = () => page.locator('#main').innerText(), heading = name => page.getByRole('heading', { name, level: 1 }).waitFor();
+
+    await page.goto(base + '?signin=organizer&screen=import');
+    await page.getByRole('button', { name: 'Exposure Events' }).click();
+    await heading('Import from Exposure Events');
+    assert.match(await main(), /Scores[\s\S]*Export[\s\S]*Default/);
+    await add('test-tournament-games_1.csv', grid);
+    await page.getByRole('alert').getByText(/grids.*Default/).waitFor();
+    await add('test-tournament-game.csv', listed(Array(3).fill('(Apply Credit)')));
+    await page.getByText(/This file has no team names/).waitFor();
+    assert.equal(await page.locator('[data-import-form=save]').count(), 0);
+    assert.equal(await page.locator('.import-columns[open]').count(), 0, 'the message comes first, not the columns');
+    await page.locator('[data-import=back]').click();
+
+    await add('spring-classic-game.csv', listed(teams));
+    await heading('Check your tournament');
+    assert.equal(await page.locator('[data-detail=name]').inputValue(), 'Spring Classic');
+    assert.match(await main(), /Lincoln High · Court 1/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.locator('[data-import-form=save] .pri').click();
+    await page.getByText('Tournament imported.').waitFor();
+
+    await page.locator('#main [data-menu]').first().click();
+    await page.locator('[data-act=tImport]:visible').first().click();
+    await heading('Update from Exposure Events');
+    await add('spring-classic-game (1).csv', listed(teams, '2:00 PM'));
+    await heading('Update Spring Classic');
+    assert.match(await main(), /1 game moved[\s\S]*1 game the same/);
+    await page.locator('[data-import-form=save] .pri').click();
+    await page.getByText('Tournament updated.').waitFor();
+    assert.deepEqual(errors, []);
+    console.log(`Passed importing from Exposure Events at ${width}px`);
+    await page.close();
+  }
+  await browser.close();
+})().catch(error => { console.error(error); process.exit(1); });

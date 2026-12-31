@@ -1354,7 +1354,7 @@ const quick=quickPlay({hosted,unit:!!document.querySelector('meta[name=quantatra
   navigate:()=>{if(tab==='play')gameRoute('',{push:true,view:currentView()})}});
 
 // Tournaments that live in another system. QuantaTracker copies the schedule and adds the scores and stats.
-const importer=importPage({S,esc,icon,infoTip:(...args)=>infoTip(...args),goIcon:()=>goIcon(),dayName:day=>dayName(day),clock:time=>hm(time),today,now:()=>nowS(),newId:()=>rid(),toast,message:error=>errMsg(error),
+const importer=importPage({S,canConnect:!cloud.available,esc,icon,infoTip:(...args)=>infoTip(...args),goIcon:()=>goIcon(),dayName:day=>dayName(day),clock:time=>hm(time),today,now:()=>nowS(),newId:()=>rid(),toast,message:error=>errMsg(error),
   save:build=>store.editCollections(['tours','leagues','teams','games','sports'],records=>{
     const known=Object.values(records.sports).find(item=>/^basketball$/i.test(item.name)&&!item.sample)?.id,sport=known||rid();
     return build(records,sport,known?{}:{sports:{[sport]:{name:'Basketball',minRoster:5,maxRoster:15,minToPlay:5,ejectionGames:1,allowTies:false}}});

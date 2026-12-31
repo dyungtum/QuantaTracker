@@ -680,7 +680,7 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 @media (min-width: 710px) and (max-width: 1090px) { .event-home .tiles > :nth-child(3):last-child { grid-column: 1 / -1; } }
 
 /* Bringing in a tournament from another system */
-.import-page { max-width: 760px; margin-inline: auto; }
+.import-page { width: 100%; max-width: 760px; margin-inline: auto; }
 .import-page > * + * { margin-top: 16px; }
 .import-back { display: inline-flex; align-items: center; gap: 4px; margin-left: -10px; }
 .import-back .ui-icon { width: 16px; height: 16px; transform: rotate(180deg); }
@@ -696,6 +696,9 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .import-page label:is(.btn, .pri):focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .import-page label:is(.btn, .pri) .ui-icon { width: 18px; height: 18px; }
 .import-paste textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--card); color: var(--ink); font: 14px/1.5 var(--sans); }
+.import-steps { display: grid; gap: 8px; padding-left: 22px; }
+.import-steps li::marker { font-weight: 600; }
+.import-connect form { margin-top: 14px; }
 .import-paste[open] > .btn { margin-top: 10px; }
 .import-sample { justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin-left: -10px; }
 .import-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
