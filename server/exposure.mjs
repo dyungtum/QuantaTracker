@@ -12,6 +12,12 @@ export async function exposure(input,{send=fetch,now=()=>new Date()}={}){
   const {key,secret,action,event}=input||{};
   if(![key,secret].every(value=>typeof value==='string'&&/^[\x21-\x7e]{4,300}$/.test(value.trim())))throw refuse('Paste both keys from your Exposure Events dashboard.',400);
   let calls=0;
+  // Names the part that went wrong and the shape of the answer, never what was in it.
+  const odd=(part,response,value)=>{
+    const shape=Array.isArray(value)?'a list':value&&typeof value==='object'?Object.entries(value).slice(0,6).map(([name,item])=>`${text(name)}: ${item===null?'empty':Array.isArray(item)?'list':typeof item}`).join(', ')||'nothing in it':
+      String(response?.headers.get('content-type')||'no type').split(';')[0];
+    return Object.assign(refuse(`Exposure Events sent something we can’t read yet. Upload the schedule file for now. (Details: ${[part,response?.status,shape].filter(Boolean).join(', ')})`,502),{odd:true});
+  };
   async function get(resource,query){
     const path='/api/v1/'+resource,timestamp=now().toISOString();
     if(++calls>limit)throw refuse('This tournament is too big to bring in all at once. Use a spreadsheet instead.',413);
@@ -20,21 +26,36 @@ export async function exposure(input,{send=fetch,now=()=>new Date()}={}){
     let response;
     try{
       response=await send(`${host}${path}?${new URLSearchParams(query)}`,{redirect:'manual',signal:AbortSignal.timeout(15000),
-        headers:{Accept:'application/json','Content-Type':'application/json',Timestamp:timestamp,Authentication:`${key.trim()}.${signature}`}});
+        // Say who is calling. A site's firewall can turn away a request with no name, and a worker doesn't add one.
+        headers:{'User-Agent':'QuantaTracker/1.0 (+https://quantatracker.com)',Accept:'application/json','Content-Type':'application/json',Timestamp:timestamp,Authentication:`${key.trim()}.${signature}`}});
     }catch{throw refuse('Can’t reach Exposure Events right now. Try again in a minute.',502)}
-    if([401,403].includes(response.status))throw refuse('Exposure Events didn’t accept those keys. Copy both again from your dashboard, under API.',400);
     if(response.status===429)throw refuse('Exposure Events is asking us to slow down. Try again in a minute.',429);
-    const value=response.ok?await response.json().catch(()=>null):null;
-    if(!value)throw refuse(response.status===404?'Exposure Events couldn’t find that tournament.':'Exposure Events sent something unexpected. Try again, or use a spreadsheet.',502);
+    const raw=await response.text().catch(()=>''),value=(()=>{try{return JSON.parse(raw)}catch{return null}})(),fault=(value?.Errors||value?.errors)?.[0];
+    // Exposure says why in the answer. Pass its own words on, because a refused account and a mistyped key need different fixes.
+    if(fault||[401,403].includes(response.status)){
+      const code=Number(fault?.Code??fault?.code),said=text(fault?.Message??fault?.message).trim();
+      // No reason in Exposure's own format means something in front of it answered. Name it, so it can be fixed.
+      if(!fault&&response.status===403){
+        const note=text(value?.Message||value?.message||raw.match(/<title>([^<]*)/i)?.[1]||(/</.test(raw)?'':raw)).trim().slice(0,90);
+        const clue=[403,response.headers.get('server'),response.headers.get('cf-mitigated'),note].filter(Boolean).join(', ');
+        throw refuse(`Exposure Events blocked our connection, so your keys may be fine. Upload the schedule file for now. (Details: ${clue})`,502);
+      }
+      const why=code===6||code===10?'This Exposure Events account isn’t allowed to use its keys yet. Ask Exposure Events to turn on API access.':
+        code===12?'Exposure Events’ connection is down right now. Try again later.':code===1?'Exposure Events couldn’t find that tournament.':'Exposure Events didn’t accept those keys. Copy both again from your dashboard, under API.';
+      throw refuse(said?`${why} It said: “${said}”`:why,400);
+    }
+    if(!response.ok||!value||typeof value!=='object')throw response.status===404?refuse('Exposure Events couldn’t find that tournament.',502):odd(resource,response,value);
     return value;
   }
   async function all(resource,name,query){
     const results=[];
     for(let page=1;;page++){
-      const list=(await get(resource,{...query,page,pagesize:50}))[name];
-      if(!Array.isArray(list?.Results))throw refuse('Exposure Events sent something unexpected. Try again, or use a spreadsheet.',502);
-      results.push(...list.Results);
-      if(!list.Results.length||results.length>=(list.Total??0))return results;
+      const value=await get(resource,{...query,page,pagesize:50}),list=value[name];
+      // An empty list can come back as nothing at all.
+      const found=Array.isArray(list)?list:list?.Results??[];
+      if(!Array.isArray(found)||!(name in value)&&Object.keys(value).length)throw odd(resource,null,list&&typeof list==='object'?list:value);
+      results.push(...found.filter(Boolean));
+      if(!found.length||results.length>=(list.Total??0))return results;
     }
   }
   if(action==='events'){
@@ -42,12 +63,17 @@ export async function exposure(input,{send=fetch,now=()=>new Date()}={}){
     return {events:events.filter(e=>!e.Archive).map(e=>({id:e.Id,name:text(e.Name),start:text(e.StartDate),end:text(e.EndDate),city:text(e.Address?.City)}))};
   }
   if(action!=='event'||!Number.isSafeInteger(event)||event<1)throw refuse('Choose a tournament.',400);
-  const detail=(await get('events',{id:event})).Event;
+  // A tournament that isn't public yet can be missing on its own but still be in the director's list.
+  const detail=(await get('events',{id:event}).catch(error=>{if(error.odd)return null;throw error}))?.Event||(await all('events','Events',{})).find(item=>item.Id===event);
   if(!detail)throw refuse('Exposure Events couldn’t find that tournament.',404);
-  const teams=await all('teams','Teams',{eventid:event,includes:'Players,Pools'});
+  // The games already name both teams, so a problem with rosters or pools never stops an import.
+  const optional=error=>{if(error.odd)return null;throw error};
+  const teams=await all('teams','Teams',{eventid:event,includes:'Players,Pools'}).catch(optional)||await all('teams','Teams',{eventid:event}).catch(optional)||[];
   const games=await all('games','Games',{eventid:event});
   const side=t=>t?{id:t.TeamId||null,name:text(t.Name),pool:text(t.Pool),score:typeof t.Score==='number'?t.Score:null}:null;
   return {
+    // Exposure keeps the games back until the schedule is published. Null means it didn't say.
+    published:typeof detail.Settings?.ShowSchedule==='boolean'?detail.Settings.ShowSchedule:null,
     event:{id:detail.Id,name:text(detail.Name),city:text(detail.Address?.City),start:text(detail.StartDate)},
     teams:teams.map(t=>({id:t.Id,name:text(t.Name),divisionId:t.Division?.Id??null,division:text(t.Division?.Name),pool:text(t.Pools?.[0]?.Pool?.Name),
       players:(t.Players||[]).slice(0,60).map(p=>({id:p.PlayerId??p.Id??null,number:text(p.Number),name:text([p.FirstName,p.LastName].filter(Boolean).join(' '))}))})),

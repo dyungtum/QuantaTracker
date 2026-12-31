@@ -11,5 +11,6 @@ __pycache__/
 .wrangler/
 
 site/
+/.amplify/
 .secrets/
 amplify.local.json

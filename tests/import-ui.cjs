@@ -41,7 +41,9 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     assert.match(await main(), /Lincoln High · Court 1/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('[data-import-form=save] .pri').click();
-    await page.getByText('Tournament imported.').waitFor();
+    await heading('Spring Classic is in');
+    assert.match(await main(), /What’s next[\s\S]*Update schedule/);
+    await page.getByRole('button', { name: 'Open tournament' }).click();
 
     await page.locator('#main [data-menu]').first().click();
     await page.locator('[data-act=tImport]:visible').first().click();
@@ -51,6 +53,28 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     assert.match(await main(), /1 game moved[\s\S]*1 game the same/);
     await page.locator('[data-import-form=save] .pri').click();
     await page.getByText('Tournament updated.').waitFor();
+
+    // Hidden names don't stop an import. They fill in with a later export.
+    await page.goto(base + '?signin=organizer&screen=import');
+    await page.getByRole('button', { name: 'Exposure Events' }).click();
+    const elsewhere = text => text.replaceAll('Lincoln High', 'Roosevelt High').replace(/"70(\d)"/g, '"80$1"');
+    await add('winter-open-game.csv', elsewhere(listed(Array(3).fill('(Apply Credit)'))));
+    await heading('So close. The team names are hidden.');
+    await page.locator('.import-file').getByText('winter-open-game.csv').waitFor();
+    await page.getByRole('button', { name: 'Continue without names' }).click();
+    await heading('Winter Open');
+    await page.locator('[data-import-form=save] .pri').click();
+    await heading('Winter Open is in');
+    await page.getByRole('button', { name: 'Open tournament' }).click();
+    await page.locator('#main [data-menu]').first().click();
+    await page.locator('[data-act=tImport]:visible').first().click();
+    await add('winter-open-game (1).csv', elsewhere(listed(teams)));
+    await page.locator('.import-hoop.shot').waitFor();
+    await page.getByText('Ready to update').waitFor();
+    assert.doesNotMatch(await main(), /\d+ games? (new|removed)/);
+    await page.locator('[data-import-form=save] .pri').click();
+    await page.getByText('Tournament updated.').waitFor();
+    assert.match(await main(), /Lake Hawks/);
 
     // A spreadsheet that names its columns oddly is still read. Only a real gap is asked about.
     const sheet = async (text, wanted) => {
@@ -63,6 +87,38 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     assert.match(await main(), /Hawks[\s\S]*Bears/);
     await sheet(`Date,Home,Host city\n${day},Hawks,Eagan\n${day},Bears,Edina`, 'One quick question');
     assert.equal(await page.locator('[data-column]').count(), 1);
+    // Connected with keys: the games come in, and "Check again" picks up the names once credits are applied.
+    let named = false, published = false;
+    const side = (id, name) => ({ id, name: named ? name : '(Apply Credit)', pool: 'A', score: null });
+    await page.route('**/connect/exposure', route => route.fulfill({ json: route.request().postDataJSON().action === 'events' ? { events: [{ id: 30, name: 'Key Classic', start: day, end: day, city: 'Eagan' }] } :
+      { event: { id: 30, name: 'Key Classic', city: 'Eagan', start: day }, published, teams: [], games: !published ? [] : [{ id: 901, date: day, time: '9:00 AM', divisionId: 1, division: '16U', venue: 'Key Gym', court: '1', bracket: '', home: side(1, 'Lake Hawks'), away: side(2, 'Bay Bears') }] } }));
+    await page.goto(base + '?signin=organizer&screen=import');
+    await page.getByRole('button', { name: 'Exposure Events' }).click();
+    await page.getByText('Connect with keys instead').click();
+    await page.locator('[data-key=key]').fill('abcd1234');
+    await page.locator('[data-key=secret]').fill('abcd1234');
+    await page.getByRole('button', { name: 'Find my tournaments' }).click();
+    await page.getByRole('button', { name: 'Key Classic' }).click();
+    await heading('Exposure is holding back the games');
+    assert.match(await main(), /isn’t published/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-hold-${width}.png` });
+    await page.getByRole('button', { name: 'Upload the file instead' }).click();
+    await heading('Drop in your schedule');
+    await page.getByText('Connect with keys instead').click();
+    await page.getByRole('button', { name: 'Find my tournaments' }).click();
+    await page.getByRole('button', { name: 'Key Classic' }).click();
+    await heading('Exposure is holding back the games');
+    published = true;
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await heading('So close. The team names are hidden.');
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${width}.png` });
+    named = true;
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await heading('Key Classic');
+    await page.locator('[data-import-form=save] .pri').click();
+    await heading('Key Classic is in');
+    assert.match(await main(), /Lake Hawks/);
     assert.deepEqual(errors, []);
     console.log(`Passed importing from Exposure Events at ${width}px`);
     await page.close();

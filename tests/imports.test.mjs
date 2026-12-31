@@ -159,6 +159,7 @@ function exposureSite({ games = 3, calls = [] } = {}) {
     const url = new URL(address);
     calls.push(url.pathname);
     assert.equal(url.host, 'basketball.exposureevents.com');
+    assert.match(headers['User-Agent'], /^QuantaTracker/);
     const message = `${keys.key}&GET&${headers.Timestamp}&${url.pathname}`.toUpperCase();
     if (headers.Authentication !== `${keys.key}.${createHmac('sha256', keys.secret).update(message).digest('base64')}`) return Response.json({}, { status: 401 });
     if (url.pathname.endsWith('/events')) return Response.json(url.searchParams.has('id') ? { Event: { Id: 30, Name: 'Hoops Fest', StartDate: '1/9/2027', Address: { City: 'Gilbert' } } } :
@@ -178,10 +179,39 @@ test('Exposure Events: signed requests, every page, and nothing private passed o
   assert.deepEqual(plan.teams.map(team => [team.name, team.pool, team.roster]), [['Hawks', 'A', [{ key: '100', num: '12', name: 'Alex Ellis' }]], ['Bulls', 'A', [{ key: '200', num: '12', name: 'Alex Ellis' }]]]);
   assert.deepEqual(plan.games.slice(0, 3).map(game => [game.key, game.when, game.hs, game.bracket, game.homeText]), [['64', '2027-01-09T09:00', 58, false, ''], ['65', '2027-01-09T09:00', null, false, ''], ['66', '2027-01-09T09:00', null, true, 'Winner Game 1']]);
 });
+test('Exposure Events: blanks, a tournament that isn’t public and missing credits still import', async () => {
+  const base = exposureSite({ games: 2 }), json = value => Response.json(value);
+  const site = answers => async (address, options) => { const url = new URL(address), kind = url.pathname.split('/').at(-1), own = answers[kind]?.(url); return own === undefined ? base(address, options) : own; };
+  const load = answers => exposure({ ...keys, action: 'event', event: 30 }, { send: site(answers) });
+  for (const teams of [() => json({ Teams: null }), () => json({ Teams: { Results: null, Total: 0 } }), () => json({}), () => new Response('<html>', { status: 500 })]) {
+    const plan = planFromExposure(await load({ teams }));
+    assert.deepEqual([plan.games.length, plan.teams.map(team => team.name)], [2, ['Hawks', 'Bulls']]);
+  }
+  assert.equal((await load({ events: url => url.searchParams.has('id') ? json({ Event: null }) : undefined })).event.name, 'Hoops Fest');
+  assert.equal(planFromExposure(await load({ games: () => json({ Games: { Results: null } }) })).games.length, 0);
+  const unpublished = planFromExposure(await load({ games: () => json({ Games: { Results: [] } }), events: () => json({ Event: { Id: 30, Name: 'Hoops Fest', Settings: { ShowSchedule: false } } }) }));
+  assert.deepEqual([unpublished.published, unpublished.games.length], [false, 0]);
+  await assert.rejects(load({ games: () => json({ Games: { Results: 'secret name' } }) }), error => /games.*Results: string/.test(error.message) && !/secret/.test(error.message));
+  const hide = async credited => { const result = await load({}); for (const game of result.games) { game.home.name = '(Apply Credit)'; if (!credited) game.away.name = ''; } result.teams = result.teams.filter(team => credited && team.name === 'Bulls'); return planFromExposure(result); };
+  const none = await hide(false);
+  assert.deepEqual([none.teams.length, none.hidden, none.games[0].homeText], [0, 4, 'TBD']);
+  assert.match(planProblem(none), /hid the team names/);
+  const some = await hide(true);
+  assert.deepEqual([some.teams.map(team => team.name), planProblem(some)], [['Bulls'], '']);
+});
+test('keys are signed the way Exposure’s guide shows', async () => {
+  const { createHmac: sign } = await import('../server/hmac.mjs');
+  assert.equal(await sign('m9E9pk999m9LyZ99JFNgCVb3gz8Ixojy', '999A99HE0TR297&GET&2012-09-27T20:33:55.3564453Z&/API/V1/EVENTS'), '4IyM4Cn6ZYDalubdz7SxJb0E4355KZBzQpJWieBlLns=');
+});
 test('Exposure Events: wrong keys and outages say what to do', async () => {
   const send = exposureSite();
   await assert.rejects(exposure({ ...keys, secret: 'wrongkey', action: 'events' }, { send }), { status: 400, message: /didn’t accept/ });
   await assert.rejects(exposure({ key: '', secret: '', action: 'events' }, { send }), { status: 400 });
+  const says = (status, body) => assert.rejects.bind(null, exposure({ ...keys, action: 'events' }, { send: async () => new Response(body, { status }) }));
+  const fault = (Code, Message) => JSON.stringify({ Errors: [{ Code, Message }] });
+  await says(403, fault(6, 'Permission denied.'))(/turn on API access.*“Permission denied\.”/);
+  await says(200, fault(2, 'Authentication Header is invalid.'))(/didn’t accept.*“Authentication Header is invalid\.”/);
+  await says(403, '<html><title>Just a moment</title>')({ status: 502, message: /blocked our connection.*403.*Just a moment/ });
   await assert.rejects(exposure({ ...keys, action: 'event', event: '30/../x' }, { send }), /Choose/);
   await assert.rejects(exposure({ ...keys, action: 'events' }, { send: async () => { throw Error('down'); } }), { status: 502 });
   await assert.rejects(exposure({ ...keys, action: 'events' }, { send: async () => new Response('<html>') }), { status: 502 });
@@ -192,6 +222,22 @@ test('the live site only connects for its own pages', async () => {
   const refused = await call('https://site.test', '{"key":"","secret":""}');
   assert.deepEqual([refused.status, (await refused.json()).error], [400, 'Paste both keys from your Exposure Events dashboard.']);
   assert.equal((await call('https://site.test', 'x'.repeat(3000))).status, 400);
+});
+test('the AWS site only connects for its own pages, and never past the size limit', async t => {
+  const { makeServer } = await import('../server/connect.mjs'), seen = [];
+  const server = makeServer(async input => { seen.push(input); return { events: [] }; });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = (origin, body, path = '/connect/exposure') => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body });
+  assert.equal((await call('https://elsewhere.test', '{}')).status, 403);
+  assert.equal((await call(base, '{}', '/connect/other')).status, 404);
+  assert.equal((await call(base, `"${'x'.repeat(3000)}"`)).status, 400);
+  assert.equal((await call(base, 'not json')).status, 400);
+  assert.equal(seen.length, 0);
+  const good = await call(base, '{"action":"events"}');
+  assert.deepEqual([good.status, await good.json(), seen], [200, { events: [] }, [{ action: 'events' }]]);
+  assert.equal((await fetch(base + '/connect/exposure', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://quantatracker.com', 'x-forwarded-host': 'quantatracker.com' }, body: '{}' })).status, 200);
 });
 test('the hosted server connects only for a signed-in organizer', async t => {
   const { openDatabase } = await import('../server/accounts.mjs'), { makeServer } = await import('../server/main.mjs');

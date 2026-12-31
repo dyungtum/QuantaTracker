@@ -293,14 +293,18 @@ const matchesHeading = (row, table) => ['home', 'away', 'matchup'].some(id => id
 
 /* ---------- Exposure Events ---------- */
 // The server sends only these fields. See server/exposure.mjs.
-export function planFromExposure({ event, teams, games }) {
+export function planFromExposure({ event, teams, games, published = null }) {
   const divisions = new Map(), known = new Map();
   const division = (id, name) => {
     const key = String(id ?? fold(name));
     if (!divisions.has(key)) divisions.set(key, { key, name: clean(name) || 'All teams' });
     return key;
   };
+  // Until a team's credit is applied, Exposure sends a note, or nothing, in place of its name.
+  const unnamed = name => !clean(name) || hiddenName.test(clean(name));
+  let hidden = 0;
   for (const team of teams) {
+    if (unnamed(team.name)) continue;
     known.set(String(team.id), {
       key: String(team.id), name: clean(team.name), division: division(team.divisionId, team.division), pool: clean(team.pool).replace(/^pool\s+/i, ''),
       roster: team.players?.length ? team.players.map(player => ({ key: String(player.id ?? ''), num: clean(player.number), name: clean(player.name) })) : null,
@@ -313,6 +317,7 @@ export function planFromExposure({ event, teams, games }) {
     const time = readTime(game.time), bracket = Boolean(clean(game.bracket)), key = division(game.divisionId, game.division);
     const side = value => {
       const id = String(value?.id ?? '');
+      if ((value?.id || clean(value?.name)) && unnamed(value.name) && !known.has(id)) { hidden++; return { id: null, text: 'TBD' }; }
       if (!value?.id) return { id: null, text: clean(value?.name) || 'TBD' };
       if (!known.has(id)) known.set(id, { key: id, name: clean(value.name), division: key, pool: '', roster: null });
       const pool = clean(value.pool).replace(/^pool\s+/i, '');
@@ -328,7 +333,8 @@ export function planFromExposure({ event, teams, games }) {
     });
   }
   const issues = unread.length ? [`${plural(unread.length, 'game')} left out, because the date is missing.`] : [];
-  return check({ name: clean(event.name), city: clean(event.city), divisions: [...divisions.values()], teams: [...known.values()], games: list, issues });
+  if (hidden && known.size) issues.push(`Some games are missing a team name. ${applyCredit}`);
+  return check({ name: clean(event.name), city: clean(event.city), divisions: [...divisions.values()], teams: [...known.values()], games: list, issues, hidden, published });
 }
 
 /* ---------- Rosters from a second file ---------- */
