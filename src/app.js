@@ -61,6 +61,8 @@ function gameRoute(id,{push=false,view}={}){
     const event=view.tab==='tours'?view.tournament?.tp:'';
     url.searchParams.delete('signin');
     url.searchParams.delete('screen');
+    if(view.tab==='join'&&joinCode)url.searchParams.set('join',joinCode);
+    else url.searchParams.delete('join');
     url.searchParams.delete('order');
     url.searchParams.delete('cancelled');
     if(event && view.tournament.tt && store?.hasPublishedTournament(event))url.searchParams.set('tab',view.tournament.tt);
@@ -767,7 +769,7 @@ const gamesPlace=()=>places()[1][0];
 function accountPages(){
   const R=role(),league=leagueSpace();
   return [
-    ...(keepsSquads()?[['squads','My teams','people','Your rosters, ready for any tournament']]:[]),
+    ...(keepsSquads()?[['squads','My teams','people','Rosters, schedules and parents']]:familyTeams().length?[['season','Team schedule','list','Every game your players’ teams have']]:[]),
     ...(account?.children?.length?[['playerHistory','Player history','stats',account.children.length>1?'Every game your players have been in':'Every game your player has been in']]:[]),
     ...(hosted||!account?[]:R==='admin'?[...(league?[]:[['staff','Staff','people','Who can keep score and check people in']]),['wset','Settings','gear','Your organization, backups and samples']]:
       R==='official'&&!league&&viewAs?[['work','My games','whistle','Games you’re assigned to']]:[]),
@@ -775,7 +777,7 @@ function accountPages(){
 }
 /* A page inside another one keeps its parent lit, so it's always clear where you are. */
 const placeOf=page=>page==='player'?person.place==='games'?gamesPlace():'tours':page==='import'?'tours':['games','schedule','standings','gameDay'].includes(page)?gamesPlace():page;
-const pageOpens=page=>page==='player'?seesPlayer(person.team):page==='import'?role()==='admin'&&!leagueSpace():page.startsWith('season')?keepsSquads():places().some(([key])=>key===placeOf(page))&&(page!=='standings'||leagueSpace())||page==='tours'||accountPages().some(([key])=>key===page);
+const pageOpens=page=>page==='player'?seesPlayer(person.team):page==='import'?role()==='admin'&&!leagueSpace():page==='join'?!hosted:page==='season'?keepsSquads()||scheduleTeams().length>0:page==='seasonUpload'?keepsSquads():places().some(([key])=>key===placeOf(page))&&(page!=='standings'||leagueSpace())||page==='tours'||accountPages().some(([key])=>key===page);
 
 function pendingCampusInvites(){
   const joined=new Set(myTeams().map(team=>team.league));
@@ -1449,7 +1451,7 @@ async function adoptAccount({welcome=false}={}){
   const signIn=details=>{account={id:person.id,real:true,role:details?.kind||'guest',label:details?.name||person.name||'My account',email:person.email||'',tournaments:demoEvents()}};
   me=person.id;viewAs='';ctx.showSample=true;
   followStore.signIn(me);
-  cloudSquads={};cloudGames={};cloudLoaded=false;
+  cloudSquads={};cloudGames={};cloudInvites={};cloudMembers=[];cloudPlayers=[];cloudLoaded=false;
   // Someone who was here before sees their own page while AWS answers.
   if(known){signIn(known);if(tab==='home')restoreView();queue()}
   let details=null,problem='';
@@ -1481,7 +1483,7 @@ function accountForm({first=false}={}){
   },{sub:first?'Continue':'Save'});
   const choices=document.createElement('fieldset');
   choices.className='account-kind';
-  choices.innerHTML=`<legend>Which are you?</legend>${kinds.map(([value,label,hint])=>`<label class="opt"><input type="radio" name="kind" value="${value}"${account.role===value?' checked':''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}`;
+  choices.innerHTML=`<legend>Which are you?</legend>${kinds.map(([value,label,hint])=>`<label class="opt"><input type="radio" name="kind" value="${value}"${account.role===value||joinCode&&account.role==='guest'&&value==='parent'?' checked':''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}`;
   sheet.querySelector('#f .two').after(choices);
   sheet.querySelector('[name="name"]').maxLength=60;
 }
@@ -1688,7 +1690,7 @@ function render(){
   const R=role(),M=md();
   // A league has no single game to show without a link, so it opens the list.
   if(!pageOpens(tab)||tab==='gameDay'&&leagueSpace()&&!new URL(location.href).searchParams.has('game'))tab=tab==='gameDay'?gamesPlace():places()[0][0];
-  const place=placeOf(tab),setupPage=accountPages().find(([key])=>key===(tab.startsWith('season')?'squads':tab));
+  const place=placeOf(tab),setupPage=accountPages().find(([key])=>key===tab||key==='squads'&&tab.startsWith('season'));
   document.title=(places().find(([key])=>key===place)?.[1]||setupPage?.[1]||'Tournaments')+' | QuantaTracker';
   const ae=document.activeElement;
   const main=$('#main');
@@ -4260,7 +4262,7 @@ function sampleRemovals(current){
     teams:Object.values(current.teams).filter(attached),
     people:sample('people').filter(player=>leagueIds.has(player.league)&&!retainedPlayers.has(player.id)),
     tix:Object.values(current.tix).filter(attached),
-    squads:sample('squads'),squadGames:sample('squadGames'),
+    squads:sample('squads'),squadGames:sample('squadGames'),squadMembers:sample('squadMembers'),
     sports:sample('sports').filter(sport=>!usedSports.has(sport.id)),
     incidents:Object.values(current.incidents).filter(incident=>gameIds.has(incident.game)),
     fa:Object.values(current.fa).filter(agent=>leagueIds.has(agent.league)),
@@ -4268,7 +4270,7 @@ function sampleRemovals(current){
   return Object.fromEntries(Object.entries(removals).filter(([,items])=>items.length)
     .map(([name,items])=>[name,Object.fromEntries(items.map(record=>[record.id,null]))]));
 }
-const clearSample=()=>store.editCollections(['games','leagues','tours','teams','people','tix','sports','incidents','fa','squads','squadGames'],sampleRemovals);
+const clearSample=()=>store.editCollections(['games','leagues','tours','teams','people','tix','sports','incidents','fa','squads','squadGames','squadMembers'],sampleRemovals);
 
 /* ---------- tournaments ----------
    A tournament (collection "tours") is a weekend event. Each division is stored as a league with a `tour` field,
@@ -4873,13 +4875,13 @@ function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournamen
     const games=[...live,...next].filter(game=>game.tour===T.id&&!ours(game)).slice(0,3);
     return games.length?block(`More in ${esc(T.name)}`,courtAgenda(games,'',{day:true,list:true}),`<button type="button" class="ghost see-all" data-act="squadSchedule" data-id="${esc(T.id)}">Full schedule${icon('right')}</button>`):'';
   }).join('');
-  const coach=account.role==='coach',waiting=!lead&&!now.length&&!upcoming.length&&(teams.size||mySquads().length);
+  const coach=account.role==='coach',waiting=!lead&&!now.length&&!upcoming.length&&(teams.size||scheduleTeams().length);
   return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
     ${lead?leadGame(lead,true):''}
     ${squadsCard()}${kids}${followingCard()}
-    ${!coach&&!teams.size&&canFollow()?followPrompt():''}
+    ${!coach&&!account.real&&!teams.size&&!familyTeams().length&&canFollow()?followPrompt():''}
     ${now.length?block('Also playing now',tiles(now)):''}
-    ${upcoming.length?block('Upcoming games',tiles(upcoming.slice(0,6)),mySquads().length?`<button type="button" class="ghost see-all" data-act="seasonOpen" data-id="${esc(mySquads()[0].id)}">Full schedule${icon('right')}</button>`:upcoming.length>6?seeAll('games','All my games'):''):''}
+    ${upcoming.length?block('Upcoming games',tiles(upcoming.slice(0,6)),scheduleTeams().length?`<button type="button" class="ghost see-all" data-act="seasonOpen" data-id="${esc(scheduleTeams()[0].id)}">Full schedule${icon('right')}</button>`:upcoming.length>6?seeAll('games','All my games'):''):''}
     ${waiting?`<section class="card empty no-games"><h2>No upcoming games</h2><p class="muted">${entered.length?'New games show up here once they’re scheduled.':coach?'Add your schedule, or enter a tournament.':'Your team’s games show up here once they’re scheduled.'}</p>${mySquads().length?`<button class="pri" type="button" data-act="seasonOpen" data-id="${esc(mySquads()[0].id)}">Add your schedule</button>`:''}</section>`:''}
     ${latest.length?block('Latest scores',tiles(latest)):''}
     ${others}${tournaments}
@@ -4906,8 +4908,8 @@ function eventHome(){
   const phase=T=>{const status=tournamentRegistration(T);return (account?.real&&T.sample?'Demo · ':'')+(R==='admin'?tNext(T).t:status==='open'&&!eventEnded(T)?'Registration open':T.venues?.[0]?.name||T.city||'')};
   const open=tours.filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
   const events=(open.length?open:tours).slice(0,3),children=(account?.children||[]).filter(id=>S.people[id]);
-  const kids=children.length?block(children.length>1?'My players':'My player',`<ul class="rows card">${children.map(id=>`<li><button type="button" class="row-open" data-act="openChild" data-id="${esc(id)}" aria-label="Open ${esc(nm(id))}’s history"></button>
-      <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">${esc(childTeams(id)||'Games, stats and shots')}</span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`):'';
+  const kids=familyBlock(children.map(id=>`<li><button type="button" class="row-open" data-act="openChild" data-id="${esc(id)}" aria-label="Open ${esc(nm(id))}’s history"></button>
+      <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">${esc(childTeams(id)||'Games, stats and shots')}</span></span><span class="row-end">${goIcon()}</span></li>`));
   if(personal)return ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments:events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''});
   return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
     ${lead?leadGame(lead,ours(lead)):''}
@@ -6154,10 +6156,10 @@ const emptyRows=count=>Array.from({length:Math.max(0,count)},()=>({}));
 
 /* ----- a coach's own teams: one roster, used by every tournament they enter ----- */
 // A real account keeps its teams on AWS. A demo account keeps them in this browser.
-let cloudSquads={},cloudGames={},cloudProblem='',cloudLoaded=false;
+let cloudSquads={},cloudGames={},cloudInvites={},cloudMembers=[],cloudPlayers=[],cloudProblem='',cloudLoaded=false;
 const squadsNow=()=>account?.real?cloudSquads:S.squads;
 async function loadSquads(){
-  try{[cloudSquads,cloudGames]=await Promise.all([cloud.loadTeams(),cloud.loadGames()]);cloudProblem=''}
+  try{[cloudSquads,cloudGames,cloudInvites,cloudMembers,cloudPlayers]=await Promise.all([cloud.loadTeams(),cloud.loadGames(),cloud.loadInvites(),cloud.loadMembers(),cloud.loadPlayers()]);cloudProblem=''}
   catch(error){cloudProblem=errMsg(error);throw error}
   finally{cloudLoaded=true;queue()}
 }
@@ -6185,7 +6187,7 @@ function squadsCard(){
   const squads=mySquads();
   if(!squads.length)return account.real&&(cloudProblem||!cloudLoaded)?'':`<section class="card empty"><h2>Add your team once</h2><p class="muted">Its roster fills in every tournament you enter.</p><button class="pri" type="button" data-act="squadNew">Add your team</button></section>`;
   return block('My teams',`<ul class="rows card">${squads.map(squad=>`<li><button type="button" class="row-open" data-act="tab" data-id="squads" aria-label="Open ${esc(squad.name)}"></button>
-    <span class="with-crest">${crest(squad.id,squad.name)}<span><span class="who-name">${esc(squad.name)}</span><span class="sub-line">${squad.roster.length?plural(squad.roster.length,'player'):'No players yet'}</span></span></span><span class="row-end">${goIcon()}</span></li>`).join('')}</ul>`);
+    <span class="with-crest">${crest(squad.id,squad.name)}<span><span class="who-name">${esc(squad.name)}</span><span class="sub-line">${squad.roster.length?plural(squad.roster.length,'player'):'No players yet'}</span></span></span><span class="row-end">${waitingOn(squad.id).length?`<span class="pill partial">${plural(waitingOn(squad.id).length,'request')}</span>`:''}${goIcon()}</span></li>`).join('')}</ul>`);
 }
 V.squads=()=>{
   if(account?.real&&!cloudLoaded)return workspaceHeading('My teams')+'<p class="muted" role="status">Loading your teams…</p>';
@@ -6195,26 +6197,175 @@ V.squads=()=>{
     const id=esc(squad.id),name=esc(squad.name),entries=squadEntries(squad.id),open=entries.filter(takesRoster(S.tours));
     const roster=byNumber(squad.roster);
     return `<section class="team-hero squad" aria-labelledby="squad-${id}"><header class="team-band" style="${nameColors(squad.name)}"><div class="team-dialog-head">${crest(squad.id,squad.name)}<div><h2 id="squad-${id}">${name}</h2><p>${[squad.club?esc(squad.club):'',plural(roster.length,'player')].filter(Boolean).join(' · ')}</p></div></div></header>
-      <div class="squad-body"><section><header class="block-head"><h3>Roster</h3><span class="row"><button class="btn sm" type="button" data-act="squadEdit" data-id="${id}">Edit roster<span class="vh"> for ${name}</span></button>${moreMenu([{act:'squadDelete',id:squad.id,icon:'close',label:'Delete team',danger:true}],{name:`More actions for ${squad.name}`,look:'ghost sm'})}</span></header>
+      <div class="squad-body"><div><section><header class="block-head"><h3>Roster</h3><span class="row"><button class="btn sm" type="button" data-act="squadEdit" data-id="${id}">Edit roster<span class="vh"> for ${name}</span></button>${moreMenu([{act:'squadDelete',id:squad.id,icon:'close',label:'Delete team',danger:true}],{name:`More actions for ${squad.name}`,look:'ghost sm'})}</span></header>
         ${roster.length?`<ol class="coach-roster">${roster.map(player=>`<li><b>${esc(player.num||'–')}</b><span>${esc(player.name)}</span></li>`).join('')}</ol>`:'<p class="muted">No players yet. Add them once and they’re ready for every tournament.</p>'}</section>
+      ${parentsPart(squad)}</div><div>
       <section><header class="block-head"><h3>Schedule</h3></header>${seasonGlance(squad)}</section>
       <section><header class="block-head"><h3>Tournaments${infoTip('Changes you make here reach every tournament that isn’t over. Players who already played in one stay on its roster.','How rosters carry over')}</h3></header>
         ${entries.length?`<ul class="rows">${entries.map(team=>{const T=S.tours[team.tour];return `<li><button type="button" class="row-open" data-act="squadEntry" data-id="${esc(T.id)}" aria-label="Open ${esc(T.name)}"></button><span><span class="who-name">${esc(T.name)}</span><span class="sub-line">${esc(tRange(T))}${open.includes(team)?'':' · Finished'}</span></span><span class="row-end">${goIcon()}</span></li>`}).join('')}</ul>`:'<p class="muted">Not in a tournament yet.</p>'}
-        ${canEnter?`<button class="btn" type="button" data-act="tab" data-id="tours">Find a tournament</button>`:''}</section></div></section>`;
+        ${canEnter?`<button class="btn" type="button" data-act="tab" data-id="tours">Find a tournament</button>`:''}</section></div></div></section>`;
   }).join('');
   const problem=account?.real&&cloudProblem;
   return `<header class="gd-heading workspace-heading"><h1 tabindex="-1">My teams</h1>${squads.length?add:''}</header>${problem?`<div class="warn" role="alert"><b>${esc(problem)}</b><button class="btn" type="button" data-act="squadsRetry">Try again</button></div>`:''}${problem&&!cards?'':cards?`<div class="squads">${cards}</div>`:
     `<section class="card empty"><h2>Add your team once</h2><p class="muted">Its roster fills in every tournament you enter, so you never type it again.</p>${add}</section>`}`;
 };
+/* ----- parents: the coach shares a link, the parent asks for their player, and the coach approves ----- */
+// A parent never gets the roster, because it holds other children's names. They type their own player's name.
+const inviteCode=id=>account?.real?cloudInvites[id]:S.squadInvites?.[id]?.code;
+const allMembers=()=>account?.real?cloudMembers:Object.entries(S.squadMembers||{}).map(([id,item])=>({...item,id}));
+const parentsOf=id=>allMembers().filter(item=>item.squad===id);
+const waitingOn=id=>parentsOf(id).filter(item=>item.status==='waiting');
+const teamFor=squad=>({id:squad.id,name:squad.name,club:squad.club,coachName:squad.coachName});
+function myPlayers(){
+  if(account?.real)return cloudPlayers;
+  return account?allMembers().filter(item=>item.parent===me&&S.squads?.[item.squad]).map(item=>{
+    const squad=S.squads[item.squad],listed=item.status==='in'&&squad.roster.find(player=>player.playerId===item.playerId);
+    return {...item,player:listed?.name||item.player,number:listed?listed.num:item.number,team:teamFor({...squad,id:item.squad})};
+  }):[];
+}
+// Teams a parent was approved for. A coach's own team is already theirs.
+const familyTeams=()=>[...new Map(myPlayers().filter(item=>item.status==='in'&&squadsNow()?.[item.squad]?.coach!==me).map(item=>[item.squad,item.team])).values()].sort((a,b)=>a.name.localeCompare(b.name));
+const scheduleTeams=()=>[...keepsSquads()?mySquads():[],...hosted?[]:familyTeams()];
+const coachOf=team=>team.coachName?/^coach\b/i.test(team.coachName)?team.coachName:`Coach ${team.coachName}`:'the coach';
+async function saveMember(id,change){
+  if(!account?.real)return store.editCollections(['squadMembers'],({squadMembers})=>({squadMembers:{[id]:change?{...squadMembers[id],...change}:null}}));
+  if(change)await cloud.approveMember(id,change.playerId);else await cloud.removeMember(id);
+  await loadSquads();
+}
+// On a coach's My teams page: who's waiting, then who's in.
+function parentsPart(squad){
+  const members=parentsOf(squad.id).sort((a,b)=>(a.status==='in')-(b.status==='in')||a.parentName.localeCompare(b.parentName)),onRoster=item=>squad.roster.find(player=>player.playerId===item.playerId)?.name||item.player;
+  return `<section class="squad-parents"><header class="block-head"><h3>Parents</h3><button class="btn sm" type="button" data-act="inviteParents" data-id="${esc(squad.id)}">Invite parents<span class="vh"> to ${esc(squad.name)}</span></button></header>
+    ${members.length?`<ul class="rows">${members.map(item=>`<li><span><span class="who-name">${esc(item.parentName)}</span><span class="sub-line">${item.status==='in'?esc(onRoster(item)):`Wants to join for ${esc(item.player)}${item.number?` #${esc(item.number)}`:''}`}</span></span><span class="row-end">${item.status==='in'
+      ?moreMenu([{act:'memberRemove',id:item.id,icon:'close',label:'Remove from team',danger:true}],{name:`More actions for ${item.parentName}`,look:'ghost sm'})
+      :`<button class="pri sm" type="button" data-act="memberApprove" data-id="${esc(item.id)}">Review<span class="vh"> ${esc(item.parentName)}</span></button>`}</span></li>`).join('')}</ul>`:'<p class="muted">Parents you approve can see this team’s schedule.</p>'}</section>`;
+}
+async function makeInvite(id){
+  if(account.real){const code=await cloud.makeInvite(id);cloudInvites={...cloudInvites,[id]:code};return code}
+  const code=crypto.randomUUID().replaceAll('-','');
+  await store.editCollections(['squadInvites'],()=>({squadInvites:{[id]:{code,coach:me}}}));
+  return code;
+}
+async function inviteDialog(id,fresh=false){
+  const squad=squadsNow()[id];
+  if(squad?.coach!==me)return;
+  const code=!fresh&&inviteCode(id)||await makeInvite(id),url=new URL(location.pathname,location.origin);
+  url.searchParams.set('join',code);
+  // One short message that fits in a text. The link comes last, so messaging apps show its picture.
+  const message=`Join ${squad.name} on QuantaTracker to see our schedule: ${url.href}`,phone=matchMedia('(pointer: coarse)').matches,canShare=typeof navigator.share==='function';
+  const sheet=modal(`<div class="gd-sign-head"><h2>Invite parents</h2><button type="button" data-act="close" class="ghost close-x" aria-label="Close">${icon('close')}</button></div>
+    <p class="muted">Text this to your parents or a group chat. You approve each one before they see the schedule.</p>
+    <label class="field">Message<textarea rows="4" data-message>${esc(message)}</textarea></label><p class="err" role="alert"></p>
+    <div class="row">${phone||canShare?`<button type="button" class="pri" data-send>${phone?'Text or share':'Share'}</button>`:''}<button type="button" class="${phone||canShare?'btn':'pri'}" data-copy>Copy message</button><span role="status"></span></div>
+    <div class="invite-more"><button type="button" class="ghost" data-new>Make a new link</button><button type="button" class="ghost" data-off>Turn off link</button></div>`);
+  sheet.classList.add('invite-dialog');
+  const box=sheet.querySelector('[data-message]'),note=sheet.querySelector('[role="status"]'),more=sheet;
+  // A coach can change the words. The link always goes along.
+  const text=()=>{const words=box.value.trim();return words.includes(url.href)?words:`${words} ${url.href}`.trim()};
+  const copy=async()=>{
+    try{await navigator.clipboard.writeText(text());note.textContent='Copied. Paste it into a text or group chat.'}
+    catch{box.value=text();box.focus();box.select();note.textContent='Select and copy the message.'}
+  };
+  sheet.querySelector('[data-copy]').onclick=copy;
+  const send=sheet.querySelector('[data-send]');
+  if(send)send.onclick=async()=>{
+    // The phone's own share screen lists Messages and every chat app. Without one, open a new text.
+    if(!canShare){location.href=`sms:?&body=${encodeURIComponent(text())}`;return}
+    try{await navigator.share({text:text()})}
+    catch(error){if(error.name!=='AbortError')await copy()}
+  };
+  more.querySelector('[data-new]').onclick=()=>confirmM('Make a new link?',()=>{setTimeout(()=>run(()=>inviteDialog(id,true)))},{summary:'The old link stops working. Parents who already joined stay.',submitLabel:'Make a new link'});
+  more.querySelector('[data-off]').onclick=()=>run(async()=>{
+    if(account.real){await cloud.removeInvite(id);const {[id]:_,...rest}=cloudInvites;cloudInvites=rest}
+    else await store.editCollections(['squadInvites'],()=>({squadInvites:{[id]:null}}));
+    closeM();toast('Link turned off. Parents who already joined stay.');
+  });
+}
+function approveForm(id){
+  const member=allMembers().find(item=>item.id===id),squad=squadsNow()[member?.squad];
+  if(squad?.coach!==me)return;
+  const roster=byNumber(cleanRoster(squad.roster)),same=roster.find(player=>player.name.toLowerCase()===member.player.toLowerCase());
+  const sheet=form(`Approve ${member.parentName}?`,[{k:'playerId',label:'Which player is theirs?',type:'select',req:1,value:same?.playerId||(roster.length?'':'new'),
+    options:[...same||!roster.length?[]:[['','Choose a player']],...roster.map(player=>[player.playerId,`${player.num?`#${player.num} `:''}${player.name}`]),...same?[]:[['new',`Add ${member.player} to the roster`]]]}],async({playerId})=>{
+    if(playerId==='new'){
+      playerId=crypto.randomUUID();
+      const taken=roster.some(player=>player.num&&+player.num===+member.number&&member.number),player={playerId,num:taken?'':member.number,name:member.player};
+      await saveWithSquads(['teams','tours','games'],records=>{const saved=saveSquadRecords(records,{id:squad.id,before:roster,after:[...roster,player]});return {squads:saved.squads,teams:saved.teams}});
+    }
+    await saveMember(id,{status:'in',playerId});
+    toast(`${member.parentName} can see the schedule now.`);
+  },{sub:'Approve',intro:`They asked to join for <b>${esc(member.player)}</b>${member.number?` #${esc(member.number)}`:''}. Only approve people you know.`,left:'<button type="button" class="ghost danger" data-decline>Decline</button>'});
+  sheet.querySelector('[data-decline]').onclick=()=>run(async()=>{await saveMember(id,null);closeM();toast('Request declined.')});
+}
+// The page a coach's link opens.
+let joinCode='',invitedTo;
+function openJoin(value){joinCode=String(value||'').toLowerCase().replace(/[^0-9a-f]/g,'').slice(0,32);invitedTo=undefined;tab='join'}
+async function findInvite(){
+  const code=joinCode;
+  invitedTo=null;
+  let found;
+  try{
+    if(cloud.available)found=await cloud.openInvite(code);
+    else{const [id]=Object.entries(S.squadInvites||{}).find(([,invite])=>invite.code===code)||[];found=id&&S.squads[id]?teamFor({...S.squads[id],id}):null}
+  }catch(error){found={problem:errMsg(error)}}
+  if(code===joinCode){invitedTo=found||{missing:true};queue()}
+}
+const playerRow=item=>{const open=item.status==='in';return `<li>${open?`<button type="button" class="row-open" data-act="seasonOpen" data-id="${esc(item.squad)}" aria-label="Open ${esc(item.team.name)}’s schedule"></button>`:''}
+  <span class="with-crest">${crest(item.squad,item.team.name)}<span><span class="who-name">${esc(item.player)}</span><span class="sub-line">${esc(item.team.name)}${open&&item.number?` · #${esc(item.number)}`:''}</span></span></span><span class="row-end">${open?'':'<span class="pill">Waiting</span>'}${moreMenu([{act:'playerLeave',id:item.id,icon:'close',label:open?'Leave team':'Take back request',danger:true}],{name:`More actions for ${item.player}`,look:'ghost sm'})}</span></li>`};
+// Every player a parent has: on teams they joined, and any linked to a tournament.
+function familyBlock(rows){
+  const joined=myPlayers(),all=[...joined.map(playerRow),...rows];
+  if(all.length)return block(all.length>1?'My players':'My player',`<ul class="rows card">${all.join('')}</ul>`,account.role==='parent'?`<button type="button" class="ghost see-all" data-act="joinOpen">Add a player${icon('plus')}</button>`:'');
+  return account?.role==='parent'&&(!account.real||cloudLoaded&&!cloudProblem)?`<section class="card empty"><h2>Join your player’s team</h2><p class="muted">Ask the coach for their team link, then open it on this device.</p><button class="pri" type="button" data-act="joinOpen">I have a link</button></section>`:'';
+}
+V.join=()=>{
+  if(!joinCode)return `<div class="join-page"><div class="gd-heading"><h1 tabindex="-1">Join a team</h1></div><form class="card" id="join-link"><label class="field">Team link from the coach<input name="link" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste it here"></label><p class="err" role="alert"></p><button class="pri">Continue</button></form></div>`;
+  if(invitedTo===undefined)findInvite();
+  if(!invitedTo||account?.real&&!cloudLoaded)return workspaceHeading('Join a team')+'<p class="muted" role="status">Opening your invite…</p>';
+  if(invitedTo.missing||invitedTo.problem)return `<div class="join-page"><section class="card empty"><h1 tabindex="-1">${invitedTo.problem?'This link didn’t open':'This link no longer works'}</h1><p class="muted">${esc(invitedTo.problem||'Ask the coach for a new one.')}</p>${invitedTo.problem?'<button class="pri" type="button" data-act="joinRetry">Try again</button>':'<button class="btn" type="button" data-act="joinOpen">Use another link</button>'}</section></div>`;
+  const team=invitedTo,mine=myPlayers().filter(item=>item.squad===team.id),signedIn=cloud.available?account?.real:Boolean(account),own=squadsNow()?.[team.id]?.coach===me&&signedIn;
+  const demo=!cloud.available&&account?.id!=='demo-parent'?'<button class="pri" type="button" data-act="joinDemo">Continue as the demo parent</button>':'';
+  const body=own?`<h2>This is your team’s link</h2><p class="muted">Send it to your parents. This is the page they’ll see.</p>${demo}`
+    :!signedIn?`<h2>See your player’s schedule</h2><p class="muted">Sign in, then tell ${esc(coachOf(team))} which player is yours.</p>${cloud.available?'<button class="pri" type="button" data-act="joinSignIn">Sign in or create an account</button>':demo}`
+    :account.real&&account.role==='guest'?'<h2>First, tell us your name</h2><p class="muted">The coach needs to know who’s asking.</p><button class="pri" type="button" data-act="accountDetails">Add your name</button>'
+    :`${mine.length?`<ul class="rows">${mine.map(playerRow).join('')}</ul>${mine.some(item=>item.status==='in')?`<button class="pri" type="button" data-act="seasonOpen" data-id="${esc(team.id)}">See the schedule</button>`:`<p class="muted">You’ll see the schedule once ${esc(coachOf(team))} says yes.</p>`}`:''}
+      <form id="join-form"><h2>${mine.length?'Another player on this team?':'Who’s your player?'}</h2>${account.real?'<p class="muted">We’re still testing. Please use made-up player names for now.</p>':''}
+        <div class="join-fields"><label class="field">Player’s name<input name="player" required maxlength="80" autocomplete="off" placeholder="First and last name"></label><label class="field">Jersey number<input name="number" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Optional" data-digits></label></div>
+        <p class="err" role="alert"></p><button class="${mine.length?'btn':'pri'}">Ask to join</button></form>`;
+  return `<div class="join-page"><section class="team-hero squad" aria-labelledby="join-team"><header class="team-band" style="${nameColors(team.name)}"><div class="team-dialog-head">${crest(team.id,team.name)}<div><h1 id="join-team" tabindex="-1">${esc(team.name)}</h1><p>${esc([team.club,team.coachName?coachOf(team):''].filter(Boolean).join(' · ')||'You’re invited')}</p></div></div></header><div class="join-body">${body}</div></section></div>`;
+};
+function useJoinLink(sheet){
+  const text=sheet.elements.link.value.trim();
+  let code='';
+  try{code=new URL(text).searchParams.get('join')||''}catch{code=text}
+  if(!/^[0-9a-f]{32}$/i.test(code)){sheet.querySelector('.err').textContent='That isn’t a team link. Copy the whole link from the coach’s message.';sheet.elements.link.focus();return}
+  openJoin(code);render();gameRoute('',{view:currentView()});
+}
+async function askToJoin(sheet){
+  const button=sheet.querySelector('button'),problem=sheet.querySelector('.err'),player=sheet.elements.player.value.replace(/\s+/g,' ').trim(),number=sheet.elements.number.value.replace(/\D/g,''),team=invitedTo;
+  problem.textContent='';
+  if(!player||button.disabled)return;
+  if(myPlayers().some(item=>item.squad===team.id&&item.player.toLowerCase()===player.toLowerCase())){problem.textContent=`You already asked about ${player}.`;return}
+  button.disabled=true;
+  try{
+    if(account.real){await cloud.joinTeam({code:joinCode,player,number});await loadSquads().catch(()=>{})}
+    else await store.editCollections(['squadMembers'],()=>({squadMembers:{[crypto.randomUUID()]:{squad:team.id,parent:me,parentName:nm(me),player,number,playerId:'',status:'waiting'}}}));
+    sheet.reset();
+    toast(`Sent. ${coachOf(team).replace(/^the/,'The')} will confirm it’s you.`);
+    render();
+  }catch(error){problem.textContent=errMsg(error)}
+  finally{button.disabled=false}
+}
+document.addEventListener('input',({target})=>{if(target.matches?.('[data-digits]')&&/\D/.test(target.value))target.value=target.value.replace(/\D/g,'')});
 /* ----- a team's season: games at any gym, typed in or uploaded, beside the ones in our tournaments ----- */
 const seasonGamesNow=()=>account?.real?cloudGames:S.squadGames||{};
-const seasonOf=id=>Object.entries(seasonGamesNow()).filter(([,game])=>game.squad===id&&game.coach===me).map(([id,game])=>({...game,id}));
+const seasonOf=id=>Object.entries(seasonGamesNow()).filter(([,game])=>game.squad===id&&(game.coach===me||familyTeams().some(team=>team.id===id))).map(([id,game])=>({...game,id}));
 const seasonKey='quantatracker-season-team';
 let seasonTeamId='',seasonFile=null;
 function openSeason(id){seasonTeamId=id;seasonFile=null;try{sessionStorage.setItem(seasonKey,id)}catch{}}
 function seasonSquad(){
   let saved='';try{saved=sessionStorage.getItem(seasonKey)||''}catch{}
-  const squads=mySquads();
+  const squads=scheduleTeams();
   return squads.find(squad=>squad.id===(seasonTeamId||saved))||squads[0];
 }
 // This team's games in QuantaTracker tournaments. Those have the scores and stats, so a copy the coach typed in steps aside.
@@ -6227,13 +6378,13 @@ function seasonGame(squad,game){
   return {id:game.id,season:true,squad:squad.id,home:first.id,away:second.id,names:{home:first.name,away:second.name},when,untimed,location:game.place,event:game.event,status:over?'final':'scheduled',hs:first.score,as:second.score};
 }
 const seasonGames=squad=>{const entered=enteredGames(squad.id);return seasonOf(squad.id).filter(game=>!entered.some(other=>sameGame(other,game))).map(game=>seasonGame(squad,game))};
-const mySeasonGames=()=>keepsSquads()?mySquads().flatMap(seasonGames):[];
+const mySeasonGames=()=>scheduleTeams().flatMap(seasonGames);
 function seasonTile(game,{day=false,grouped=false}={}){
-  const over=done(game),scored=game.hs!=null,time=game.untimed?'Time TBD':esc(hm(game.when.slice(11))),date=day?esc(shortDay(game.when)):'';
+  const mine=squadsNow()[game.squad]?.coach===me,over=done(game),scored=game.hs!=null,time=game.untimed?'Time TBD':esc(hm(game.when.slice(11))),date=day?esc(shortDay(game.when)):'';
   const team=(side,other)=>({id:game[side],name:game.names[side],score:game[side==='home'?'hs':'as']??'',won:scored&&game.hs!==game.as&&(side==='home')===(game.hs>game.as),lost:scored&&game.hs!==game.as&&(side==='home')===(game.hs<game.as)});
-  return gameTile({home:game.home,away:game.away,first:team('home'),second:team('away'),over:over&&scored,top:`<b>${over?scored?grouped?date:'Final':'Add score':time}</b>`,
+  return gameTile({home:game.home,away:game.away,first:team('home'),second:team('away'),over:over&&scored,top:`<b>${over?scored?grouped?date:'Final':mine?'Add score':'Played':time}</b>`,
     lines:[over?grouped&&scored?'':date||(game.untimed?'':time):date,esc(game.location||'')],notes:game.event?`<small>${esc(game.event)}</small>`:'',
-    open:`data-act="seasonGame" data-id="${esc(game.id)}"`,label:`Edit ${game.names.home} vs ${game.names.away}, ${dayName(game.when.slice(0,10))}`});
+    open:mine?`data-act="seasonGame" data-id="${esc(game.id)}"`:'',label:`Edit ${game.names.home} vs ${game.names.away}, ${dayName(game.when.slice(0,10))}`});
 }
 const wholeSeason=squad=>[...enteredGames(squad.id).map(({game})=>game),...seasonGames(squad)].sort(byWhen);
 // The next few games on the My teams page.
@@ -6245,20 +6396,21 @@ function seasonGlance(squad){
 const seasonBack=(act,id,label)=>`<button type="button" class="ghost import-back" data-act="${act}" data-id="${esc(id)}">${icon('right')}${esc(label)}</button>`;
 V.season=()=>{
   if(account?.real&&!cloudLoaded)return workspaceHeading('Schedule')+'<p class="muted" role="status">Loading your schedule…</p>';
-  const squad=seasonSquad(),squads=mySquads();
-  if(!squad)return V.squads();
+  const squad=seasonSquad(),squads=scheduleTeams();
+  if(!squad)return keepsSquads()?V.squads():V.join();
+  const mine=squad.coach===me;
   const id=esc(squad.id),games=wholeSeason(squad),coming=games.filter(game=>!done(game)),over=games.filter(done).reverse();
   // A season is spread out, so it's grouped by month. Each game shows its own day.
   const months=new Map();
   for(const game of coming){const month=(game.when||'').slice(0,7);months.set(month,[...months.get(month)||[],game])}
   const monthName=month=>month?new Date(+month.slice(0,4),+month.slice(5)-1,1).toLocaleDateString([],{month:'long',...month.startsWith(today().slice(0,4))?{}:{year:'numeric'}}):'Date TBD';
-  const actions=`<div class="row director-actions"><button class="pri" type="button" data-act="seasonAdd" data-id="${id}">${icon('plus')}Add game</button><button class="btn" type="button" data-act="seasonUpload" data-id="${id}">${icon('download')}Upload schedule</button></div>`;
-  return `${seasonBack('tab','squads','My teams')}
+  const actions=!mine?'':`<div class="row director-actions"><button class="pri" type="button" data-act="seasonAdd" data-id="${id}">${icon('plus')}Add game</button><button class="btn" type="button" data-act="seasonUpload" data-id="${id}">${icon('download')}Upload schedule</button></div>`;
+  return `${mine?seasonBack('tab','squads','My teams'):seasonBack('tab','home','Home')}
     ${account?.real&&cloudProblem?`<div class="warn" role="alert"><b>${esc(cloudProblem)}</b><button class="btn" type="button" data-act="squadsRetry">Try again</button></div>`:''}
     <div class="gd-heading season-heading"><h1 tabindex="-1">Schedule</h1>${games.length?actions:''}</div>
     ${squads.length>1?`<div class="seg season-teams" role="group" aria-label="Team">${squads.map(item=>`<button type="button" data-act="seasonTeam" data-id="${esc(item.id)}" aria-pressed="${item===squad}">${esc(item.name)}</button>`).join('')}</div>`:`<p class="season-team">${crest(squad.id,squad.name)}${esc(squad.name)}</p>`}
     ${games.length?[...months].map(([month,list])=>block(monthName(month),courtAgenda(list,'',{day:true,list:true}))).join('')+(over.length?block('Results',courtAgenda(over,'',{day:true,list:true,grouped:true})):'')
-      :`<section class="card empty"><h2>Add your season</h2><p class="muted">Type games in, or upload the whole list. Any gym or league works, with or without our cameras.</p>${actions}</section>`}`;
+      :!mine?`<section class="card empty"><h2>No games yet</h2><p class="muted">Games show up here when ${esc(coachOf(squad))} adds them.</p></section>`:`<section class="card empty"><h2>Add your season</h2><p class="muted">Type games in, or upload the whole list. Any gym or league works, with or without our cameras.</p>${actions}</section>`}`;
 };
 async function saveSeason({add=[],change=[],remove=''}){
   if(!account?.real)return store.editCollections(['squadGames'],()=>({squadGames:{...Object.fromEntries([...add,...change].map(({id,...game})=>[id,game])),...remove?{[remove]:null}:{}}}));
@@ -6332,7 +6484,7 @@ async function saveSeasonFile(){
 }
 V.seasonUpload=()=>{
   const squad=seasonSquad();
-  if(!squad)return V.season();
+  if(squad?.coach!==me)return V.season();
   const read=seasonFile&&!seasonFile.error;
   if(!read)return `<div class="import-page">${seasonBack('seasonOpen',squad.id,'Schedule')}<div class="gd-heading"><h1 tabindex="-1">Upload your schedule</h1></div>
     <section class="card import-card"><div class="import-drop"><label class="pri">${icon('plus')}Choose a file<input type="file" class="vh" data-ctl="seasonFile" accept=".xlsx,.csv,.tsv,.txt,.ics"></label><span class="muted">Excel, CSV or a calendar file (.ics)</span></div>
@@ -7461,6 +7613,14 @@ Object.assign(A,{
   accountDetails:()=>accountForm(),
   squadEdit:({id})=>{if(squadsNow()[id]?.coach===me)squadForm(squadsNow()[id])},
   seasonOpen:({id})=>{openSeason(id);A.tab({id:'season'})},
+  inviteParents:({id})=>run(()=>inviteDialog(id)),
+  memberApprove:({id})=>approveForm(id),
+  memberRemove:({id})=>{const member=allMembers().find(item=>item.id===id);if(member)confirmM(`Remove ${member.parentName}?`,()=>saveMember(id,null),{summary:`They will no longer see the schedule.`,submitLabel:'Remove'})},
+  playerLeave:({id})=>{const item=myPlayers().find(item=>item.id===id);if(item)confirmM(item.status==='in'?`Leave ${item.team.name}?`:'Take back your request?',()=>saveMember(id,null),{summary:item.status==='in'?`You’ll stop seeing ${item.player}’s games.`:'',submitLabel:item.status==='in'?'Leave team':'Take it back'})},
+  joinRetry:()=>{invitedTo=undefined;render()},
+  joinOpen:()=>{openJoin('');render();gameRoute('',{push:true,view:currentView()});scrollTo(0,0)},
+  joinSignIn:()=>location.assign(cloud.signInUrl(`/?account=1&join=${encodeURIComponent(joinCode)}`)),
+  joinDemo:()=>{const code=joinCode;changeAccount(demoAccounts.find(demo=>demo.id==='demo-parent'));openJoin(code);render();gameRoute('',{view:currentView()})},
   seasonTeam:({id})=>{openSeason(id);render()},
   seasonAdd:({id})=>{if(squadsNow()[id]?.coach===me)seasonForm(squadsNow()[id])},
   seasonGame:({id})=>{const game=seasonGamesNow()[id],squad=squadsNow()[game?.squad];if(squad?.coach===me)seasonForm(squad,{...game,id})},
@@ -7471,13 +7631,16 @@ Object.assign(A,{
   squadEntry:({id})=>{A.tOpen({id});ctx.tt='teams';render();saveCurrentView()},
   squadSchedule:({id})=>{A.tOpen({id});ctx.tt='board';render();saveCurrentView()},
   openChild:({id})=>{gameDay.actions.gdChild({id});A.tab({id:'playerHistory'})},
-  squadDelete:({id})=>run(async()=>{
+  squadDelete:({id,sure=false})=>run(async()=>{
     const {id:_,...squad}=squadsNow()[id]||{};
     if(squad.coach!==me)return;
+    const parents=parentsOf(id);
+    // Parents would have to be invited again, so this one asks first and can’t be undone.
+    if(parents.length&&!sure)return confirmM(`Delete ${squad.name}?`,()=>A.squadDelete({id,sure:true}),{summary:`${plural(new Set(parents.map(item=>item.parentName)).size,'parent')} will lose its schedule. This can’t be undone.`,submitLabel:'Delete team'});
     const real=account.real,games=seasonOf(id),changes=value=>({squads:{[id]:value?squad:null},squadGames:Object.fromEntries(games.map(game=>[game.id,value?game:null]))});
-    if(real){await cloud.deleteTeam(id);await loadSquads()}else await store.editCollections(['squads','squadGames'],()=>changes(false));
+    if(real){await cloud.deleteTeam(id);await loadSquads()}else await store.editCollections(['squads','squadGames','squadMembers','squadInvites'],()=>({...changes(false),squadMembers:Object.fromEntries(parents.map(item=>[item.id,null])),squadInvites:{[id]:null}}));
     if(tab==='season')A.tab({id:'squads'});
-    toast(`${squad.name} deleted. Tournaments keep their rosters.`,()=>run(async()=>{
+    toast(`${squad.name} deleted. Tournaments keep their rosters.`,parents.length?null:()=>run(async()=>{
       if(!real)return store.editCollections(['squads','squadGames'],()=>changes(true));
       await cloud.saveTeam({...squad,id,revision:0});
       if(games.length)await cloud.addGames(games);
@@ -8066,6 +8229,10 @@ document.addEventListener('click',e=>{
   if(btn){e.preventDefault();e.stopPropagation();const t=btn.parentElement,on=!t.classList.contains('open');t.classList.toggle('open',on);btn.setAttribute('aria-expanded',String(on))}
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.info-tip.open').forEach(t=>t.classList.remove('open'))});
+document.addEventListener('submit',e=>{
+  if(e.target.id==='join-form'){e.preventDefault();askToJoin(e.target)}
+  if(e.target.id==='join-link'){e.preventDefault();useJoinLink(e.target)}
+});
 document.addEventListener('change',e=>{const c=e.target.dataset?.ctl;if(!c)return;
   if(c==='seasonFile'){const [file]=e.target.files;if(file)readSeasonFile(file);return}
   if(c==='seasonColumn'||c==='seasonUs'){
@@ -8236,7 +8403,9 @@ async function start(){
       url.searchParams.delete('account');
       history.replaceState(history.state,'',url);
     }
-    const waiting=returning||['teams','schedule'].includes(screen)||Boolean(lastSignedIn());
+    // Known before the account loads, because someone new from a coach's link is most likely a parent.
+    if(params.has('join')&&!hosted)openJoin(params.get('join'));
+    const waiting=returning||['teams','schedule'].includes(screen)||params.has('join')||Boolean(lastSignedIn());
     const adopting=cloud.available&&!hosted&&!demo&&!account?adoptAccount({welcome:returning}):null;
     // Someone who was signed in last time waits a moment for their account, so the page doesn't change under them.
     if(waiting&&adopting)await Promise.race([lastSignedIn()&&!returning?cloud.ready:adopting,new Promise(done=>setTimeout(done,5000))]);
@@ -8245,7 +8414,9 @@ async function start(){
       writeDemoSession(demo);
       tab=places()[0][0];
     }
-    if(linkedGame!==null){
+    if(params.has('join')&&!hosted){
+      openJoin(params.get('join'));
+    }else if(linkedGame!==null){
       tab='gameDay';
       gameDay.followLink(linkedGame);
     }else if(linkedEvent){
@@ -8265,7 +8436,7 @@ async function start(){
       tab='tours';ctx.tp='';ctx.tt='';
     }else if(screen==='teams'&&keepsSquads()){
       tab='squads';
-    }else if(screen==='schedule'&&keepsSquads()){
+    }else if(screen==='schedule'&&scheduleTeams().length){
       tab='season';
     }else if(screen==='import'){
       tab='import';importer.begin();
