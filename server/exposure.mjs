@@ -20,14 +20,20 @@ export async function exposure(input,{send=fetch,now=()=>new Date()}={}){
     let response;
     try{
       response=await send(`${host}${path}?${new URLSearchParams(query)}`,{redirect:'manual',signal:AbortSignal.timeout(15000),
-        headers:{Accept:'application/json','Content-Type':'application/json',Timestamp:timestamp,Authentication:`${key.trim()}.${signature}`}});
+        // Say who is calling. A site's firewall can turn away a request with no name, and a worker doesn't add one.
+        headers:{'User-Agent':'QuantaTracker/1.0 (+https://quantatracker.com)',Accept:'application/json','Content-Type':'application/json',Timestamp:timestamp,Authentication:`${key.trim()}.${signature}`}});
     }catch{throw refuse('Can’t reach Exposure Events right now. Try again in a minute.',502)}
     if(response.status===429)throw refuse('Exposure Events is asking us to slow down. Try again in a minute.',429);
-    const value=await response.json().catch(()=>null),fault=(value?.Errors||value?.errors)?.[0];
+    const raw=await response.text().catch(()=>''),value=(()=>{try{return JSON.parse(raw)}catch{return null}})(),fault=(value?.Errors||value?.errors)?.[0];
     // Exposure says why in the answer. Pass its own words on, because a refused account and a mistyped key need different fixes.
     if(fault||[401,403].includes(response.status)){
       const code=Number(fault?.Code??fault?.code),said=text(fault?.Message??fault?.message).trim();
-      if(!fault&&response.status===403)throw refuse('Exposure Events turned us away before checking the keys. Upload the schedule file instead.',502);
+      // No reason in Exposure's own format means something in front of it answered. Name it, so it can be fixed.
+      if(!fault&&response.status===403){
+        const note=text(value?.Message||value?.message||raw.match(/<title>([^<]*)/i)?.[1]||(/</.test(raw)?'':raw)).trim().slice(0,90);
+        const clue=[403,response.headers.get('server'),response.headers.get('cf-mitigated'),note].filter(Boolean).join(', ');
+        throw refuse(`Exposure Events blocked our connection, so your keys may be fine. Upload the schedule file for now. (Details: ${clue})`,502);
+      }
       const why=code===6||code===10?'This Exposure Events account isn’t allowed to use its keys yet. Ask Exposure Events to turn on API access.':
         code===12?'Exposure Events’ connection is down right now. Try again later.':code===1?'Exposure Events couldn’t find that tournament.':'Exposure Events didn’t accept those keys. Copy both again from your dashboard, under API.';
       throw refuse(said?`${why} It said: “${said}”`:why,400);

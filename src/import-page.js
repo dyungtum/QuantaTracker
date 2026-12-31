@@ -75,7 +75,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       ${canConnect ? `<details class="card import-connect" data-keep-open${tour()?.source?.event || ['key', 'secret', 'connect'].includes(state.field) ? ' open' : ''}><summary>Connect with keys instead</summary><form class="import-card" data-import-form="exposure" autocomplete="off">
         <p class="muted">In Exposure Events, open your dashboard and choose API. Copy both keys. ${infoTip('QuantaTracker uses the keys to read your schedule, then forgets them. They are never saved. It brings in team names, game times, player names and jersey numbers. Birthdays, addresses and phone numbers stay behind.', 'What happens to the keys')}</p>
         <label class="field">API key<input data-key="key" value="${esc(keys.key)}" autocomplete="off" autocapitalize="none" spellcheck="false"${invalid('key')}></label>${err('key')}
-        <label class="field">Secret key<input data-key="secret" type="password" value="${esc(keys.secret)}" autocomplete="new-password"${invalid('secret')}></label>${err('secret')}
+        <label class="field">Secret key<input data-key="secret" value="${esc(keys.secret)}" autocomplete="off" autocapitalize="none" spellcheck="false"${invalid('secret')}></label>${err('secret')}
         ${err('connect')}
         <div class="row"><button class="pri"${state.busy ? ' disabled' : ''}>${state.busy ? esc(state.busy) : state.tour && tour()?.source?.event ? 'Get the latest schedule' : 'Find my tournaments'}</button></div></form></details>` : ''}</div>`,
 

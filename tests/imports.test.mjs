@@ -159,6 +159,7 @@ function exposureSite({ games = 3, calls = [] } = {}) {
     const url = new URL(address);
     calls.push(url.pathname);
     assert.equal(url.host, 'basketball.exposureevents.com');
+    assert.match(headers['User-Agent'], /^QuantaTracker/);
     const message = `${keys.key}&GET&${headers.Timestamp}&${url.pathname}`.toUpperCase();
     if (headers.Authentication !== `${keys.key}.${createHmac('sha256', keys.secret).update(message).digest('base64')}`) return Response.json({}, { status: 401 });
     if (url.pathname.endsWith('/events')) return Response.json(url.searchParams.has('id') ? { Event: { Id: 30, Name: 'Hoops Fest', StartDate: '1/9/2027', Address: { City: 'Gilbert' } } } :
@@ -190,7 +191,7 @@ test('Exposure Events: wrong keys and outages say what to do', async () => {
   const fault = (Code, Message) => JSON.stringify({ Errors: [{ Code, Message }] });
   await says(403, fault(6, 'Permission denied.'))(/turn on API access.*“Permission denied\.”/);
   await says(200, fault(2, 'Authentication Header is invalid.'))(/didn’t accept.*“Authentication Header is invalid\.”/);
-  await says(403, '<html>')({ status: 502, message: /before checking the keys/ });
+  await says(403, '<html><title>Just a moment</title>')({ status: 502, message: /blocked our connection.*403.*Just a moment/ });
   await assert.rejects(exposure({ ...keys, action: 'event', event: '30/../x' }, { send }), /Choose/);
   await assert.rejects(exposure({ ...keys, action: 'events' }, { send: async () => { throw Error('down'); } }), { status: 502 });
   await assert.rejects(exposure({ ...keys, action: 'events' }, { send: async () => new Response('<html>') }), { status: 502 });
