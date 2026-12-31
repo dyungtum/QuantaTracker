@@ -2,7 +2,7 @@ import { advanceText, BEST_RECORDS, placesPerPool, bracketDefs, estGames, feasib
 import { statsPanel, teamReport, teamStatsPanel } from './tournament-stats.js';
 import { importPage, sourceName } from './import-page.js';
 import { followTeam, followingStore, pickPlayer, unfollowTeam } from './following.js';
-import { startScanner, serviceFee, feeLabel, ticketAlphabet, normCode } from './tickets.js';
+import { ticketing, startScanner, serviceFee, feeLabel, ticketAlphabet, normCode } from './tickets.js';
 import { NEW_TIEBREAKERS, TIEBREAKERS, rankRows, advanceOrder, tieOrder, tieText } from './standings.js';
 import { arenaMark, crest, icon, matchColors, setTeamNames, nameColors } from './identity.js';
 import { stageMatch } from './stage.js';
@@ -1217,7 +1217,7 @@ V.staff=(withinPeople=false)=>{
     return `<li><span><span class="who-name">${esc(nm(p))}${p===me?' <span class="muted">(you)</span>':''}</span><span class="sub-line">${p===me?(tour?'Director':'Admin'):tour?'Staff':'Official'}${joined?` · Joined ${esc(joined)}`:''}</span></span>
       ${p===me?'':`<span class="row-end">${moreMenu([{act:'rmStaff',id:p,icon:'close',label:tour?'Remove from staff':'Remove from officials',danger:true}],{name:`More actions for ${nm(p)}`,look:'ghost sm'})}</span>`}</li>`;
   }).join('');
-  const list=`<ul class="rows">${rows}</ul>${people.length>1?'':`<p class="muted">${tour?'No staff yet. Add the people who work the door and the scorer’s table.':'No officials yet. Add one so games can be covered.'}</p>`}`;
+  const list=`<ul class="rows">${rows}</ul>${people.length>1?'':`<p class="muted">${tour?'No staff yet. Add the people who work '+(ticketing?'the door and ':'')+'the scorer’s table.':'No officials yet. Add one so games can be covered.'}</p>`}`;
   return withinPeople?`<section class="card"><div class="card-head">${title}${add}</div>${list}</section>`:
     `<header class="gd-heading workspace-heading">${title}${add}</header><section class="card">${list}</section>`;
 };
@@ -1397,10 +1397,10 @@ function changeAccount(next){
   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
 }
 
-const roleIcons={scorekeeper:'court', guest:'ticket', coach:'whistle', organizer:'trophy', parent:'family', player:'user', official:'whistle'};
+const roleIcons={scorekeeper:'court', guest:ticketing?'ticket':'user', coach:'whistle', organizer:'trophy', parent:'family', player:'user', official:'whistle'};
 const roleHints={
   guest:'Box scores and play-by-play', coach:'Your rosters, sign-ups and games', parent:'Your player’s games and stats',
-  organizer:'Registration, schedules and staff', scorekeeper:'Live scoring and ticket check-in',
+  organizer:'Registration, schedules and staff', scorekeeper:ticketing?'Live scoring and ticket check-in':'Live scoring',
   official:'Assignments and game sheets', player:'Teams and league registration',
 };
 // The league accounts still work with a username and password. Set this to true to list them again.
@@ -2323,7 +2323,7 @@ const A={
     const accounts=accountGroups(listedAccounts,demo=>`data-act="switchAccount" data-id="${esc(demo.id)}" aria-pressed="${demo.id===me}"`,account.workspace==='im');
     const sheet=modal(`${accountHead(roleIcons[account.role],account.label,roleHints[account.role])}
       ${accountPagesHtml()}${organizer?`<section><h3>Workspace</h3>${choices('setMode',[['tour','Tournaments'],['im','Leagues']],md())}</section>
-      <div class="folds">${foldRow('','Preview as',`Now: ${views.find(([key])=>key===viewAs)[1]}`,`<p class="muted">${tour?'See what each role sees while you stay signed in. In the fan and coach preview, no team or ticket is saved.':'See what each role sees while you stay signed in.'}</p>${choices('previewLegacyRole',views,viewAs)}`)}
+      <div class="folds">${foldRow('','Preview as',`Now: ${views.find(([key])=>key===viewAs)[1]}`,`<p class="muted">${tour?'See what each role sees while you stay signed in. In the fan and coach preview, no team '+(ticketing?'or ticket ':'')+'is saved.':'See what each role sees while you stay signed in.'}</p>${choices('previewLegacyRole',views,viewAs)}`)}
         ${foldRow('','Switch demo account',`${listedAccounts.length} accounts to try`,accounts)}</div>`:
         `<section><h3>Switch demo account</h3>${accounts}</section>`}
       <div class="account-out"><button type="button" class="btn" data-act="signOut">${cloud.user()?'Back to my account':'Sign out'}</button></div>`);
@@ -4991,18 +4991,18 @@ function tourPage(T){
   const tabs=[
     infoFirst?info:null,
     ['board','Schedule',()=>drafting?draftBar(T)+(boardGames.length?tBoard(T,boardGames,schedule):''):tBoard(T,games,schedule)],
-    staff&&!T.source?['door','Door check-in',()=>tDoor(T)]:null,
+    ticketing&&staff&&!T.source?['door','Door check-in',()=>tDoor(T)]:null,
     ['divs',T.source?'Standings':allFormat(T,'only')?'Bracket':'Pools & brackets',()=>tDivView(T)],
     /^basketball$/i.test(S.sports[T.sport]?.name?.trim()) && games.length ?
       ['stats','Stats',()=>tStats(T,games)] : null,
     admin?['teams',`Teams (${teams.length})`,()=>tTeamsAdmin(T)]:mine.length?['teams','My teams',()=>tTeamsCoach(T)]:null,
-    admin&&!T.source?['tickets','Tickets',()=>tTixAdmin(T)]:tickets.length?['mytix','My tickets',()=>tMyTix(T)]:null,
-    admin&&!T.source?['door','Door check-in',()=>tDoor(T)]:null,
+    ticketing&&admin&&!T.source?['tickets','Tickets',()=>tTixAdmin(T)]:tickets.length?['mytix','My tickets',()=>tMyTix(T)]:null,
+    ticketing&&admin&&!T.source?['door','Door check-in',()=>tDoor(T)]:null,
     infoFirst?null:info,
   ].filter(Boolean);
   if(!tabs.some(([key])=>key===ctx.tt))ctx.tt=!admin&&games.length?'board':'info';
   // The director has seven sections. The three used least wait under More, unless one of them is open.
-  const seldom=admin?['tickets','door','stats'].map(name=>tabs.find(([key])=>key===name)).filter(Boolean):[];
+  const seldom=admin&&ticketing?['tickets','door','stats'].map(name=>tabs.find(([key])=>key===name)).filter(Boolean):[];
   const later=seldom.filter(([key])=>key!==ctx.tt);
   const current=tabs.find(([key])=>key===ctx.tt);
   const schedule=ctx.tt==='board'?tournamentScheduleSelection(T,boardGames):null;
@@ -7717,7 +7717,7 @@ Object.assign(A,{
         return {[event.id]:{...event,status:'complete',allowReg:false}};
       },['games']);
       toast('Tournament complete. Results are locked.');
-    },{summary:'This locks results and ends ticket sales. Organizers can reopen the tournament from the menu at the top.',submitLabel:'Mark tournament complete'});
+    },{summary:`This locks results${ticketing?' and ends ticket sales':''}. Organizers can reopen the tournament from the menu at the top.`,submitLabel:'Mark tournament complete'});
   },
   tReopen:d=>{
     if(role()!=='admin')return;
@@ -7740,9 +7740,9 @@ Object.assign(A,{
    The fan pays face value plus a QuantaTracker service fee; the director keeps face value. Payments are simulated until a processor is connected. */
 const ticketQuote=T=>`${money(+T.tix.price+serviceFee(+T.tix.price))} per ticket including fees`;
 const tTix=tid=>arr('tix').filter(x=>x.tour===tid);
-const myTix=tid=>tTix(tid).filter(x=>x.buyer===walletOwner()).sort((a,b)=>(a.created||'').localeCompare(b.created||'')||a.code.localeCompare(b.code));
+const myTix=tid=>!ticketing?[]:tTix(tid).filter(x=>x.buyer===walletOwner()).sort((a,b)=>(a.created||'').localeCompare(b.created||'')||a.code.localeCompare(b.code));
 const ticketSalesAvailable=T=>T.status!=='complete'&&!eventEnded(T);
-const tixOn=T=>!!T.tix?.on&&ticketSalesAvailable(T);
+const tixOn=T=>ticketing&&!!T.tix?.on&&ticketSalesAvailable(T);
 const tixLeft=(T,sold=T.sold??tTix(T.id).length)=>T.tix?.cap?Math.max(0,+T.tix.cap-sold):Infinity;
 const admissionSoldOut='<span class="pill ticket-sold-out">Admission sold out</span>';
 const newCode=(used=new Set(Object.values(S.tix).map(ticket=>ticket.code)))=>{let c;do{c=Array.from({length:8},()=>ticketAlphabet[Math.floor(Math.random()*ticketAlphabet.length)]).join('');c=c.slice(0,4)+'-'+c.slice(4)}while(used.has(c));return c};
@@ -8142,7 +8142,7 @@ document.addEventListener('input',e=>{
 });
 
 const MODES={
-  tour:['Tournaments','Manage divisions, courts, brackets, and tickets.'],
+  tour:['Tournaments',`Manage divisions, courts${ticketing?', brackets, and tickets':' and brackets'}.`],
   im:['Leagues','Run seasons with registration, weekly schedules, and playoffs.'],
 };
 const modeCard=(key,current)=>{

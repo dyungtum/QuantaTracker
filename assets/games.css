@@ -940,7 +940,7 @@ main:has(> .import-page > .import-stage) { padding-top: 0; }
 .import-plays li::before { content: counter(play); color: var(--go); font: 700 46px/.86 var(--display); }
 .import-plays b { display: block; font: 600 17px/1.35 var(--sans); }
 .import-plays div { color: #dbe3f1; }
-.import-path { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; vertical-align: middle; }
+.import-path { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; vertical-align: middle; }
 .import-path > * { padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,.12); color: white; font: 600 14px/1.3 var(--sans); }
 .import-plays .import-path > b { display: inline; font-size: 14px; line-height: 1.3; background: white; color: #171a1f; }
 .import-path > .ui-icon { width: 16px; height: 16px; padding: 0; background: none; opacity: .7; }

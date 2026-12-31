@@ -10,7 +10,7 @@ The Amplify Gen 3 build uses email sign-in and private PostgreSQL history for Qu
 
 A prototype for running sports competitions in two modes:
 
-- **Tournaments**, for tournament directors running weekend events. Coaches register and pay for whole teams, fans buy tickets in the browser, and staff check them in at the door.
+- **Tournaments**, for tournament directors running weekend events. Coaches register and pay for whole teams, and staff keep score.
 - **Leagues**, for campus rec and season-long play. Players sign up individually, build their own teams, sign waivers and check in before games.
 
 Sign in as the organizer to switch between Tournaments and Leagues from the account menu at the top right.
@@ -15072,6 +15072,8 @@ In the static demo, open a tournament as **Organizer** and choose **Fan / coach*
 **Stats.** Tournament participants can open a game and choose **Gamecast** to follow the latest play on the court with a running play list. Choose any play to see it on the court. **Go deeper** holds the shot chart with its period and player filters, where misses hit the rim, and the 3D replays. Scorekeepers can correct the chosen play from there. The tournament **Stats** tab includes live and final basketball games, shows public team totals and reserves player totals for tournament accounts. Records count finished games, including forfeits. Forfeited games contribute no points or player credits. A player's game count includes games with a recorded stat. Unassigned baskets and team adjustments can make the official score differ from player totals. Tournament game sheets record the result and incidents only; check-ins and sportsmanship ratings are for leagues only. Incidents identify players by team, jersey and name.
 
 **Quick play.** Shoot around, free throws, pickup games and mini tournaments with no account or schedule. Tap makes and misses by hand, or let a court unit's cameras count them. See [Quick play on a court unit](docs/court-device.md#quick-play). Without a unit, a demo camera plays simulated shots. Sessions stay in the browser, or on the unit for signed-in staff.
+
+> **Ticketing is put away for now.** Ticket sales, My tickets and door check-in are hidden everywhere. Set `ticketing` to `true` in `src/tickets.js` to bring them back. The next two parts describe how they work when they're on.
 
 **Tickets.** Each demo admission ticket covers one person on any tournament day within the browser where it was purchased. The fan pays 5% plus $0.50 per paid ticket, rounded per admission. The listed total includes the fee. A $10 ticket costs $11 and credits the director $10. Team registration has no surcharge. No money moves.
 

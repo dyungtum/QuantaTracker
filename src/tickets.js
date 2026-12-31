@@ -1,4 +1,7 @@
 import {icon} from './identity.js';
+// Ticket sales and door check-in are put away for now, so QuantaTracker does one thing well first. Set this to true to
+// bring all of it back: the code, the saved tickets and the tests are still here.
+export const ticketing = false;
 // Round per paid ticket so the displayed quote matches every order size.
 const percent = 5, fixedCents = 50;
 export const feeLabel = `${percent}% + $${(fixedCents / 100).toFixed(2)}`;

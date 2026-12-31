@@ -135,7 +135,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       ${state.table && !plan.games.length ? `<div class="import-more"><details class="card import-fix" data-keep-open open><summary>Match the columns yourself</summary>${mapper(scheduleFields)}</details></div>` : ''}`;
     const games = [...plan.games].sort((a, b) => (a.when || a.date).localeCompare(b.when || b.date));
     return `${arena({ eyebrow: `${plural(plan.games.length, 'game')} found`, title: 'So close. The team names are hidden.', side: picker('', '', '<button type="button" class="pri" data-import="nameless">Continue without names</button><span>They fill in when you update.</span>'), lead: 'Bring the games in now and add the names later. Or get the names first:', body: steps([
-        '<b>Apply a credit to each team</b>Exposure Events hides a team’s name until you do.', `<b>Export it again</b>${exportPath()}`, '<b>Add the new file</b>The names fill in right here.']) })}
+        `<b>Apply your team credits</b>${path('Event Details', 'Quick Publish', 'Credits')} ${infoTip('Exposure Events hides a team’s name until it has a credit. If you don’t have enough credits, Exposure asks you to buy them first.', 'Why names are hidden')}`, `<b>Export it again</b>${exportPath()}`, '<b>Add the new file</b>The names fill in right here.']) })}
       <section class="import-found"><header class="block-head"><h2>What we already have</h2></header><ul class="tiles">${games.slice(0, 6).map(game => tile(plan, { ...game, homeText: 'Name hidden', awayText: 'Name hidden' }, 'nameless')).join('')}</ul>
         ${games.length > 6 ? `<p class="muted">And ${plural(games.length - 6, 'more game')}.</p>` : ''}</section>`;
   }

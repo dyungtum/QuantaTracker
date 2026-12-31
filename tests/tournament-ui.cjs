@@ -18,6 +18,12 @@ async function check(browser, { name, width, height, colorScheme }) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme, serviceWorkers: 'block' });
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
+  // Ticketing is put away on the site (src/tickets.js). These checks turn it on, so it still works when it comes back.
+  await page.route('**/src/tickets.js', async route => {
+    const response = await route.fetch(), body = await response.text();
+    assert.match(body, /export const ticketing = (true|false);/);
+    await route.fulfill({ response, body: body.replace('export const ticketing = false;', 'export const ticketing = true;') });
+  });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
