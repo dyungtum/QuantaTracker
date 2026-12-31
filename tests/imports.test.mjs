@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { addRosters, buildImport, findTable, isPlaceholder, missingColumns, parseDelimited, planFromExposure, planProblem, readDate, readTable, readTime, rosterFields, scheduleFromTable, usualLength } from '../src/imports.js';
-import { isExposureTable, isGrid, nameFromExport } from '../src/imports.js';
+import { inferColumns, isExposureTable, isGrid, nameFromExport } from '../src/imports.js';
 import { sampleExposure, sampleSchedule } from '../src/import-samples.js';
 import { exposure } from '../server/exposure.mjs';
 import worker from '../server/profile-worker.mjs';
@@ -66,7 +66,7 @@ test('Exposure’s Default export imports as it is', () => {
 test('Exposure hides a team’s name until its credit is applied', () => {
   const hidden = '(Apply Credit)', none = read(exported(Array(5).fill(hidden)));
   assert.equal(none.teams.length, 0);
-  assert.match(planProblem(none), /no team names.*Default/);
+  assert.match(planProblem(none), /hid the team names/);
   const some = read(exported([five[0], hidden, ...five.slice(2)]));
   assert.equal(planProblem(some), '');
   assert.match(some.issues.join(' '), /2 games are missing a team name/);
@@ -200,4 +200,16 @@ test('the hosted server connects only for a signed-in organizer', async t => {
   t.after(() => { server.close(); server.closeAllConnections(); db.close(); });
   const response = await fetch(`http://127.0.0.1:${server.address().port}/connect/exposure`, { method: 'POST', headers: { 'content-type': 'application/json', origin: env.PUBLIC_ORIGIN }, body: JSON.stringify({ ...keys, action: 'events' }) });
   assert.ok([401, 403].includes(response.status), String(response.status));
+});
+test('columns are worked out from what is in them when the headings don’t say', () => {
+  const infer = text => inferColumns(findTable(parseDelimited(text)), today), named = table => Object.fromEntries(Object.entries(table.columns).map(([id, i]) => [id, table.headings[i]]));
+  assert.deepEqual(named(infer('Played on,Tip-time,Lvl,Squad X,Squad Y,Where at\n1/9/2027,9:00 AM,14U,Hawks,Bears,Main\n1/9/2027,10:00 AM,14U,Bears,Owls,Main\n1/9/2027,11:00 AM,14U,Owls,Hawks,East\n')),
+    { date: 'Played on', time: 'Tip-time', division: 'Lvl', home: 'Squad X', away: 'Squad Y' });
+  assert.equal(named(infer('Day,Contest\n1/9/2027,Hawks vs Bears\n1/9/2027,Owls vs. Rush\n')).matchup, 'Contest');
+  // No headings at all: the first row is a game, not a heading.
+  const bare = infer('1/9/2027,9:00 AM,Hawks,Bears\n1/9/2027,10:00 AM,Bears,Owls\n1/9/2027,11:00 AM,Owls,Hawks\n'), plan = scheduleFromTable(bare, bare.columns, today);
+  assert.equal(plan.games.length, 3);
+  assert.deepEqual(plan.issues, []);
+  // Two columns that share nothing aren't guessed to be teams.
+  assert.deepEqual(missingColumns(infer('Date,Coach,Snack\n1/9/2027,Ann,Chips\n1/9/2027,Ben,Fruit\n').columns), ['Home team', 'Away team']);
 });

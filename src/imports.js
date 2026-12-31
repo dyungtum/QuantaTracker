@@ -125,6 +125,46 @@ export const nameFromExport = file => {
   return slug ? slug.split('-').filter(Boolean).map(word => /^\d/.test(word) ? word : word[0].toUpperCase() + word.slice(1)).join(' ') : '';
 };
 
+// When the headings don't say what a column holds, its cells usually do: dates look like dates, and the two team columns
+// share the same names. A file with no headings at all starts with its first game.
+export function inferColumns(table, today) {
+  const isDate = cell => (/[/-]|[a-z]{3}/i.test(cell) || /^[45]\d{4}(\.\d+)?$/.test(cell)) && Boolean(readDate(cell, today));
+  if (!table.found && table.headings.some(isDate)) {
+    table = { ...table, headings: table.headings.map((_, i) => `Column ${i + 1}`), rows: [table.headings.map(cell => /^Column \d+$/.test(cell) ? '' : cell), ...table.rows], blank: false, offset: table.offset - 1 };
+  }
+  if (!missingColumns(table.columns).length) return table;
+  const columns = { ...table.columns }, sample = table.rows.slice(0, 300), width = Math.max(0, ...sample.map(row => row.length));
+  const cells = i => sample.map(row => clean(row[i])).filter(Boolean), free = () => Array.from({ length: width }, (_, i) => i).filter(i => !Object.values(columns).includes(i));
+  const guess = (id, test, share = .8) => {
+    if (id in columns) return;
+    const at = free().find(i => { const list = cells(i); return list.length && list.filter(test).length / list.length >= share; });
+    if (at !== undefined) columns[id] = at;
+  };
+  guess('date', isDate);
+  guess('time', cell => /:\d\d|\d\s*[ap]\.?m/i.test(cell) && Boolean(readTime(cell)));
+  guess('division', cell => /\b\d{1,2}\s?u\b|grade|varsity|\b(boys|girls|men|women|jv)\b/i.test(cell));
+  guess('court', cell => /^(court|ct)\b/i.test(cell));
+  if (!('home' in columns) && !('away' in columns)) guess('matchup', cell => /\s(vs?\.?|@|at)\s/i.test(cell), .6);
+  if (!('matchup' in columns) && missingColumns(columns).some(name => /team/.test(name))) {
+    // Home and away are the two columns with names in common and never the same name twice in a row of the sheet.
+    const names = i => new Set(cells(i).filter(cell => /[a-z]{2}/i.test(cell)).map(fold));
+    const known = ['home', 'away'].find(id => id in columns), firsts = known ? [columns[known]] : free();
+    let best = { score: .25 };
+    for (const a of firsts) for (const b of free()) {
+      if (a === b || !known && b < a) continue;
+      const x = names(a), y = names(b), small = Math.min(x.size, y.size);
+      if (small < 2 || sample.some(row => clean(row[a]) && fold(row[a]) === fold(row[b]))) continue;
+      const score = [...x].filter(name => y.has(name)).length / small;
+      if (score > best.score) best = { score, a, b };
+    }
+    if (best.b !== undefined) {
+      if (known) columns[known === 'home' ? 'away' : 'home'] = best.b;
+      else Object.assign(columns, { home: best.a, away: best.b });
+    }
+  }
+  return { ...table, columns };
+}
+
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const real = (y, m, d) => { const at = new Date(Date.UTC(y, m - 1, d)); return at.getUTCMonth() === m - 1 && at.getUTCDate() === d ? `${y}-${pad(m)}-${pad(d)}` : ''; };
 // Excel stores a date as days since 1899 and a time as part of a day.
@@ -350,7 +390,7 @@ export const planDates = plan => [...new Set(plan.games.map(game => game.date))]
 export const namesHidden = plan => Boolean(plan.hidden) && !plan.teams.length;
 export function planProblem(plan) {
   if (!plan.games.length) return 'No games found. Check that the columns are matched to the right headings.';
-  if (namesHidden(plan)) return `This file has no team names. ${applyCredit}`;
+  if (namesHidden(plan)) return 'Exposure Events hid the team names in this file.';
   const dates = planDates(plan), days = Math.round((Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 86400000) + 1;
   if (days > 7) return `These games cover ${days} days. A tournament can run up to 7, so keep one weekend and import the rest separately.`;
   return '';

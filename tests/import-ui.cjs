@@ -24,14 +24,19 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     await add('test-tournament-games_1.csv', grid);
     await page.getByRole('alert').getByText(/grids.*Default/).waitFor();
     await add('test-tournament-game.csv', listed(Array(3).fill('(Apply Credit)')));
-    await page.getByText(/This file has no team names/).waitFor();
+    await heading('The team names are hidden');
+    assert.match(await main(), /2 games in 1 division/);
     assert.equal(await page.locator('[data-import-form=save]').count(), 0);
-    assert.equal(await page.locator('.import-columns[open]').count(), 0, 'the message comes first, not the columns');
-    await page.locator('[data-import=back]').click();
+    assert.equal(await page.locator('[data-column]').count(), 0, 'nobody is asked about columns');
 
     await add('spring-classic-game.csv', listed(teams));
-    await heading('Check your tournament');
+    await heading('Does this look right?');
+    assert.equal(await page.locator('[data-column]').count(), 0);
     assert.equal(await page.locator('[data-detail=name]').inputValue(), 'Spring Classic');
+    await page.locator('[data-detail=name]').fill('Spring Fling');
+    await page.locator('.import-band').getByText('Spring Fling').waitFor();
+    await page.locator('[data-detail=name]').fill('Spring Classic');
+
     assert.match(await main(), /Lincoln High · Court 1/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('[data-import-form=save] .pri').click();
@@ -41,10 +46,22 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     await page.locator('[data-act=tImport]:visible').first().click();
     await heading('Update from Exposure Events');
     await add('spring-classic-game (1).csv', listed(teams, '2:00 PM'));
-    await heading('Update Spring Classic');
+    await heading('Update your tournament');
     assert.match(await main(), /1 game moved[\s\S]*1 game the same/);
     await page.locator('[data-import-form=save] .pri').click();
     await page.getByText('Tournament updated.').waitFor();
+
+    // A spreadsheet that names its columns oddly is still read. Only a real gap is asked about.
+    const sheet = async (text, wanted) => {
+      await page.goto(base + '?signin=organizer&screen=import');
+      await page.getByRole('button', { name: 'Spreadsheet' }).click();
+      await add('mine.csv', text);
+      await heading(wanted);
+    };
+    await sheet(`When we play,Tip,Squad one,Squad two\n${day},9:00 AM,Hawks,Bears\n${day},10:00 AM,Bears,Owls\n${day},11:00 AM,Owls,Hawks`, 'Does this look right?');
+    assert.match(await main(), /Hawks[\s\S]*Bears/);
+    await sheet(`Date,Home,Host city\n${day},Hawks,Eagan\n${day},Bears,Edina`, 'One quick question');
+    assert.equal(await page.locator('[data-column]').count(), 1);
     assert.deepEqual(errors, []);
     console.log(`Passed importing from Exposure Events at ${width}px`);
     await page.close();
