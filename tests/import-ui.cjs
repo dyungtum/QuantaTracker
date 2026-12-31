@@ -19,18 +19,19 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
 
     await page.goto(base + '?signin=organizer&screen=import');
     await page.getByRole('button', { name: 'Exposure Events' }).click();
-    await heading('Import from Exposure Events');
+    await heading('Drop in your schedule');
     assert.match(await main(), /Scores[\s\S]*Export[\s\S]*Default/);
     await add('test-tournament-games_1.csv', grid);
     await page.getByRole('alert').getByText(/grids.*Default/).waitFor();
     await add('test-tournament-game.csv', listed(Array(3).fill('(Apply Credit)')));
-    await heading('The team names are hidden');
-    assert.match(await main(), /2 games in 1 division/);
+    await heading('So close. The team names are hidden.');
+    assert.match(await main(), /2 games found/i);
+    assert.equal(await page.locator('.import-found .tile').count(), 2, 'what the file did have is on the page');
     assert.equal(await page.locator('[data-import-form=save]').count(), 0);
     assert.equal(await page.locator('[data-column]').count(), 0, 'nobody is asked about columns');
 
     await add('spring-classic-game.csv', listed(teams));
-    await heading('Does this look right?');
+    await heading('Spring Classic');
     assert.equal(await page.locator('[data-column]').count(), 0);
     assert.equal(await page.locator('[data-detail=name]').inputValue(), 'Spring Classic');
     await page.locator('[data-detail=name]').fill('Spring Fling');
@@ -44,9 +45,9 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
 
     await page.locator('#main [data-menu]').first().click();
     await page.locator('[data-act=tImport]:visible').first().click();
-    await heading('Update from Exposure Events');
+    await heading('Drop in the latest schedule');
     await add('spring-classic-game (1).csv', listed(teams, '2:00 PM'));
-    await heading('Update your tournament');
+    await page.getByText('Ready to update').waitFor();
     assert.match(await main(), /1 game moved[\s\S]*1 game the same/);
     await page.locator('[data-import-form=save] .pri').click();
     await page.getByText('Tournament updated.').waitFor();
@@ -54,11 +55,11 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     // A spreadsheet that names its columns oddly is still read. Only a real gap is asked about.
     const sheet = async (text, wanted) => {
       await page.goto(base + '?signin=organizer&screen=import');
-      await page.getByRole('button', { name: 'Spreadsheet' }).click();
+      await page.getByRole('button', { name: 'Any other system' }).click();
       await add('mine.csv', text);
       await heading(wanted);
     };
-    await sheet(`When we play,Tip,Squad one,Squad two\n${day},9:00 AM,Hawks,Bears\n${day},10:00 AM,Bears,Owls\n${day},11:00 AM,Owls,Hawks`, 'Does this look right?');
+    await sheet(`When we play,Tip,Squad one,Squad two\n${day},9:00 AM,Hawks,Bears\n${day},10:00 AM,Bears,Owls\n${day},11:00 AM,Owls,Hawks`, 'Your tournament');
     assert.match(await main(), /Hawks[\s\S]*Bears/);
     await sheet(`Date,Home,Host city\n${day},Hawks,Eagan\n${day},Bears,Edina`, 'One quick question');
     assert.equal(await page.locator('[data-column]').count(), 1);
