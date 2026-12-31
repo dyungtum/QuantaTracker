@@ -72,6 +72,8 @@ export async function exposure(input,{send=fetch,now=()=>new Date()}={}){
   const games=await all('games','Games',{eventid:event});
   const side=t=>t?{id:t.TeamId||null,name:text(t.Name),pool:text(t.Pool),score:typeof t.Score==='number'?t.Score:null}:null;
   return {
+    // Exposure keeps the games back until the schedule is published. Null means it didn't say.
+    published:typeof detail.Settings?.ShowSchedule==='boolean'?detail.Settings.ShowSchedule:null,
     event:{id:detail.Id,name:text(detail.Name),city:text(detail.Address?.City),start:text(detail.StartDate)},
     teams:teams.map(t=>({id:t.Id,name:text(t.Name),divisionId:t.Division?.Id??null,division:text(t.Division?.Name),pool:text(t.Pools?.[0]?.Pool?.Name),
       players:(t.Players||[]).slice(0,60).map(p=>({id:p.PlayerId??p.Id??null,number:text(p.Number),name:text([p.FirstName,p.LastName].filter(Boolean).join(' '))}))})),

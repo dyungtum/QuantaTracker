@@ -33,7 +33,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
   // Where this page sits: add the file, check it, done.
   const trail = () => {
     const at = state.step === 'done' ? 3 : state.step === 'review' && (state.nameless || !planProblem(state.plan)) ? 1 : 0;
-    return `<ol class="import-trail" aria-label="Steps">${['Add your file', 'Check it', state.tour ? 'Updated' : 'Imported'].map((name, i) => `<li${i === at ? ' aria-current="step"' : ''}${i < at ? ' class="past"' : ''}>${i < at ? icon('check') : `<i>${i + 1}</i>`}<span>${name}</span></li>`).join('')}</ol>`;
+    return `<ol class="import-trail" aria-label="Steps">${['Add schedule', 'Check it', state.tour ? 'Updated' : 'Imported'].map((name, i) => `<li${i === at ? ' aria-current="step"' : ''}${i < at ? ' class="past"' : ''}>${i < at ? icon('check') : `<i>${i + 1}</i>`}<span>${name}</span></li>`).join('')}</ol>`;
   };
   const steps = items => `<ol class="import-plays">${items.map(item => `<li><div>${item}</div></li>`).join('')}</ol>`;
   // The buttons to press in the other system, in order. The last one is the one people get wrong.
@@ -133,7 +133,11 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
   function stopped(plan, problem) {
     // Read straight from the other system: there's no file to add, so check again.
     const again = `<button type="button" class="btn" data-import="event" data-id="${esc(state.event)}"${state.busy ? ' disabled' : ''}>${state.busy ? esc(state.busy) : 'Check again'}</button>${err('connect')}${err('event')}`;
-    if (!state.table && !namesHidden(plan)) return arena({ eyebrow: 'Exposure Events', title: plan.games.length ? 'This one is too long' : 'No games yet', lead: `<span role="alert">${plan.games.length ? esc(problem) : 'Schedule the games in Exposure Events, then check again.'}</span>`, side: `<div class="import-drop">${hoop()}${again}</div>` });
+    if (!state.table && plan.games.length && !namesHidden(plan)) return arena({ eyebrow: 'Exposure Events', title: 'This one is too long', lead: `<span role="alert">${esc(problem)}</span>`, side: `<div class="import-drop">${hoop()}${again}</div>` });
+    // Connected, but no games came back. Almost always the schedule isn't published there yet.
+    if (!state.table && !plan.games.length) return arena({ eyebrow: `Connected to ${esc(plan.name || 'your tournament')}`, title: 'Exposure is holding back the games', lead: `<span role="alert">${plan.published === false ? 'Your schedule isn’t published there yet.' : plan.published ? 'It says your schedule is published, but it sent no games.' : 'It sends games once your schedule is published.'}${plan.teams.length ? ` We can already see ${plural(plan.teams.length, 'team')}.` : ''}</span>`,
+      body: steps([`<b>Publish the schedule</b>${path('Quick Publish', 'Schedule')} ${infoTip('Quick Publish is on your event’s Event Details page, once a game is scheduled. Publishing lets anyone see the schedule on Exposure Events.', 'About publishing')}`, '<b>Check again</b>Your games show up right here.']),
+      side: `<div class="import-drop">${hoop('stuck')}${again.replace('class="btn"', 'class="pri"')}<span>Not ready to publish?</span><button type="button" class="btn" data-import="useFile">Upload the file instead</button></div>` });
     if (!namesHidden(plan)) return `${arena({ title: 'This file needs another look', lead: `<span role="alert">${esc(problem)}</span>`, side: picker('Excel or CSV') })}
       ${state.table && !plan.games.length ? `<div class="import-more"><details class="card import-fix" data-keep-open open><summary>Match the columns yourself</summary>${mapper(scheduleFields)}</details></div>` : ''}`;
     const games = [...plan.games].sort((a, b) => (a.when || a.date).localeCompare(b.when || b.date));
@@ -292,6 +296,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       if (action === 'back') back();
       if (action === 'allGames') { state.all = !state.all; draw('[data-import=allGames]'); }
       if (action === 'source') go('setup', { type: id });
+      if (action === 'useFile') go('setup', { plan: null, details: null, events: null, given: null });
       if (action === 'nameless') go('review', { nameless: true });
       if (action === 'open') { reset(); open(id); }
       if (action === 'event' && !state.busy) getEvent(+id);

@@ -189,6 +189,8 @@ test('Exposure Events: blanks, a tournament that isn’t public and missing cred
   }
   assert.equal((await load({ events: url => url.searchParams.has('id') ? json({ Event: null }) : undefined })).event.name, 'Hoops Fest');
   assert.equal(planFromExposure(await load({ games: () => json({ Games: { Results: null } }) })).games.length, 0);
+  const unpublished = planFromExposure(await load({ games: () => json({ Games: { Results: [] } }), events: () => json({ Event: { Id: 30, Name: 'Hoops Fest', Settings: { ShowSchedule: false } } }) }));
+  assert.deepEqual([unpublished.published, unpublished.games.length], [false, 0]);
   await assert.rejects(load({ games: () => json({ Games: { Results: 'secret name' } }) }), error => /games.*Results: string/.test(error.message) && !/secret/.test(error.message));
   const hide = async credited => { const result = await load({}); for (const game of result.games) { game.home.name = '(Apply Credit)'; if (!credited) game.away.name = ''; } result.teams = result.teams.filter(team => credited && team.name === 'Bulls'); return planFromExposure(result); };
   const none = await hide(false);

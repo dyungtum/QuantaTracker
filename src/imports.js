@@ -293,7 +293,7 @@ const matchesHeading = (row, table) => ['home', 'away', 'matchup'].some(id => id
 
 /* ---------- Exposure Events ---------- */
 // The server sends only these fields. See server/exposure.mjs.
-export function planFromExposure({ event, teams, games }) {
+export function planFromExposure({ event, teams, games, published = null }) {
   const divisions = new Map(), known = new Map();
   const division = (id, name) => {
     const key = String(id ?? fold(name));
@@ -334,7 +334,7 @@ export function planFromExposure({ event, teams, games }) {
   }
   const issues = unread.length ? [`${plural(unread.length, 'game')} left out, because the date is missing.`] : [];
   if (hidden && known.size) issues.push(`Some games are missing a team name. ${applyCredit}`);
-  return check({ name: clean(event.name), city: clean(event.city), divisions: [...divisions.values()], teams: [...known.values()], games: list, issues, hidden });
+  return check({ name: clean(event.name), city: clean(event.city), divisions: [...divisions.values()], teams: [...known.values()], games: list, issues, hidden, published });
 }
 
 /* ---------- Rosters from a second file ---------- */
