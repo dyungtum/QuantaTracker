@@ -926,7 +926,7 @@ main:has(> .import-page > .import-stage) { padding-top: 0; }
   background: linear-gradient(180deg,transparent 40%,var(--stadium)), linear-gradient(90deg,color-mix(in srgb,var(--stadium) 62%,transparent),transparent 45%,color-mix(in srgb,var(--stadium) 45%,transparent)), url(arena.webp) top center/cover var(--stadium);
 }
 .import-stage-words { display: grid; align-content: center; justify-items: start; min-width: 0; }
-.import-stage .import-back { margin-bottom: clamp(14px,3vw,34px); color: white; }
+.import-stage .import-back { margin-bottom: clamp(10px,2vw,22px); color: white; }
 .import-eyebrow { margin: 0 0 10px; color: var(--go); font: 700 21px/1 var(--display); letter-spacing: .05em; text-transform: uppercase; }
 .import-stage h1 { margin: 0; max-width: 16ch; font: 800 clamp(38px,5.6vw,68px)/1.02 var(--heading); letter-spacing: -.045em; text-wrap: balance; overflow-wrap: anywhere; }
 .import-stage-lead { margin: 16px 0 0; max-width: 40ch; color: #dbe3f1; font-size: 18px; line-height: 1.5; }
@@ -965,6 +965,34 @@ main:has(> .import-page > .import-stage) { padding-top: 0; }
 .import-hoop .ball path { stroke: #4b1d04; stroke-width: 2.4; }
 .import-drop.over { border-color: var(--go); border-style: solid; background: rgba(8,16,32,.8); }
 .import-drop.over .ball { transform: translateY(12px); }
+/* The one shot: the ball drops through the net when a file is read. */
+.import-hoop .net { transform-box: fill-box; transform-origin: top; }
+.import-hoop.shot .ball { animation: import-shot 850ms cubic-bezier(.5,.05,.75,.6) both; }
+.import-hoop.shot .net { animation: import-swish 420ms 480ms var(--ease) both; }
+@keyframes import-shot { 0% { transform: none; } 22% { transform: translateY(-16px); animation-timing-function: cubic-bezier(.5,0,.9,.6); } 85% { transform: translateY(178px); opacity: 1; } 100% { transform: translateY(214px); opacity: 0; } }
+@keyframes import-swish { 35% { transform: scale(1.12,1.2); } 70% { transform: scale(.96,.92); } }
+/* Names still hidden: so close that the ball is sitting on the rim. */
+.import-hoop.stuck .ball { transform: translate(56px,72px); }
+@media (prefers-reduced-motion: reduce) { .import-hoop.shot :is(.ball,.net) { animation: none; } }
+
+.import-file { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 14px; width: min(100%,360px); min-width: min(300px,70vw); padding: 12px 16px 12px 12px; border-radius: 14px; background: white; color: #171a1f; text-align: left; }
+.import-file i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #f0eee8; }
+.import-file b { display: block; font: 600 16px/1.35 var(--sans); overflow-wrap: anywhere; }
+.import-file small { color: #5c6269; font-size: 14px; }
+.import-file > .ui-icon { width: 24px; height: 24px; color: #1a7f4b; }
+.import-stage .import-drop .btn { background: transparent; color: white; border-color: rgba(255,255,255,.4); }
+
+.import-trail { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 clamp(16px,2.4vw,28px); padding: 0; list-style: none; color: #b8c4d8; font: 600 14px/1.3 var(--sans); }
+.import-trail li { display: flex; align-items: center; gap: 8px; }
+.import-trail i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.16); font: 600 13px/1 var(--sans); }
+.import-trail .ui-icon { width: 20px; height: 20px; }
+.import-trail [aria-current] { color: white; }
+.import-trail [aria-current] i { background: var(--go); color: var(--on-go); }
+.import-open { min-height: 52px; margin-top: 26px; padding-inline: 24px; font-size: 16px; }
+.import-next { margin: 34px 0 0; font: 800 20px/1.25 var(--heading); letter-spacing: -.025em; }
+.import-next + .import-plays { margin-top: 16px; }
+.import-ready .tile { background: #121b2d; border-color: rgba(255,255,255,.2); }
+.import-ready { align-content: center; grid-template-columns: minmax(0,1fr); gap: 12px; margin: 0; }
 
 .import-choices { display: grid; gap: 12px; width: 100%; max-width: 480px; margin-top: 30px; }
 .import-choices button {

@@ -41,7 +41,9 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     assert.match(await main(), /Lincoln High · Court 1/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('[data-import-form=save] .pri').click();
-    await page.getByText('Tournament imported.').waitFor();
+    await heading('Spring Classic is in');
+    assert.match(await main(), /What’s next[\s\S]*Update schedule/);
+    await page.getByRole('button', { name: 'Open tournament' }).click();
 
     await page.locator('#main [data-menu]').first().click();
     await page.locator('[data-act=tImport]:visible').first().click();
@@ -51,6 +53,28 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     assert.match(await main(), /1 game moved[\s\S]*1 game the same/);
     await page.locator('[data-import-form=save] .pri').click();
     await page.getByText('Tournament updated.').waitFor();
+
+    // Hidden names don't stop an import. They fill in with a later export.
+    await page.goto(base + '?signin=organizer&screen=import');
+    await page.getByRole('button', { name: 'Exposure Events' }).click();
+    const elsewhere = text => text.replaceAll('Lincoln High', 'Roosevelt High').replace(/"70(\d)"/g, '"80$1"');
+    await add('winter-open-game.csv', elsewhere(listed(Array(3).fill('(Apply Credit)'))));
+    await heading('So close. The team names are hidden.');
+    await page.locator('.import-file').getByText('winter-open-game.csv').waitFor();
+    await page.getByRole('button', { name: 'Continue without names' }).click();
+    await heading('Winter Open');
+    await page.locator('[data-import-form=save] .pri').click();
+    await heading('Winter Open is in');
+    await page.getByRole('button', { name: 'Open tournament' }).click();
+    await page.locator('#main [data-menu]').first().click();
+    await page.locator('[data-act=tImport]:visible').first().click();
+    await add('winter-open-game (1).csv', elsewhere(listed(teams)));
+    await page.locator('.import-hoop.shot').waitFor();
+    await page.getByText('Ready to update').waitFor();
+    assert.doesNotMatch(await main(), /\d+ games? (new|removed)/);
+    await page.locator('[data-import-form=save] .pri').click();
+    await page.getByText('Tournament updated.').waitFor();
+    assert.match(await main(), /Lake Hawks/);
 
     // A spreadsheet that names its columns oddly is still read. Only a real gap is asked about.
     const sheet = async (text, wanted) => {

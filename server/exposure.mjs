@@ -22,10 +22,17 @@ export async function exposure(input,{send=fetch,now=()=>new Date()}={}){
       response=await send(`${host}${path}?${new URLSearchParams(query)}`,{redirect:'manual',signal:AbortSignal.timeout(15000),
         headers:{Accept:'application/json','Content-Type':'application/json',Timestamp:timestamp,Authentication:`${key.trim()}.${signature}`}});
     }catch{throw refuse('Can’t reach Exposure Events right now. Try again in a minute.',502)}
-    if([401,403].includes(response.status))throw refuse('Exposure Events didn’t accept those keys. Copy both again from your dashboard, under API.',400);
     if(response.status===429)throw refuse('Exposure Events is asking us to slow down. Try again in a minute.',429);
-    const value=response.ok?await response.json().catch(()=>null):null;
-    if(!value)throw refuse(response.status===404?'Exposure Events couldn’t find that tournament.':'Exposure Events sent something unexpected. Try again, or use a spreadsheet.',502);
+    const value=await response.json().catch(()=>null),fault=(value?.Errors||value?.errors)?.[0];
+    // Exposure says why in the answer. Pass its own words on, because a refused account and a mistyped key need different fixes.
+    if(fault||[401,403].includes(response.status)){
+      const code=Number(fault?.Code??fault?.code),said=text(fault?.Message??fault?.message).trim();
+      if(!fault&&response.status===403)throw refuse('Exposure Events turned us away before checking the keys. Upload the schedule file instead.',502);
+      const why=code===6||code===10?'This Exposure Events account isn’t allowed to use its keys yet. Ask Exposure Events to turn on API access.':
+        code===12?'Exposure Events’ connection is down right now. Try again later.':code===1?'Exposure Events couldn’t find that tournament.':'Exposure Events didn’t accept those keys. Copy both again from your dashboard, under API.';
+      throw refuse(said?`${why} It said: “${said}”`:why,400);
+    }
+    if(!response.ok||!value)throw refuse(response.status===404?'Exposure Events couldn’t find that tournament.':'Exposure Events sent something unexpected. Try again, or use a spreadsheet.',502);
     return value;
   }
   async function all(resource,name,query){
