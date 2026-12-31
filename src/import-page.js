@@ -13,7 +13,7 @@ export const sources = [
 ];
 export const sourceName = source => source?.type === 'file' ? 'your spreadsheet' : sources.find(item => item.id === source?.type)?.name || 'another system';
 
-export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, today, now, newId, save, toast, message, open, leave, canConnect = true, gameTile, crest }) {
+export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, today, now, newId, save, toast, message, open, leave, gameTile, crest }) {
   let root, state = fresh();
   function fresh(tour = '') { return { step: 'source', type: '', tour, plan: null, details: null, table: null, columns: null, file: '', rosterNote: '', given: null, shot: false, nameless: false, done: null, events: null, event: null, sample: false, all: false, busy: '', error: '', field: '' }; }
   // Keys stay in this variable only. Leaving the page or reloading clears them.
@@ -72,12 +72,12 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       : `${arena({ eyebrow: 'Exposure Events', title: state.tour ? 'Drop in the latest schedule' : 'Drop in your schedule', side: picker('The Default export, a .csv file'), body: steps([
         '<b>Open your tournament</b>in your Exposure Events dashboard.', `<b>Export the schedule</b>${exportPath()}`, `<b>Drop it in</b>${state.tour ? 'Games move. Scores you already have stay.' : 'Every game, team and court comes with it.'}`]) })}
       <div class="import-more">${state.tour && !tour()?.source?.sample ? '' : `<button type="button" class="ghost import-sample" data-import="sampleEvent"${state.busy ? ' disabled' : ''}>${icon('play')}Try it with a sample</button>`}
-      ${canConnect ? `<details class="card import-connect" data-keep-open${tour()?.source?.event || ['key', 'secret', 'connect'].includes(state.field) ? ' open' : ''}><summary>Connect with keys instead</summary><form class="import-card" data-import-form="exposure" autocomplete="off">
+      <details class="card import-connect" data-keep-open${tour()?.source?.event || ['key', 'secret', 'connect'].includes(state.field) ? ' open' : ''}><summary>Connect with keys instead</summary><form class="import-card" data-import-form="exposure" autocomplete="off">
         <p class="muted">In Exposure Events, open your dashboard and choose API. Copy both keys. ${infoTip('QuantaTracker uses the keys to read your schedule, then forgets them. They are never saved. It brings in team names, game times, player names and jersey numbers. Birthdays, addresses and phone numbers stay behind.', 'What happens to the keys')}</p>
         <label class="field">API key<input data-key="key" value="${esc(keys.key)}" autocomplete="off" autocapitalize="none" spellcheck="false"${invalid('key')}></label>${err('key')}
         <label class="field">Secret key<input data-key="secret" value="${esc(keys.secret)}" autocomplete="off" autocapitalize="none" spellcheck="false"${invalid('secret')}></label>${err('secret')}
         ${err('connect')}
-        <div class="row"><button class="pri"${state.busy ? ' disabled' : ''}>${state.busy ? esc(state.busy) : state.tour && tour()?.source?.event ? 'Get the latest schedule' : 'Find my tournaments'}</button></div></form></details>` : ''}</div>`,
+        <div class="row"><button class="pri"${state.busy ? ' disabled' : ''}>${state.busy ? esc(state.busy) : state.tour && tour()?.source?.event ? 'Get the latest schedule' : 'Find my tournaments'}</button></div></form></details></div>`,
 
     reviewPanel: () => {
       const { plan, details } = state, problem = planProblem(state.nameless ? { ...plan, hidden: 0 } : plan), missing = state.table ? missingColumns(state.columns) : [];

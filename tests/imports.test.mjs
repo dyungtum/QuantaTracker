@@ -203,6 +203,22 @@ test('the live site only connects for its own pages', async () => {
   assert.deepEqual([refused.status, (await refused.json()).error], [400, 'Paste both keys from your Exposure Events dashboard.']);
   assert.equal((await call('https://site.test', 'x'.repeat(3000))).status, 400);
 });
+test('the AWS site only connects for its own pages, and never past the size limit', async t => {
+  const { makeServer } = await import('../server/connect.mjs'), seen = [];
+  const server = makeServer(async input => { seen.push(input); return { events: [] }; });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = (origin, body, path = '/connect/exposure') => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body });
+  assert.equal((await call('https://elsewhere.test', '{}')).status, 403);
+  assert.equal((await call(base, '{}', '/connect/other')).status, 404);
+  assert.equal((await call(base, `"${'x'.repeat(3000)}"`)).status, 400);
+  assert.equal((await call(base, 'not json')).status, 400);
+  assert.equal(seen.length, 0);
+  const good = await call(base, '{"action":"events"}');
+  assert.deepEqual([good.status, await good.json(), seen], [200, { events: [] }, [{ action: 'events' }]]);
+  assert.equal((await fetch(base + '/connect/exposure', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://quantatracker.com', 'x-forwarded-host': 'quantatracker.com' }, body: '{}' })).status, 200);
+});
 test('the hosted server connects only for a signed-in organizer', async t => {
   const { openDatabase } = await import('../server/accounts.mjs'), { makeServer } = await import('../server/main.mjs');
   const db = openDatabase(':memory:'), env = { PUBLIC_ORIGIN: 'http://127.0.0.1' }, server = makeServer(db, env);
