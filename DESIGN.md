@@ -204,6 +204,7 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **Beside the score chart** a game page shows the score by quarter and a short Team stats card that leads to the full tab.
 - **The footer** (`siteFoot()` in `src/app.js`) is for computers only: the mark, the same places as the bar, and the line that says teams and games are samples. It sits at the bottom of short pages.
 - **League cards** show the name, the sport and size, the crests of its teams and its stage.
+- **Ticketing is off** (`ticketing` in `src/tickets.js`). Don't mention tickets, admission or the door anywhere until it's back.
 - **A ticket** (`.event-band`) starts with the event's photo and tears off at a dashed line. Checkout and the ticket in the wallet share it.
 - **Registering a team** shows its crest and color while the name is typed (`.crest-preview`). A coach with saved teams picks one first and everything fills in. Its roster is one line (`.roster-summary`) with an Edit roster button.
 - **My teams** (`V.squads` in `src/app.js`) holds a coach's rosters: the team band, the players in jersey order, and the tournaments that use them. A roster is typed once and changed in one place. Every tournament that isn't over follows it.
