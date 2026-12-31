@@ -179,6 +179,24 @@ test('Exposure Events: signed requests, every page, and nothing private passed o
   assert.deepEqual(plan.teams.map(team => [team.name, team.pool, team.roster]), [['Hawks', 'A', [{ key: '100', num: '12', name: 'Alex Ellis' }]], ['Bulls', 'A', [{ key: '200', num: '12', name: 'Alex Ellis' }]]]);
   assert.deepEqual(plan.games.slice(0, 3).map(game => [game.key, game.when, game.hs, game.bracket, game.homeText]), [['64', '2027-01-09T09:00', 58, false, ''], ['65', '2027-01-09T09:00', null, false, ''], ['66', '2027-01-09T09:00', null, true, 'Winner Game 1']]);
 });
+test('Exposure Events: blanks, a tournament that isn’t public and missing credits still import', async () => {
+  const base = exposureSite({ games: 2 }), json = value => Response.json(value);
+  const site = answers => async (address, options) => { const url = new URL(address), kind = url.pathname.split('/').at(-1), own = answers[kind]?.(url); return own === undefined ? base(address, options) : own; };
+  const load = answers => exposure({ ...keys, action: 'event', event: 30 }, { send: site(answers) });
+  for (const teams of [() => json({ Teams: null }), () => json({ Teams: { Results: null, Total: 0 } }), () => json({}), () => new Response('<html>', { status: 500 })]) {
+    const plan = planFromExposure(await load({ teams }));
+    assert.deepEqual([plan.games.length, plan.teams.map(team => team.name)], [2, ['Hawks', 'Bulls']]);
+  }
+  assert.equal((await load({ events: url => url.searchParams.has('id') ? json({ Event: null }) : undefined })).event.name, 'Hoops Fest');
+  assert.equal(planFromExposure(await load({ games: () => json({ Games: { Results: null } }) })).games.length, 0);
+  await assert.rejects(load({ games: () => json({ Games: { Results: 'secret name' } }) }), error => /games.*Results: string/.test(error.message) && !/secret/.test(error.message));
+  const hide = async credited => { const result = await load({}); for (const game of result.games) { game.home.name = '(Apply Credit)'; if (!credited) game.away.name = ''; } result.teams = result.teams.filter(team => credited && team.name === 'Bulls'); return planFromExposure(result); };
+  const none = await hide(false);
+  assert.deepEqual([none.teams.length, none.hidden, none.games[0].homeText], [0, 4, 'TBD']);
+  assert.match(planProblem(none), /hid the team names/);
+  const some = await hide(true);
+  assert.deepEqual([some.teams.map(team => team.name), planProblem(some)], [['Bulls'], '']);
+});
 test('keys are signed the way Exposure’s guide shows', async () => {
   const { createHmac: sign } = await import('../server/hmac.mjs');
   assert.equal(await sign('m9E9pk999m9LyZ99JFNgCVb3gz8Ixojy', '999A99HE0TR297&GET&2012-09-27T20:33:55.3564453Z&/API/V1/EVENTS'), '4IyM4Cn6ZYDalubdz7SxJb0E4355KZBzQpJWieBlLns=');

@@ -87,6 +87,26 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     assert.match(await main(), /Hawks[\s\S]*Bears/);
     await sheet(`Date,Home,Host city\n${day},Hawks,Eagan\n${day},Bears,Edina`, 'One quick question');
     assert.equal(await page.locator('[data-column]').count(), 1);
+    // Connected with keys: the games come in, and "Check again" picks up the names once credits are applied.
+    let named = false;
+    const side = (id, name) => ({ id, name: named ? name : '(Apply Credit)', pool: 'A', score: null });
+    await page.route('**/connect/exposure', route => route.fulfill({ json: route.request().postDataJSON().action === 'events' ? { events: [{ id: 30, name: 'Key Classic', start: day, end: day, city: 'Eagan' }] } :
+      { event: { id: 30, name: 'Key Classic', city: 'Eagan', start: day }, teams: [], games: [{ id: 901, date: day, time: '9:00 AM', divisionId: 1, division: '16U', venue: 'Key Gym', court: '1', bracket: '', home: side(1, 'Lake Hawks'), away: side(2, 'Bay Bears') }] } }));
+    await page.goto(base + '?signin=organizer&screen=import');
+    await page.getByRole('button', { name: 'Exposure Events' }).click();
+    await page.getByText('Connect with keys instead').click();
+    await page.locator('[data-key=key]').fill('abcd1234');
+    await page.locator('[data-key=secret]').fill('abcd1234');
+    await page.getByRole('button', { name: 'Find my tournaments' }).click();
+    await page.getByRole('button', { name: 'Key Classic' }).click();
+    await heading('So close. The team names are hidden.');
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${width}.png` });
+    named = true;
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await heading('Key Classic');
+    await page.locator('[data-import-form=save] .pri').click();
+    await heading('Key Classic is in');
+    assert.match(await main(), /Lake Hawks/);
     assert.deepEqual(errors, []);
     console.log(`Passed importing from Exposure Events at ${width}px`);
     await page.close();

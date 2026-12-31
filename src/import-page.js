@@ -101,7 +101,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
         </div>
         <div class="import-main">
           ${state.tour ? changes(result.summary) : ''}
-          ${state.nameless ? '<p class="warn">The team names are still hidden, so every game says TBD. They fill in when you update with a new export.</p>' : ''}${plan.issues.map(issue => `<p class="warn">${esc(issue)}</p>`).join('')}
+          ${state.nameless ? '<p class="warn">The team names are still hidden, so every game says TBD. They fill in when you update.</p>' : ''}${plan.issues.map(issue => `<p class="warn">${esc(issue)}</p>`).join('')}
           <section><header class="block-head"><h2>${state.all || games.length <= 4 ? 'Games' : 'First games'}</h2>${games.length > 4 ? `<button type="button" class="ghost" data-import="allGames" aria-expanded="${state.all}">${state.all ? 'Show fewer' : `Show all ${games.length}`}</button>` : ''}</header>
             <ul class="tiles">${shown.map(game => tile(plan, game)).join('')}</ul>
             ${bracket ? `<p class="muted">${plural(bracket, 'bracket game')} included. Teams that aren’t known yet fill in when you update.</p>` : ''}</section>
@@ -119,8 +119,8 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       const { plan, details, done } = state, games = [...plan.games].sort((a, b) => (a.when || a.date).localeCompare(b.when || b.date));
       return arena({ look: 'finished', eyebrow: 'You’re all set', title: `${esc(details.name)} is in`, lead: esc([plural(plan.games.length, 'game'), plan.teams.length && plural(plan.teams.length, 'team')].filter(Boolean).join(' and ') + (plan.teams.length ? ', ready for scores and stats.' : ' on the schedule. The team names come next.')),
         body: `<button type="button" class="pri import-open" data-import="open" data-id="${esc(done)}">Open tournament${icon('right')}</button>
-          <h2 class="import-next">What’s next</h2>${steps([...(plan.teams.length ? [] : ['<b>Fill in the team names</b>Export again after you apply credits, then choose Update schedule.']),
-            '<b>On game day, open a game</b>Score it there, and the stats build as you go.', ...(plan.teams.length ? ['<b>If the schedule changes</b>Export it again and choose Update schedule. Games move, and your scores stay.'] : [])])}`,
+          <h2 class="import-next">What’s next</h2>${steps([...(plan.teams.length ? [] : [`<b>Fill in the team names</b>${state.table ? 'Export again after you apply credits' : 'Apply your credits in Exposure Events'}, then choose Update schedule.`]),
+            '<b>On game day, open a game</b>Score it there, and the stats build as you go.', ...(plan.teams.length ? [`<b>If the schedule changes</b>${state.table ? 'Export it again and choose' : 'Choose'} Update schedule. Games move, and your scores stay.`] : [])])}`,
         side: `<ul class="tiles import-ready">${games.slice(0, 3).map(game => tile(plan, game)).join('')}</ul>` });
     },
   };
@@ -131,11 +131,15 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
   const askColumns = missing => arena({ title: 'One quick question', lead: `We read the rest of your file. Which column has ${esc(missing.length > 1 ? 'these' : `the ${missing[0].toLowerCase()}`)}?`, side: `<section class="card import-card">${mapper(scheduleFields.filter(field => missing.includes(field.label)))}</section>` });
   // A file that can't be used yet: what we did get, what to do, and the place to add the next one.
   function stopped(plan, problem) {
+    // Read straight from the other system: there's no file to add, so check again.
+    const again = `<button type="button" class="btn" data-import="event" data-id="${esc(state.event)}"${state.busy ? ' disabled' : ''}>${state.busy ? esc(state.busy) : 'Check again'}</button>${err('connect')}${err('event')}`;
+    if (!state.table && !namesHidden(plan)) return arena({ eyebrow: 'Exposure Events', title: plan.games.length ? 'This one is too long' : 'No games yet', lead: `<span role="alert">${plan.games.length ? esc(problem) : 'Schedule the games in Exposure Events, then check again.'}</span>`, side: `<div class="import-drop">${hoop()}${again}</div>` });
     if (!namesHidden(plan)) return `${arena({ title: 'This file needs another look', lead: `<span role="alert">${esc(problem)}</span>`, side: picker('Excel or CSV') })}
       ${state.table && !plan.games.length ? `<div class="import-more"><details class="card import-fix" data-keep-open open><summary>Match the columns yourself</summary>${mapper(scheduleFields)}</details></div>` : ''}`;
     const games = [...plan.games].sort((a, b) => (a.when || a.date).localeCompare(b.when || b.date));
-    return `${arena({ eyebrow: `${plural(plan.games.length, 'game')} found`, title: 'So close. The team names are hidden.', side: picker('', '', '<button type="button" class="pri" data-import="nameless">Continue without names</button><span>They fill in when you update.</span>'), lead: 'Bring the games in now and add the names later. Or get the names first:', body: steps([
-        `<b>Apply your team credits</b>${path('Quick Publish', 'Credits')} ${infoTip('Quick Publish is on your event’s Event Details page. Exposure Events hides a team’s name until it has a credit. If you don’t have enough credits, Exposure asks you to buy them first.', 'Why names are hidden')}`, `<b>Export it again</b>${exportPath()}`, '<b>Add the new file</b>The names fill in right here.']) })}
+    const carryOn = '<button type="button" class="pri" data-import="nameless">Continue without names</button><span>They fill in when you update.</span>';
+    return `${arena({ eyebrow: `${plural(plan.games.length, 'game')} found`, title: 'So close. The team names are hidden.', side: state.table ? picker('', '', carryOn) : `<div class="import-drop">${hoop('stuck')}${carryOn}${again}</div>`, lead: 'Bring the games in now and add the names later. Or get the names first:', body: steps([
+        `<b>Apply your team credits</b>${path('Quick Publish', 'Credits')} ${infoTip('Quick Publish is on your event’s Event Details page. Exposure Events hides a team’s name until it has a credit. If you don’t have enough credits, Exposure asks you to buy them first.', 'Why names are hidden')}`, ...(state.table ? [`<b>Export it again</b>${exportPath()}`, '<b>Add the new file</b>The names fill in right here.'] : ['<b>Check again</b>The names fill in right here.'])]) })}
       <section class="import-found"><header class="block-head"><h2>What we already have</h2></header><ul class="tiles">${games.slice(0, 6).map(game => tile(plan, { ...game, homeText: 'Name hidden', awayText: 'Name hidden' }, 'nameless')).join('')}</ul>
         ${games.length > 6 ? `<p class="muted">And ${plural(games.length - 6, 'more game')}.</p>` : ''}</section>`;
   }
@@ -290,7 +294,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       if (action === 'source') go('setup', { type: id });
       if (action === 'nameless') go('review', { nameless: true });
       if (action === 'open') { reset(); open(id); }
-      if (action === 'event') getEvent(+id);
+      if (action === 'event' && !state.busy) getEvent(+id);
       if (action === 'sampleFile') download();
       if (action === 'sampleEvent') { Object.assign(state, { event: 0, sample: true }); review(planFromExposure(sampleExposure(today()))); }
       if (action === 'paste') {
