@@ -1133,3 +1133,10 @@ li.spot-ghost { padding: 8px 12px; } li.spot-ghost .btn { display: none; } li.sp
 .schedule-draft .unplaced-games ol { display: flex; gap: 10px; max-height: none; padding-bottom: 6px; overflow: auto hidden; }
 .schedule-draft .unplaced-games li { flex: 0 0 min(290px,82%); gap: 10px; padding: 9px 10px 9px 16px; border: 1px solid var(--line); border-radius: 9px; }
 .schedule-draft .unplaced-games li > span { min-width: 0; }
+/* The next game on a tournament card. */
+.event-next > b { display: block; margin-bottom: 8px; font: 600 15px/1.35 var(--sans); }
+.event-next .tile-team b { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 480px) {
+  .event-next .tile-main { grid-template-columns: minmax(0,1fr) 92px; column-gap: 12px; padding-inline: 14px; }
+  .event-next .tile-when { min-width: 0; padding-left: 12px; }
+}
