@@ -15,7 +15,7 @@ import { readTable } from './imports.js';
 import { cleanRoster, readRoster, rosterIssue, saveSquad } from './rosters.js';
 import * as cloud from './cloud.js';
 import { afterSending, chooseScore, scoresToSend } from './outside-scores.js';
-import { attention, cloudMemory, tourCloud } from './tour-cloud.js';
+import { attention, cloudMemory, resting, tourCloud } from './tour-cloud.js';
 import { buildImport, newsIn, planFromExposure, withoutNames } from './imports.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
@@ -1546,7 +1546,7 @@ setInterval(lookAgain,20e3);
 // This only reaches the server when a score is waiting.
 setInterval(()=>{if(!document.hidden&&tourSync)sendScores().catch(()=>{})},20e3);
 // Coming back to a page that was resting catches it up right away.
-for(const type of ['pointerdown','keydown'])addEventListener(type,()=>{const away=Date.now()-touched>6e5;touched=Date.now();if(away)lookAgain()},{capture:true,passive:true});
+for(const type of ['pointerdown','keydown'])addEventListener(type,()=>{const away=Date.now()-touched>resting;touched=Date.now();if(away)lookAgain()},{capture:true,passive:true});
 
 /* ----- real accounts ----- */
 const signedInHint='quantatracker-signed-in';

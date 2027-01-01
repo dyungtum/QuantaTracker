@@ -24,9 +24,10 @@ export function merge(base, here, there) {
 // games are on or someone is using it. A page left open overnight leaves the database asleep.
 //   'play': a game starts within the hour or started in the last three. 'use': someone touched the page lately.
 const hour = 36e5;
+export const resting = 5 * 60e3;
 export function attention(games, now, touched) {
   if (games.some(game => { const from = now - Date.parse(game.when); return from > -hour && from < 3 * hour || game.status === 'live' && from > 0 && from < 6 * hour; })) return 'play';
-  return now - touched < hour / 6 ? 'use' : '';
+  return now - touched < resting ? 'use' : '';
 }
 
 // records(): {tours,leagues,teams,games} as they are here. receive(changes): write what came from AWS. api: see aws/cloud.js.

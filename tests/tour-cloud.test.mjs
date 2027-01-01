@@ -131,7 +131,7 @@ test('a page left open only keeps checking while games are on', () => {
   assert.equal(attention(at('2027-01-02T09:30', 'final'), noon, 0), 'play');
   assert.equal(attention(at('2027-01-02T08:00', 'live'), noon, 0), 'play');
   for (const games of [[], at(''), at('2027-01-02T08:00', 'final'), at('2027-01-02T18:00'), at('2027-01-01T12:00', 'live'), at('2027-01-09T12:00')]) {
-    assert.equal(attention(games, noon, noon - 11 * 60e3), '');
-    assert.equal(attention(games, noon, noon - 9 * 60e3), 'use');
+    assert.equal(attention(games, noon, noon - 6 * 60e3), '');
+    assert.equal(attention(games, noon, noon - 4 * 60e3), 'use');
   }
 });
