@@ -4993,7 +4993,7 @@ function tourPage(T){
   const infoFirst=admin||R==='player'&&registration==='open';
   const tabs=[
     infoFirst?info:null,
-    ['board','Schedule',()=>drafting?draftBar(T)+(draftTools(T)?`<div class="draft-edit">${tBoard(T,boardGames,schedule)}${toolPanel(T)}</div>`:tBoard(T,boardGames,schedule)):tBoard(T,games,schedule)],
+    ['board','Schedule',()=>drafting?draftBar(T)+tBoard(T,boardGames,schedule):tBoard(T,games,schedule)],
     ticketing&&staff&&!T.source?['door','Door check-in',()=>tDoor(T)]:null,
     ['divs',T.source?'Standings':allFormat(T,'only')?'Bracket':'Pools & brackets',()=>tDivView(T)],
     /^basketball$/i.test(S.sports[T.sport]?.name?.trim()) && games.length ?
@@ -5204,7 +5204,7 @@ function tBoard(T,all,schedule){
   const gl=+T.gameLen||50,dy=(T.days||[]).find(x=>x.date===ctx.tday)||{start:'08:00',end:'20:00'};
   const narrowBoard=matchMedia('(max-width: 680px)').matches;
   const editing=draftOpen(T)||admin&&grid.moving;
-  const layout=ctx.tLayout||(admin&&(all.length>3||editing)&&!narrowBoard?'courts':'list');
+  const layout=ctx.tLayout||(editing||admin&&all.length>3&&!narrowBoard?'courts':'list');
   const emptyMessage=ctx.tCourt||ctx.tdiv||teamTerms.length?'No games match these filters.':'No games on this day.';
   const times=gs.map(game=>toMin(game.when.slice(11)));
   const first=times[0],last=(times.at(-1)??0)+gl;
@@ -5215,7 +5215,7 @@ function tBoard(T,all,schedule){
   const PX=Math.max(1.6,74/gl),H=(s1-s0)*PX;
   const cols=courts.filter(court=>!ctx.tCourt||court.key===ctx.tCourt);
   const several=tDivs(T.id).length>1;
-  const card=g=>{const m=toMin(g.when.slice(11)),r=result(g),w=r?.winner,me2=[g.home,g.away].some(id=>id&&mineT(S.teams[id]||{})),act=tournamentGameAction(g),tag=act?'button':'div';
+  const card=g=>{const m=toMin(g.when.slice(11)),r=result(g),w=r?.winner,me2=[g.home,g.away].some(id=>id&&mineT(S.teams[id]||{})),act=tournamentGameAction(g),tag=act&&!g.draft?'button':'div';
     const home=teamLabel(g,'home'),away=teamLabel(g,'away');
     const labels=matchupTeamLabels?.(home,away)||{home:{name:home},away:{name:away}};
     const row=side=>{
@@ -5229,7 +5229,7 @@ function tBoard(T,all,schedule){
     const changeLabel=g.previousSchedule?.when===g.when?'Court changed':'Time changed';
     const outcome=g.status==='forfeit'?'Forfeit':g.status==='final'?'Final':gTag(g);
     const spokenStatus=g.status==='forfeit'?forfeitSummary(g):g.status==='scheduled'?'Scheduled':'';
-    return `<${tag} class="cb-g${g.stage==='playoff'?' playoff-game':''}${me2?' me':''}${g.status==='live'?' live':''}"${g===gs[0]?' data-first-court-game':''}${act?` data-act="${act}" data-id="${esc(g.id)}" data-schedule-version="${esc(scheduleVersion(g))}"`:''} data-at="${m}" style="top:${(m-s0)*PX+2}px;height:${gl*PX-4}px;--dc:${gameColor(g)}"><div class="tg"><span>${agendaWarnings.get(g.id)?.length?`<b class="cb-warn" title="${esc(agendaWarnings.get(g.id).join(' '))}" aria-label="Rule warning: ${esc(agendaWarnings.get(g.id).join(' '))}">⚠</b> `:''}${esc(hm(g.when.slice(11)))} ${several?' · '+esc(S.leagues[g.league]?.name||''):''}</span><span>${g.status==='live'?showingSavedSchedule()?'Saved':'<b class="agenda-live">Live</b>':change?`<b class="fixture-change" title="${esc(change)}">${changeLabel}</b>`:g.status==='scheduled'?gameTag(g,outcome):esc(outcome)}</span></div>${row('home')}${row('away')}${spokenStatus||change?`<span class="vh">${esc([spokenStatus,change].filter(Boolean).join(' · '))}</span>`:''}</${tag}>`};
+    return `<${tag} class="cb-g${g.stage==='playoff'?' playoff-game':''}${me2?' me':''}${g.status==='live'?' live':''}"${g===gs[0]?' data-first-court-game':''}${g.draft?` data-id="${esc(g.id)}"`:act?` data-act="${act}" data-id="${esc(g.id)}" data-schedule-version="${esc(scheduleVersion(g))}"`:''} data-at="${m}" style="top:${(m-s0)*PX+2}px;height:${gl*PX-4}px;--dc:${gameColor(g)}"><div class="tg"><span>${agendaWarnings.get(g.id)?.length?`<b class="cb-warn" title="${esc(agendaWarnings.get(g.id).join(' '))}" aria-label="Rule warning: ${esc(agendaWarnings.get(g.id).join(' '))}">⚠</b> `:''}${esc(hm(g.when.slice(11)))} ${several?' · '+esc(S.leagues[g.league]?.name||''):''}</span><span>${g.status==='live'?showingSavedSchedule()?'Saved':'<b class="agenda-live">Live</b>':change?`<b class="fixture-change" title="${esc(change)}">${changeLabel}</b>`:g.status==='scheduled'?gameTag(g,outcome):esc(outcome)}</span></div>${g.draft?`<button type="button" class="cb-edit" data-act="tGame" data-id="${esc(g.id)}" aria-label="Edit ${esc(draftTitle(g))}" title="Edit">${icon('pencil')}</button>`:''}${row('home')}${row('away')}${spokenStatus||change?`<span class="vh">${esc([spokenStatus,change].filter(Boolean).join(' · '))}</span>`:''}</${tag}>`};
   let ax='';for(let m=s0;m<s1;m+=60)ax+=`<span style="top:${(m-s0)*PX}px">${esc(hm(fromMin(m)).replace(':00',''))}</span>`;
   const nowM=toMin(nowS().slice(11)),nowOn=ctx.tday===today()&&nowM>=s0&&nowM<=s1,nowL=lb=>nowOn?`<div class="cb-now" style="top:${(nowM-s0)*PX}px">${lb?'<span>Now</span>':''}</div>`:'';
 
@@ -7270,116 +7270,29 @@ async function placeDraft(T,placements,message,verb){
   if(warns.length)return void confirmM(`This breaks a tournament rule. ${verb} anyway?`,commit,{summary:warns.join(' ')+' The game will show ⚠ on the schedule.',submitLabel:`${verb} anyway`});
   await commit();
 }
-function draftPlaceSpec(id){
-  const found=draftOf(id);if(!found)return null;const {T,game}=found,dates=tDates(T.start,T.end),courts=courtsOf(T);
-  const open=draftNeedsTime(T,game)?firstOpenSlot(T,game):null;
+// Everything about one game in a draft: when, where and who plays. Dragging is faster, and this also works from a keyboard.
+function draftGameForm(id){
+  const found=draftOf(id);if(!found)return;
+  const {T,game}=found,dates=tDates(T.start,T.end),courts=courtsOf(T),placed=Boolean(game.when),pool=game.stage==='pool';
+  const open=draftNeedsTime(T,game)?firstOpenSlot(T,game):null,warns=draftWarnings(T).get(id)||[];
   const at=open?.when||game.when||`${dates.at(-1)}T${tournamentHours(T,dates.at(-1)).start}`,day=dates.includes(at.slice(0,10))?at.slice(0,10):dates[0];
-  const placing=!game.when;
-  return [placing?'Place game':'Move game',[
+  const teams=pool?lgTeams(game.league).sort((a,b)=>a.name.localeCompare(b.name)).map(t=>[t.id,t.name]):[];
+  const sh=form(placed?'Edit game':'Place game',[
+    ...pool?[{k:'home',label:'Home',type:'select',value:game.home,options:teams},{k:'away',label:'Away',type:'select',value:game.away,options:teams}]:[],
     {k:'day',label:'Day',type:'select',value:day,options:dates.map(d=>[d,dayName(d)])},
     {k:'time',label:'Start time',type:'time',value:at.slice(11),req:1},
-    {k:'loc',label:'Court',type:'select',value:open?.location||game.location||courts[0]?.key,options:courts.map(c=>[c.key,c.key])},
-  ],({day,time,loc})=>placeDraft(T,{[id]:{when:`${day}T${time}`,location:loc}},placing?'Game placed.':'Game moved.',placing?'Place':'Move'),
-  {sub:placing?'Place game':'Move game',intro:esc(`${gTag(game)}: ${draftTitle(game)}`)+(open?'<br>Filled in with the first open spot that fits the rules.':'')}];
-}
-const draftPlaceForm=id=>{const spec=draftPlaceSpec(id);if(spec)form(...spec)};
-function draftSwapForm(id){
-  const found=draftOf(id);if(!found)return;const {T,game}=found;
-  const others=draftGames(T).filter(g=>g.id!==id&&g.when).sort(byWhen);
-  if(!others.length)return toast('There’s no other placed game to swap with.');
-  form('Swap with another game',[{k:'other',label:'Trade time and court with',type:'select',value:others[0].id,
-    options:others.map(g=>[g.id,`${hm(g.when.slice(11))} ${dayName(g.when.slice(0,10))} · ${g.location} · ${draftTitle(g)}`])}],
-  ({other})=>{
-    const b=draftOf(other)?.game;if(!b)throw new Error('That game is no longer available.');
-    return placeDraft(T,{[id]:{when:b.when,location:b.location},[other]:{when:game.when,location:game.location}},'Games swapped.','Swap');
-  },{sub:'Swap games',intro:'The two games trade start times and courts.'});
-}
-function draftTeamsSpec(id){
-  const found=draftOf(id);if(!found)return null;const {T,game}=found;
-  const teams=lgTeams(game.league).sort((a,b)=>a.name.localeCompare(b.name)).map(t=>[t.id,t.name]);
-  return ['Change teams',[
-    {k:'home',label:'Home',type:'select',value:game.home,options:teams},
-    {k:'away',label:'Away',type:'select',value:game.away,options:teams},
-  ],async({home,away})=>{
-    if(home===away)throw new Error('Choose two different teams.');
-    const pools=T.scheduleDraft.pools,cross=pools[home]!==pools[away],next={home,away,cross,pool:cross?'X':pools[home]};
-    if(game.when){
-      const issues=draftIssues(T,new Map([[id,{...game,...next}]]));
-      if(issues.hard)throw new Error(issues.hard);
-    }
-    await editDraftGames(T,{[id]:next},'Teams changed.');
-  },{sub:'Change teams',intro:'Only this game changes. The draft tells you if a team ends up with too few games.'}];
-}
-const draftTeamsForm=id=>{const spec=draftTeamsSpec(id);if(spec)form(...spec)};
-/* The tools beside a draft on a computer. One is always chosen, and clicking a game uses it, with no dialog in between. */
-const DRAFT_TOOLS={
-  move:['Move','Click a game, then an open spot. You can also drag any game.'],
-  swap:['Swap','Click two games and they trade places.'],
-  time:['Time and court','Click a game, then type its time and court.'],
-  teams:['Teams','Click a pool game to change who plays.'],
-  off:['Take off','Click a game to take it off the schedule.'],
-};
-const draftTool=()=>DRAFT_TOOLS[ctx.draftTool]?ctx.draftTool:'move';
-const draftTools=T=>draftOpen(T)&&ctx.tLayout!=='list'&&matchMedia('(min-width: 1000px)').matches;
-// Under the tools: what to do next, or the chosen game and its fields.
-function toolNow(T){
-  const tool=draftTool(),id=grid.moving||ctx.draftPick,game=id&&draftGames(T).find(item=>item.id===id);
-  if(!game)return `<p>${DRAFT_TOOLS[tool][1]}</p>`;
-  const warns=draftWarnings(T).get(id)||[],about=`<h3>${esc(draftTitle(game))}</h3><p>${esc([S.leagues[game.league]?.name,gTag(game),game.when?fmtWhen(game.when):'No time yet',game.location].filter(Boolean).join(' · '))}</p>${warns.length?`<p class="fixture-warn">⚠ ${esc(warns.join(' '))}</p>`:''}`;
-  const spec=tool==='time'?draftPlaceSpec(id):tool==='teams'&&game.stage==='pool'?draftTeamsSpec(id):null;
-  if(!spec)return about+(tool==='teams'?'<p>The bracket decides who plays in this game.</p>':`<p>${tool==='swap'?'Now click the game to trade with.':'Now click an open spot.'}</p>`);
-  const [,fields,,options]=spec;
-  return `${about}<form id="draft-tool-form" data-game="${esc(id)}">${fields.map(field).join('')}<p class="err" role="alert"></p><div class="row"><button class="pri sm">${esc(options.sub)}</button><button class="ghost sm" type="button" data-act="draftDrop">Cancel</button></div></form>`;
-}
-const toolPanel=T=>{
-  const needs=draftGames(T).filter(g=>draftNeedsTime(T,g)).sort((a,b)=>draftOrder(a,b)||byWhen(a,b));
-  return `<aside class="card draft-tools" aria-label="Schedule tools"><div class="draft-tool-list" role="group" aria-label="When you click a game">${Object.entries(DRAFT_TOOLS).map(([key,[name]])=>`<button type="button" data-act="draftTool" data-id="${key}" aria-pressed="${key===draftTool()}">${name}</button>`).join('')}</div>
-    <div class="draft-tool-now" aria-live="polite">${toolNow(T)}</div>${unplacedGames(T,needs)}</aside>`;
-};
-function showTool(){
-  const T=S.tours[ctx.tp],panel=$('.draft-tools');if(!T||!panel)return;
-  panel.querySelector('.draft-tool-now').innerHTML=toolNow(T);
-  panel.querySelectorAll('[data-act=draftTool]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.id===draftTool()));
-  document.querySelectorAll('.cb-g.picked').forEach(card=>card.classList.remove('picked'));
-  if(ctx.draftPick)document.querySelector(`.cb-g[data-id="${CSS.escape(ctx.draftPick)}"]`)?.classList.add('picked');
-}
-function useDraftTool(id){
-  const found=draftOf(id);if(!found)return;const tool=draftTool();
-  ctx.draftPick='';
-  if(tool==='move'||tool==='swap')return grid.pick(id,tool);
-  if(tool==='off')return run(()=>editDraftGames(found.T,{[id]:{when:'',location:''}},'Game taken off the schedule.'));
-  ctx.draftPick=id;showTool();
-  $('#draft-tool-form')?.querySelector(tool==='time'?'[name=time]':'select')?.focus();
-}
-document.addEventListener('submit',e=>{
-  if(e.target.id!=='draft-tool-form')return;
-  e.preventDefault();
-  const id=e.target.dataset.game,spec=draftTool()==='time'?draftPlaceSpec(id):draftTeamsSpec(id),button=e.target.querySelector('.pri'),error=e.target.querySelector('.err');
-  if(!spec||button.disabled)return;
-  const values=Object.fromEntries(spec[1].map(item=>[item.k,e.target.elements[item.k].value.trim()]));
-  button.disabled=true;error.textContent='';
-  const pick=ctx.draftPick;ctx.draftPick='';
-  Promise.resolve().then(()=>spec[2](values)).then(showTool,problem=>{
-    // What was typed stays, next to what's wrong with it.
-    ctx.draftPick=pick;if(!error.isConnected)showTool();
-    button.disabled=false;const line=$('#draft-tool-form .err');if(line)line.textContent=errMsg(problem);
-  });
-});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ctx.draftPick&&$('.draft-tools')&&!$('#modal')?.open){ctx.draftPick='';showTool()}});
-
-function draftGameModal(id){
-  const found=draftOf(id);if(!found)return;const {T,game}=found,warns=draftWarnings(T).get(id)||[];
-  const option=(act,title,text)=>`<button class="preset" type="button" data-draft="${act}"><b>${title}</b><span>${text}</span></button>`;
-  const sh=modal(`<h3>${esc(draftTitle(game))}</h3><p class="muted" style="margin-top:0">${esc([S.leagues[game.league]?.name,gTag(game),fmtWhen(game.when),game.location].filter(Boolean).join(' · '))}</p>
-    ${warns.length?`<p class="fixture-warn">⚠ ${esc(warns.join(' '))}</p>`:''}
-    <div class="presets">${option('spot','Pick a new spot','See every open spot on the schedule.')}${option('move','Type a time and court','Change the day, start time or court.')}${option('swap','Swap with another game','Trade start times and courts with another game.')}
-    ${game.stage==='pool'?option('teams','Change teams','Pick who plays in this game.'):''}${option('off','Take off the schedule','Move it to the list of games that need a time.')}</div>
-    <div class="row end"><button class="ghost" type="button" data-act="close">Close</button></div>`);
-  sh.querySelector('.presets').onclick=e=>{
-    const act=e.target.closest('[data-draft]')?.dataset.draft;if(!act)return;
-    if(act==='spot')pickSpot(id);else if(act==='move')draftPlaceForm(id);else if(act==='swap')draftSwapForm(id);else if(act==='teams')draftTeamsForm(id);
-    else run(async()=>{closeM();await editDraftGames(T,{[id]:{when:'',location:''}},'Game taken off the schedule.')});
-  };
+    {k:'loc',label:'Court',type:'select',value:open?.location||game.location||courts[0]?.key,options:courts.map(c=>[c.key,courts.some(other=>other.v!==c.v)||!c.c?c.key:c.c])},
+  ],({day,time,loc,home=game.home,away=game.away})=>{
+    if(pool&&home===away)throw new Error('Choose two different teams.');
+    const pools=T.scheduleDraft.pools,cross=pools[home]!==pools[away],change={when:`${day}T${time}`,location:loc};
+    if(home!==game.home||away!==game.away)Object.assign(change,{home,away,cross,pool:cross?'X':pools[home]});
+    if(Object.entries(change).every(([key,value])=>game[key]===value))return;
+    return placeDraft(T,{[id]:change},placed?'Game updated.':'Game placed.',placed?'Save':'Place');
+  },{sub:placed?'Save':'Place game',
+    left:placed?'<button type="button" class="ghost" data-remove>Remove</button>':'',
+    intro:esc([pool?'':draftTitle(game),S.leagues[game.league]?.name,gTag(game)].filter(Boolean).join(' · '))+(warns.length?`<br><span class="fixture-warn">⚠ ${esc(warns.join(' '))}</span>`:open?'<br>Filled in with the first open spot that fits the rules.':'')});
+  const remove=sh.querySelector('[data-remove]');
+  if(remove)remove.onclick=()=>run(async()=>{closeM();await editDraftGames(T,{[id]:{when:'',location:''}},'Game removed. It’s back in the list above the schedule.')});
 }
 const fillDraft=T=>run(async()=>{
   // Works on a scratch copy so each placement sees the ones before it, then saves them all at once.
@@ -7423,11 +7336,11 @@ function draftBar(T){
     return teams.map(t=>({t,goal,n:games.filter(g=>g.stage==='pool'&&(g.home===t.id||g.away===t.id)).length})).filter(x=>x.n<x.goal)});
   return `<section class="card schedule-draft"><div class="row sp">
       <div><h2>Schedule draft <span class="pill">Only you can see this</span></h2>
-      <p class="schedule-draft-count">${needs.length?`<b>${placed}</b> of ${pl1(games.length,'game')} placed`:`All <b>${games.length}</b> games have a court and time`}${warned?` · <span class="fixture-warn">⚠ ${pl1(warned,'game')} ${warned===1?'breaks':'break'} a rule</span>`:''} ${infoTip('Drag a game to a new spot, or onto another game to swap. Or choose a tool, then click a game. Breaking a rule such as rest time asks first. A court or team can never have two games at once.','How to edit')}</p></div>
+      <p class="schedule-draft-count">${needs.length?`<b>${placed}</b> of ${pl1(games.length,'game')} placed`:`All <b>${games.length}</b> games have a court and time`}${warned?` · <span class="fixture-warn">⚠ ${pl1(warned,'game')} ${warned===1?'breaks':'break'} a rule</span>`:''} ${infoTip('Drag a game to a new spot, or onto another game to swap. On a phone, press and hold a game first. The pencil on a game changes its time, court or teams, or removes it. Breaking a rule such as rest time asks first. A court or team can never have two games at once.','How to edit')}</p></div>
       <div class="row"><button class="ghost" type="button" data-act="tDraftReset" data-id="${esc(T.id)}">Start over</button><button class="pri" type="button" data-act="tDraftPublish" data-id="${esc(T.id)}"${needs.length||stale?' disabled':''}>Publish schedule</button></div></div>
     ${stale?`<p class="alert">Teams, pools, divisions or the format changed after this draft was built. Choose <b>Start over</b> to rebuild it.</p>`:''}
     ${short.length?`<p class="alert">${short.map(x=>`${esc(x.t.name)} has ${pl1(x.n,'pool game')} (${x.goal} guaranteed).`).join(' ')}</p>`:''}
-    ${draftTools(T)?'':unplacedGames(T,needs)}
+    ${unplacedGames(T,needs)}
   </section>`;
 }
 const unplacedGames=(T,needs)=>needs.length?`<div class="unplaced-games"><div class="row sp"><h4>${pl1(needs.length,'game')} ${needs.length===1?'needs':'need'} a time</h4><button class="btn sm" type="button" data-act="tDraftFill" data-id="${esc(T.id)}">Fill in the rest for me</button></div>
@@ -7445,12 +7358,11 @@ function tGameModal(id){const g=S.games[id],L=S.leagues[g.league],T=S.tours[g.to
   const sh=modal(`<h3>${esc(teamLabel(g,'home'))} vs ${esc(teamLabel(g,'away'))}</h3><p class="muted game-actions-meta">${[esc(gTag(g)),esc(L?.name||''),esc(fmtWhen(g.when)),esc(courtText(g))].filter(Boolean).join(' · ')}${outcome?`<br><b>${esc(outcome)}</b>`:''}</p>
     ${conflict?`<p class="err">${esc(conflict)} Move this game to fix it.</p>`:''}
     ${admin&&agendaWarnings.get(id)?.length?`<p class="fixture-warn">${esc(agendaWarnings.get(id).join(' '))}</p>`:''}
-    <div class="game-actions">${live?scorer+sheet:sheet+scorer}${T.source?'':(admin?row('gp','Pick a new spot',blocked||'See every open spot on the schedule.',Boolean(blocked)):'')+row('gm',admin?'Type a time and court':'Move game',blocked||'Change the day, time or court.',Boolean(blocked))}${admin&&!T.source?row('gw','Swap with another game',blocked||(g.when?'Trade times and courts.':'Give this game a time first.'),Boolean(blocked)||!g.when):''}</div>
+    <div class="game-actions">${live?scorer+sheet:sheet+scorer}${T.source?'':row('gm',admin?'Change time or court':'Move game',blocked||'Change the day, time or court.',Boolean(blocked))}${admin&&!T.source?row('gw','Swap with another game',blocked||(g.when?'Trade times and courts.':'Give this game a time first.'),Boolean(blocked)||!g.when):''}</div>
     <div class="row end"><button class="ghost" data-act="close">Close</button></div>`);
   const on=(key,action)=>{const button=sh.querySelector('#'+key);if(button)button.onclick=action};
   on('gk',()=>A.gdOpen({id}));
   on('gs',()=>closed||g.scoring&&!over?gameSheet(id):A.tResult({id}));
-  on('gp',()=>pickSpot(id));
   on('gm',()=>moveGame(id));
   on('gw',()=>swapGame(id));
 }
@@ -7592,7 +7504,7 @@ function placeCheck(T,game,place,other){
   }
   return {state:'tight',short:[...rules.keys()].join(' · '),why:[...rules].map(([rule,who])=>who.length?`${rule}: ${who.join(', ')}.`:`${rule}.`).join(' ')};
 }
-const grid=scheduleGrid({esc,icon,hm,toMin,fromMin,changed:()=>showTool(),current:gameOnGrid,movable:gridMovable,check:placeCheck,toast,announce,calm,
+const grid=scheduleGrid({esc,icon,hm,toMin,fromMin,current:gameOnGrid,movable:gridMovable,check:placeCheck,toast,announce,calm,
   wholeDay:(T,day)=>tournamentHours(T,day),title:draftTitle,
   move:(id,place)=>run(async()=>{
     const draft=draftOf(id);
@@ -7604,14 +7516,6 @@ const grid=scheduleGrid({esc,icon,hm,toMin,fromMin,changed:()=>showTool(),curren
     if(a&&b)await placeDraft(a.T,{[id]:{when:b.game.when,location:b.game.location},[other]:{when:a.game.when,location:a.game.location}},'Games swapped.','Swap');
     else await swapPlaces(id,other);
   })});
-// Opens the Courts view on the game's day, with every spot it could take.
-function pickSpot(id){
-  const found=gameOnGrid(id);if(!found)return;const {event:T,game}=found,dates=tDates(T.start,T.end),day=game.when?.slice(0,10);
-  closeM();
-  Object.assign(ctx,{tt:'board',tLayout:'courts',tCourt:'',tdiv:'',tScheduleQuery:'',tday:dates.includes(day)?day:dates.includes(ctx.tday)?ctx.tday:dates[0]});
-  grid.hold(id);render();grid.pick(id);
-}
-
 Object.assign(A,{
   tShare:d=>{
     const event=S.tours[d.id];
@@ -7620,7 +7524,7 @@ Object.assign(A,{
     url.searchParams.set('event',d.id);
     gameDay.shareLink('Share event',event.name,'Event link',url,hosted?'Anyone with this link can open the tournament.':'Anyone with the link can open the published event. Edits made in this browser stay here.');
   },
-  tGame:d=>S.games[d.id]?tGameModal(d.id):$('.draft-tools')?useDraftTool(d.id):draftGameModal(d.id),
+  tGame:d=>S.games[d.id]?tGameModal(d.id):draftGameForm(d.id),
   // Straight to the score boxes. Typing a score marks the game Final, because that is what entering a result
   // nearly always means; until then nothing has changed, so closing the sheet never asks about lost edits.
   tResult:({id})=>{
@@ -7835,17 +7739,7 @@ Object.assign(A,{
   },
   tGen:d=>A.ttab({id:d.id,tab:'board'}),
   tBuild:d=>buildDraft(S.tours[d.id],d.b),
-  tDraftPlace:d=>{
-    if(!$('.draft-tools'))return pickSpot(d.id);
-    ctx.draftPick='';ctx.draftTool='move';grid.pick(d.id,'move');
-  },
-  // Changing tools keeps the chosen game, except that taking a game off always waits for a click on it.
-  draftTool:d=>{
-    const id=grid.moving||ctx.draftPick;
-    grid.stop();ctx.draftPick='';ctx.draftTool=d.id;
-    if(id&&d.id!=='off')useDraftTool(id);else showTool();
-  },
-  draftDrop:()=>{ctx.draftPick='';showTool()},
+  tDraftPlace:d=>draftGameForm(d.id),
   tDraftFill:d=>fillDraft(S.tours[d.id]),
   tDraftPublish:d=>publishDraft(S.tours[d.id]),
   tDraftReset:d=>run(()=>saveScheduleDraft(S.tours[d.id],()=>null,'Draft cleared.')),

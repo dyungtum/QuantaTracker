@@ -1,17 +1,16 @@
-// Moving games on the Courts view of a schedule. A director drags a game, or chooses it and then a spot. Every open
-// spot shows whether the game fits there: good, allowed with a warning, or blocked, and why.
+// Moving games on the Courts view of a schedule. A director drags a game to an open spot, or onto another game to trade
+// places. On a touch screen, pressing and holding picks it up. Every spot shows whether the game fits there, and why not.
 //
 // This file draws and listens. The rules come from `check`, and saving goes through `move` and `swap`, so a drag can
-// never do anything the Move game form can't.
-const near = 5, edge = 60;
+// never do anything the edit form can't.
+const near = 5, edge = 60, holdFor = 300;
 
-export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, check, move, swap, title, wholeDay, toast, announce, calm, changed = () => {} }) {
-  // held: the game being moved. pointer: where it is while it's dragged. Without a pointer, the person taps a spot.
-  // mode: 'any' takes a spot or a swap, 'move' only a spot, 'swap' only another game. A drag always takes either.
-  let held = null, mode = 'any', pointer = null, ghost = null, over = null, frame = 0, mute = false, waiting = 0;
+export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, check, move, swap, title, wholeDay, toast, calm }) {
+  // held: the game being dragged. pointer: where it is.
+  let held = null, pointer = null, ghost = null, over = null, frame = 0, mute = 0, waiting = 0;
   const board = () => document.querySelector('#main #court-board');
   const cards = () => [...board()?.querySelectorAll('.cb-g[data-id]') || []];
-  const words = { fits: 'Fits here', tight: 'Allowed, with a warning', shut: 'Can’t play here' };
+  const hint = 'Drop it on an open spot, or on a game to swap.';
 
   function clear() {
     for (const node of document.querySelectorAll('.spot, .spot-bar')) node.remove();
@@ -54,27 +53,23 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
         const other = current(card.dataset.id)?.game;
         if (!other) continue;
         card.classList.toggle('shares-team', teams.some(team => team === other.home || team === other.away));
-        if (mode === 'move') continue;
         const trade = game.when && movable(event, other) ? check(event, game, { when: other.when, location: other.location }, other) : { state: 'shut', why: game.when ? 'This game has started, so it can’t trade places.' : 'There’s a game here already.' };
         card.classList.add(`swap-${trade.state}`);
         card.dataset.why = trade.why || '';
       }
-      if (mode !== 'swap') for (const spot of spots(event, game)) {
-        const node = document.createElement('button');
-        node.type = 'button';
+      for (const spot of spots(event, game)) {
+        const node = document.createElement('div');
         node.className = `spot ${spot.state}${spot.best ? ' best' : ''}`;
         node.style.cssText = `top:${spot.top}px;height:${spot.height}px`;
         Object.assign(node.dataset, { when: spot.place.when, court: spot.place.location, state: spot.state, why: spot.why || '' });
         const time = hm(fromMin(spot.at));
         node.innerHTML = `<b>${spot.state === 'fits' ? icon('plus') : spot.state === 'tight' ? '<em aria-hidden="true">⚠</em>' : ''}${esc(time)}${spot.best ? '<i>Best</i>' : ''}</b>${spot.why ? `<span>${esc(spot.short || spot.why)}</span>` : ''}`;
-        node.setAttribute('aria-label', `${time}, ${spot.place.location}. ${words[spot.state]}${spot.best ? ', best spot' : ''}.${spot.why ? ` ${spot.why}` : ''}`);
-        if (spot.state === 'shut') { node.tabIndex = -1; node.setAttribute('aria-disabled', 'true'); }
         spot.column.append(node);
       }
     }
     const bar = document.createElement('div');
     bar.className = 'spot-bar';
-    bar.innerHTML = `<div><b>${esc(title(game))}</b><span data-spot-note>${pointer ? 'Drop it on an open spot, or on a game to swap.' : grid ? mode === 'swap' ? 'Choose the game to trade places with.' : mode === 'move' ? 'Choose an open spot.' : 'Choose an open spot, or a game to swap with.' : 'There are no courts to show on this day.'}</span></div><button type="button" class="btn" data-spot-cancel>Cancel</button>`;
+    bar.innerHTML = `<div><b>${esc(title(game))}</b><span data-spot-note>${grid ? hint : 'There are no courts to show on this day.'}</span></div>`;
     document.body.append(bar);
   }
 
@@ -87,35 +82,24 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
     if (!note) return;
     const swapping = over?.matches('.cb-g'), state = !over ? '' : swapping ? ['fits', 'tight', 'shut'].find(name => over.classList.contains(`swap-${name}`)) : over.dataset.state;
     note.className = state || '';
-    note.textContent = !over ? pointer ? 'Drop it on an open spot, or on a game to swap.' : mode === 'swap' ? 'Choose the game to trade places with.' : 'Choose an open spot.' : over.dataset.why || (swapping ? 'These two games can trade places.' : 'Both teams are free and rested.');
+    note.textContent = !over ? hint : over.dataset.why || (swapping ? 'These two games can trade places.' : 'Both teams are free and rested.');
   }
   const under = (x, y) => document.elementFromPoint(x, y)?.closest('.spot, .cb-g:not(.moving)[data-id]') || null;
 
   async function drop(target) {
     const id = held, blocked = target?.matches('.spot.shut, .cb-g.swap-shut'), why = target?.dataset.why;
-    if (blocked) {
-      // While tapping, stay put so another spot can be chosen.
-      if (pointer) { stop(); toast(why || 'That spot doesn’t work.'); }
-      else { hover(target); announce(why || 'That spot doesn’t work.'); }
-      return;
-    }
     stop();
+    if (blocked) return toast(why || 'That spot doesn’t work.');
     if (!target) return;
     if (target.matches('.spot')) await move(id, { when: target.dataset.when, location: target.dataset.court });
     else await swap(id, target.dataset.id);
   }
 
   function stop() {
-    held = pointer = null; mode = 'any';
+    held = pointer = null;
     ghost?.remove(); ghost = null;
     cancelAnimationFrame(frame); clearTimeout(waiting); waiting = 0;
     clear();
-    changed();
-  }
-  function cancel() {
-    const id = held, dragging = pointer;
-    stop();
-    if (!dragging) { document.querySelector(`#main [data-id="${CSS.escape(id)}"]`)?.focus(); announce('Move canceled.'); }
   }
 
   // Close to an edge, the page or the board follows the game.
@@ -134,75 +118,67 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
   }
 
   addEventListener('pointerdown', event => {
+    mute = 0;
     const card = event.target.closest?.('#court-board .cb-g[data-id], .unplaced-games li[data-id]');
-    if (!card || held || event.button || event.pointerType !== 'mouse' || event.target.closest('.unplaced-games button')) return;
+    if (!card || held || event.button || !event.isPrimary || event.target.closest('.cb-edit, .unplaced-games button')) return;
     const found = current(card.dataset.id);
     if (!found || !board() || !movable(found.event, found.game)) return;
-    const box = card.getBoundingClientRect(), from = { x: event.clientX, y: event.clientY };
+    const box = card.getBoundingClientRect(), from = { x: event.clientX, y: event.clientY }, touch = event.pointerType === 'touch';
+    const lift = () => {
+      getSelection()?.removeAllRanges();
+      held = found.game.id;
+      const width = Math.min(box.width, 260);
+      ghost = card.cloneNode(true);
+      for (const name of ['id', 'data-act', 'data-id']) ghost.removeAttribute(name);
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.className = `${card.className} spot-ghost${calm() ? '' : ' lifted'}`;
+      ghost.style.cssText = `--dc:${card.style.getPropertyValue('--dc')};width:${width}px;height:${box.height}px`;
+      pointer = { ...from, dx: Math.min(from.x - box.left, width - 12), dy: from.y - box.top };
+      document.body.append(ghost);
+      draw();
+      follow();
+    };
+    // A finger that moves right away is scrolling. One that rests picks the game up.
+    const resting = touch ? setTimeout(lift, holdFor) : 0;
     const moved = next => {
+      if (next.pointerId !== event.pointerId) return;
       if (!pointer) {
-        if (Math.hypot(next.clientX - from.x, next.clientY - from.y) < near) return;
-        getSelection()?.removeAllRanges();
-        held = found.game.id; mode = 'any';
-        const width = Math.min(box.width, 260);
-        ghost = card.cloneNode(true);
-        ghost.removeAttribute('id'); ghost.removeAttribute('data-act'); ghost.removeAttribute('data-id');
-        ghost.setAttribute('aria-hidden', 'true');
-        ghost.className = `${card.className} spot-ghost${calm() ? '' : ' lifted'}`;
-        ghost.style.cssText = `--dc:${card.style.getPropertyValue('--dc')};width:${width}px;height:${box.height}px`;
-        pointer = { x: next.clientX, y: next.clientY, dx: Math.min(from.x - box.left, width - 12), dy: from.y - box.top };
-        document.body.append(ghost);
-        draw();
-        follow();
+        if (Math.hypot(next.clientX - from.x, next.clientY - from.y) < (touch ? 10 : near)) return;
+        if (touch) return end();
+        lift();
       }
       pointer.x = next.clientX; pointer.y = next.clientY;
       next.preventDefault();
     };
+    const end = () => { clearTimeout(resting); removeEventListener('pointermove', moved); removeEventListener('pointerup', done); removeEventListener('pointercancel', done); };
     const done = async next => {
-      removeEventListener('pointermove', moved); removeEventListener('pointerup', done); removeEventListener('pointercancel', done);
+      if (next.pointerId !== event.pointerId) return;
+      end();
       if (!pointer) return;
       // The click that ends a drag must not open the game.
-      mute = true; setTimeout(() => { mute = false; });
+      mute = performance.now() + (touch ? 400 : 30);
       if (next.type === 'pointercancel') return stop();
       await drop(under(next.clientX, next.clientY));
     };
     addEventListener('pointermove', moved); addEventListener('pointerup', done); addEventListener('pointercancel', done);
   });
   addEventListener('dragstart', event => { if (pointer) event.preventDefault(); });
-  addEventListener('click', event => {
-    if (mute) { event.preventDefault(); event.stopPropagation(); return; }
-    if (!held || pointer) return;
-    if (event.target.closest('[data-spot-cancel]')) { event.preventDefault(); event.stopPropagation(); return cancel(); }
-    const target = event.target.closest('.spot, #court-board .cb-g[data-id]');
-    if (!target) return;
-    // Moving, and another game was clicked: pick that one up instead.
-    if (mode === 'move' && target.matches('.cb-g:not(.moving)')) return stop();
-    event.preventDefault(); event.stopPropagation();
-    if (target.matches('.moving')) return cancel();
-    drop(target);
-  }, true);
-  const choice = event => event.target.closest?.(mode === 'move' ? '.spot' : '.spot, #court-board .cb-g[data-id]:not(.moving)') || null;
-  for (const kind of ['pointerover', 'focusin']) addEventListener(kind, event => { if (held && !pointer) hover(choice(event)); });
-  addEventListener('keydown', event => { if (held && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); } }, true);
+  // A long press would open the phone's own menu.
+  addEventListener('contextmenu', event => { if (event.target.closest?.('#court-board .cb-g[data-id], .unplaced-games li[data-id]') && (pointer || event.pointerType === 'touch')) event.preventDefault(); });
+  addEventListener('click', event => { if (performance.now() < mute) { event.preventDefault(); event.stopPropagation(); } }, true);
+  addEventListener('keydown', event => { if (held && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); stop(); } }, true);
+  // The page must not scroll under a finger that is carrying a game.
+  const still = event => { if (pointer && event.cancelable) event.preventDefault(); };
 
   return {
-    hold(id) { held = id; mode = 'any'; pointer = null; },
-    // Choose a spot by tapping or with the keyboard.
-    pick(id, wanted = 'any') {
-      held = id; mode = wanted; pointer = null;
-      draw();
-      changed();
-      if (mode === 'swap') return announce(`Choose the game to trade places with ${title(current(id)?.game || {})}.`);
-      const first = document.querySelector('.spot.best') || document.querySelector('.spot.fits, .spot.tight');
-      first?.scrollIntoView({ block: mode === 'move' ? 'nearest' : 'center', inline: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
-      first?.focus({ preventScroll: true });
-      const fits = document.querySelectorAll('.spot.fits').length;
-      announce(`Moving ${title(current(id)?.game || {})}. ${fits} open ${fits === 1 ? 'spot fits' : 'spots fit'} the rules.`);
-    },
     get moving() { return held; },
     clear,
     // After a redraw: put the spots back, or stop if the schedule is no longer on screen.
-    refresh() { if (!held) return; if (!board() && !document.querySelector('[data-tour-schedule]')) stop(); else draw(); },
+    refresh() {
+      for (const list of document.querySelectorAll('#court-board, .unplaced-games ol')) for (const node of [list, ...list.querySelectorAll('[data-id]')]) node.addEventListener('touchmove', still, { passive: false });
+      if (!held) return;
+      if (!board() && !document.querySelector('[data-tour-schedule]')) stop(); else draw();
+    },
     stop,
   };
 }

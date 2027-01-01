@@ -1,4 +1,4 @@
-// Moving games on the schedule: drag, swap, warnings, blocked spots, another day, tapping, the keyboard and Undo.
+// Moving games on the schedule: drag, swap, warnings, blocked spots, another day, the edit form, touch and Undo.
 // node tests/schedule-grid.cjs, with the static demo on port 3000. Everything stays in a throwaway browser.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
@@ -82,62 +82,47 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await page.mouse.up();
     assert.deepEqual(await places(page), after);
 
-    // The tools beside the draft: the chosen one is used by every click on a game, with no dialog in between.
-    const tool = name => page.locator('.draft-tool-list').getByRole('button', { name, exact: true });
-    const game = key => page.locator(`.cb-g[data-id="${key}"]`), noDialog = async () => assert.equal(await page.locator('#modal').isVisible(), false);
+    // A click does nothing by itself. The pencil in the corner opens one form for everything else.
+    const game = key => page.locator(`.cb-g[data-id="${key}"]`), pencil = key => game(key).getByRole('button', { name: /^Edit / });
+    assert.equal(await page.locator('.draft-tools, .spot-bar').count(), 0, 'no side panel');
     await page.waitForTimeout(100);
-    assert.equal(await tool('Move').getAttribute('aria-pressed'), 'true');
-    await game(id).click();
-    await page.locator('.spot').first().waitFor();
-    await noDialog();
-    // While moving, clicking another game picks that one up. It never swaps by accident.
-    const beforeClick = await places(page);
-    await game(other).click();
-    await page.locator(`.cb-g.moving[data-id="${other}"]`).waitFor();
-    assert.deepEqual(await places(page), beforeClick);
-    await page.keyboard.press('Escape');
-    await idle(page);
+    await game(id).click({ position: { x: 20, y: 30 } });
+    assert.equal(await page.locator('#modal').isVisible(), false);
+    await page.mouse.move(2, 2);
+    await page.waitForFunction(key => getComputedStyle(document.querySelector(`.cb-g[data-id="${key}"] .cb-edit`)).opacity === '0', id);
+    await game(id).hover();
+    await page.waitForFunction(key => getComputedStyle(document.querySelector(`.cb-g[data-id="${key}"] .cb-edit`)).opacity === '1', id);
+    await shot(page, 'pencil');
+    await pencil(id).click();
+    const form = page.locator('#modal #f');
+    await page.waitForTimeout(process.env.SHOT ? 500 : 0);
+    await shot(page, 'edit');
+    await form.locator('[name=time]').fill('03:13');
+    await form.getByRole('button', { name: 'Save' }).click();
+    await form.locator('#ferr').getByText(/hours|open/i).waitFor();
+    assert.equal(await form.locator('[name=time]').inputValue(), '03:13', 'what was typed stays');
+    await form.locator('[name=away]').selectOption(await form.locator('[name=home]').inputValue());
+    await form.getByRole('button', { name: 'Save' }).click();
+    await form.locator('#ferr').getByText('Choose two different teams.').waitFor();
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    // Changing who plays keeps the time and court.
+    const where = (await places(page))[id];
+    await pencil(id).click();
+    const wanted = await form.locator('[name=away]').evaluate(select => [...select.options].map(option => option.value).find(value => value !== select.value && value !== select.form.home.value));
+    await form.locator('[name=away]').selectOption(wanted);
+    await form.getByRole('button', { name: 'Save' }).click();
+    const ask = page.locator('#modal').getByRole('button', { name: /anyway$/ }), said = page.locator('#toast').getByText('Game updated.');
+    await ask.or(said).or(form.locator('#ferr:not(:empty)')).first().waitFor();
+    if (await ask.isVisible()) await ask.click();
+    if (await form.isVisible()) await form.getByRole('button', { name: 'Cancel' }).click(); else await said.waitFor();
+    assert.equal((await places(page))[id], where);
 
-    await tool('Swap').click();
-    await game(id).click();
-    assert.equal(await page.locator('.spot').count(), 0, 'swapping only offers games');
-    await game(other).click();
-    await agree(page, 'Games swapped.');
-    assert.equal(await tool('Swap').getAttribute('aria-pressed'), 'true', 'the tool stays chosen');
-
-    await tool('Time and court').click();
-    await game(id).click();
-    await noDialog();
-    await page.locator('#draft-tool-form [name=time]').fill('08:13');
-    await page.locator('#draft-tool-form .pri').click();
-    await page.locator('#draft-tool-form .err').getByText(/hours|open/i).waitFor();
-    assert.equal(await page.locator('#draft-tool-form [name=time]').inputValue(), '08:13', 'what was typed stays');
-    await shot(page, 'panel');
-    await page.locator('#draft-tool-form').getByRole('button', { name: 'Cancel' }).click();
-    await page.locator('#draft-tool-form').waitFor({ state: 'detached' });
-
-    await tool('Teams').click();
-    await game(id).click();
-    const same = await page.locator('#draft-tool-form [name=home]').inputValue();
-    await page.locator('#draft-tool-form [name=away]').selectOption(same);
-    await page.locator('#draft-tool-form .pri').click();
-    await page.getByText('Choose two different teams.').waitFor();
-    // Changing tools keeps the game.
-    await tool('Time and court').click();
-    await page.locator(`#draft-tool-form[data-game="${id}"] [name=time]`).waitFor();
-
-    // Take off waits for a click on a game, and works from the keyboard.
-    const count = await page.locator('.cb-g').count();
-    await tool('Take off').click();
-    assert.equal(await page.locator('.cb-g').count(), count);
-    await game(id).focus();
+    // Remove puts it in the row above the courts. The keyboard can do all of this.
+    await pencil(id).focus();
     await page.keyboard.press('Enter');
-    await page.locator('.draft-tools .unplaced-games').waitFor();
-    await page.click('[data-act=tDraftPlace]');
-    await page.waitForFunction(() => document.activeElement?.matches('.spot:not(.shut)'));
-    assert.equal(await tool('Move').getAttribute('aria-pressed'), 'true');
-    await page.keyboard.press('Escape');
-    await idle(page);
+    await form.getByRole('button', { name: 'Remove' }).click();
+    await page.locator('.schedule-draft .unplaced-games li').waitFor();
+    assert.equal(await game(id).count(), 0);
     // From the list of games that need a time, straight onto the schedule.
     await drag(page, page.locator('.unplaced-games li').first(), () => page.locator('.spot:not(.shut)').first(), () => shot(page, 'tray'));
     await agree(page, 'Game placed.');
@@ -189,22 +174,48 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await page.close();
   }
 
-  // A phone: choose the game, then tap a spot.
+  // A phone: the pencil always shows, a quick swipe scrolls, and holding a game picks it up.
   {
     const page = await open(390, river, { hasTouch: true, isMobile: true, colorScheme: 'dark' });
     await page.click('[data-act=tBuild][data-b=random]');
-    await page.locator('.schedule-draft').waitFor();
-    await page.locator('#main [data-act=tGame]').nth(2).click();
-    await page.click('[data-draft=spot]');
-    await page.locator('.spot').first().waitFor();
-    await page.waitForTimeout(500);
+    await page.locator('#court-board .cb-g').first().waitFor();
+    const touch = await page.context().newCDPSession(page);
+    const finger = (type, x, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const card = page.locator('.cb-g').nth(2), id = await card.getAttribute('data-id');
+    assert.equal(await card.locator('.cb-edit').evaluate(node => getComputedStyle(node).opacity), '1');
+    await page.evaluate(() => document.querySelector('.cb-g').scrollIntoView({ block: 'start' }));
+    await page.evaluate(() => scrollBy(0, -160));
+    await page.waitForTimeout(300);
+    const before = await places(page), y0 = await page.evaluate(() => scrollY);
+    let box = await card.boundingBox();
+    await finger('touchStart', box.x + 30, box.y + 30);
+    for (let i = 1; i < 8; i++) await finger('touchMove', box.x + 30, box.y + 30 - i * 15);
+    await finger('touchEnd');
+    await page.waitForTimeout(400);
+    assert.ok(await page.evaluate(() => scrollY) > y0, 'a swipe still scrolls');
+    assert.deepEqual(await places(page), before);
+
+    box = await card.boundingBox();
+    await finger('touchStart', box.x + 30, box.y + 30);
+    await page.locator('.spot-ghost').waitFor();
+    await page.locator('.spot').first().waitFor({ state: 'attached' });
+    await page.waitForTimeout(100);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page does not scroll sideways');
+    const goal = await page.evaluate(() => { for (const spot of document.querySelectorAll('.spot:not(.shut)')) { const b = spot.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; if (x > 70 && x < innerWidth - 70 && y > 140 && y < innerHeight - 180) return { x, y }; } return null; });
+    assert.ok(goal, 'an open spot is on screen');
+    const still = await page.evaluate(() => scrollY);
+    for (let i = 1; i <= 8; i++) await finger('touchMove', box.x + 30 + (goal.x - box.x - 30) * i / 8, box.y + 30 + (goal.y - box.y - 30) * i / 8);
+    await page.waitForTimeout(120);
     await shot(page, 'phone');
-    await page.locator('.spot.shut').first().click({ force: true });
-    assert.match(await page.locator('[data-spot-note]').innerText(), /can’t|plays|playing|already/);
-    await page.locator('.spot:not(.shut)').first().click();
+    assert.equal(await page.evaluate(() => scrollY), still, 'the page stays put under the finger');
+    await finger('touchEnd');
     await agree(page, 'Game moved.');
     await idle(page);
+    assert.notEqual((await places(page))[id], before[id]);
+    await page.locator('.cb-g .cb-edit').first().tap();
+    await page.locator('#modal').getByRole('heading', { name: 'Edit game' }).waitFor();
+    await page.waitForTimeout(process.env.SHOT ? 500 : 0);
+    await shot(page, 'phone-edit');
     assert.deepEqual(page.errors, []);
     await page.close();
   }
