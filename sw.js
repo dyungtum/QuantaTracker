@@ -1,11 +1,11 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `quantatracker-shell:${scope.pathname}:`;
-const cacheName = `${cachePrefix}58`;
+const cacheName = `${cachePrefix}59`;
 const shell = [
   'src/player-profile.js',
   './',
   'assets/favicon.png',
-  'assets/rim.webp', 'assets/ball.webp', 'assets/arena.webp', 'assets/mark.svg', 'assets/logo.svg', 'assets/logo-on-dark.svg', 'assets/court.svg',
+  'assets/arena.webp', 'assets/mark.svg', 'assets/logo.svg', 'assets/logo-on-dark.svg', 'assets/court.svg',
   'assets/bolt.svg', 'assets/summit.svg', 'assets/rush.svg', 'assets/storm.svg',
   'src/arena.js', 'src/play.js', 'src/quick-play.js', 'src/quick-demo.js', 'src/wifi.js', 'src/setup.js', 'src/dialog.js', 'assets/arena.css', 'assets/quick-play.css', 'assets/setup.css',
   'assets/shell.css', 'assets/games.css', 'src/menu.js', 'src/motion.js',

@@ -14,7 +14,7 @@ const day = add => { const date = new Date(Date.now() + add * 864e5); return `${
     const sheet = page.locator('.sheet').last(), closed = () => page.locator('#modal').waitFor({ state: 'hidden' }), main = () => page.locator('#main').innerText();
 
     await open('?signin=coach');
-    assert.match(await main(), /Upcoming games[\s\S]*Oakwood Rockets[\s\S]*Harbor Hawks/, 'tournament games and the coach’s own, in order');
+    assert.match(await main(), /Oakwood Rockets[\s\S]*Upcoming games[\s\S]*Harbor Hawks/, 'the next game on top, then tournament games and the coach’s own, in order');
     await open('?signin=coach&screen=schedule');
     assert.match(await main(), /Oakwood Rockets[\s\S]*Harbor Hawks[\s\S]*Time TBD/);
 

@@ -7,6 +7,7 @@ import { NEW_TIEBREAKERS, TIEBREAKERS, rankRows, advanceOrder, outsideOrder, poo
 import { scheduleGrid } from './schedule-grid.js';
 import { arenaMark, crest, icon, matchColors, setTeamNames, nameColors } from './identity.js';
 import { stageMatch } from './stage.js';
+import { arena, fly, homeCourt, wake } from './arena.js';
 import { moreMenu } from './menu.js';
 import { calm, enter, fadeAway, slide, tick } from './motion.js';
 import { localCollections, openPrototypeStore } from './prototype-store.js';
@@ -546,7 +547,7 @@ function dayWords(day){
 }
 // Opening a game carries its two crests from the card to the scoreboard. Call the result once the game's page is drawn.
 function crestFlight(trigger,id){
-  const from=trigger?.dataset?.id===id&&(trigger.closest('.stage')||trigger),crests=from?[...from.querySelectorAll(':is(.tile-team,.stage-side,.bk-t) > .club')]:[];
+  const from=trigger?.dataset?.id===id&&(trigger.closest(':is(.stage,.home-hero)')||trigger),crests=from?[...from.querySelectorAll(':is(.tile-team,.stage-side,.bk-t) > .club')]:[];
   if(crests.length!==2||matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>{};
   const starts=crests.map(item=>item.getBoundingClientRect());
   return ()=>['home','away'].forEach((side,i)=>{
@@ -1906,6 +1907,7 @@ function render(){
       else main.replaceChildren(template.content);
     }else main.innerHTML=content;
     grid.refresh();
+    flyHomeShot();
     const courtBoard=main.querySelector('#court-board');
     if(courtBoard)main.querySelector('#court-board-hint').hidden=courtBoard.scrollWidth<=courtBoard.clientWidth;
     const leagueStrip=main.querySelector('.league-tabs');
@@ -4888,11 +4890,10 @@ function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tou
   const detail=A?esc(next):mine.length?`Your team${mine.length>1?'s':''} <b>${mine.map(team=>esc(team.name)).join(', ')}</b>`:registration||admissions;
   const live=tGames(T.id).find(g=>g.status==='live'&&gameDay.canOpen(g));
   const upcoming=tGames(T.id).filter(g=>g.when>=nowS()&&!done(g)&&g.status!=='live').sort((a,b)=>a.when.localeCompare(b.when))[0];
-  const artwork=eventCover(T);
   const venue=T.venues?.length>1?T.venues.length+' venues':T.venues?.[0]?.name||T.city||'Venue TBD';
   const register=canStart&&reg==='open';
   return `<article class="card tcard" aria-labelledby="${title}">
-    <div class="event-cover ${artwork}">
+    <div class="event-cover">${eventArt(T)}
       <div class="event-date">${esc(tRange(T))}${T.sample?'<small>Demo</small>':''}</div>
       <h2 id="${title}">${esc(T.name)}</h2>
       <p>${esc(venue)}</p>
@@ -4996,26 +4997,55 @@ function leadGame(game,ours){
   const title=named+(live?(saved?'In progress when last saved':named&&hosted?'playing now':liveScheduleLabel()):over?(named?'latest result':'Latest result'):named?'next game':ours?'Your next game':'Next game');
   const label=live&&keepsScore(game)?'Keep score':live?'Follow the game':'Open game';
   const points=game.status==='forfeit'?[game.home,game.away].map(id=>game.forfeit===id?'FF':'–'):live||over?[game.hs??0,game.as??0]:null;
-  return bigGame({home:game.home,away:game.away,live:live&&!saved,title,score:points,lost:winner?[game.home,game.away].find(id=>id!==winner):'',
-    chip:live?game.scoring?periodLabel(scoringState(game).period):'Live':game.status==='forfeit'?'Forfeit':'Final',...stageWhen(game),
-    detail:[S.tours[game.tour]?.name,courtText(game),over?fmtWhen(game.when):''].filter(Boolean).map(esc).join(' · '),
-    action:gameDay.canOpen(game)?`<button type="button" class="${live?'pri lead-main':'btn'}" data-act="gdOpen" data-id="${esc(game.id)}">${label}</button>`:''}).replace('class="stage','class="lead-game stage');
+  const lost=winner?[game.home,game.away].find(id=>id!==winner):'',open=gameDay.canOpen(game),{when,day}=stageWhen(game);
+  const chip=live?game.scoring?periodLabel(scoringState(game).period):'Live':game.status==='forfeit'?'Forfeit':over?'Final':'';
+  const button=open?`<button type="button" class="pri lead-main" data-act="gdOpen" data-id="${esc(game.id)}">${label}</button>`:'';
+  // The court shows the shots this person may see. The newest one flies again if the cameras tracked it.
+  const shots=open?shotsOf(game):[],latest=[...shots].reverse().find(event=>event.trace?.length>1),[home,away]=[tName(game.home),tName(game.away)];
+  const floor=arena({kind:'full',shots,latest,court:shots.findLast?.(event=>event.court)?.court||homeCourt,teams:{home,away},name:`${shots.length?`${pl1(shots.length,'shot')} so far. `:''}${home} vs ${away}`,
+    describe:event=>`${event.side==='away'?away:home}, ${event.made?'made':'missed'}`}).replace('<svg',`<svg data-shot="${esc(latest?.id||'')}" preserveAspectRatio="xMidYMid meet"`);
+  const row=(id,i)=>`<li class="tile-team${lost===id?' lost':''}">${crest(id,tName(id))}<b>${esc(tName(id))}</b>${points?`<strong data-score="${i?'away':'home'}" role="group" aria-label="${esc(tName(id))} score">${esc(points[i])}</strong>`:''}</li>`;
+  const detail=[S.tours[game.tour]?.name,courtText(game),over?fmtWhen(game.when):''].filter(Boolean).map(esc).join(' · ');
+  const pitch=!account&&!hosted&&!named;
+  const words=pitch?`<div><h2 id="home-hero-title">Every shot,<br>tracked.</h2><p>AI cameras at the hoop turn every game into live scores, shot maps and stats.</p></div>
+      <div class="home-hero-actions">${button.replace(label,live?'Watch the live game':label)}<button type="button" class="btn" data-act="tab" data-id="play">Shoot around</button></div>`
+    :`<div><h2 id="home-hero-title" class="home-hero-state">${live&&!saved?'<i class="live-dot"></i>':''}${esc(title)}${chip&&(live||game.status==='forfeit')?`<span>${esc(chip)}</span>`:''}</h2>
+      <ol class="home-hero-teams">${row(game.home,0)}${row(game.away,1)}</ol>
+      <p>${points?'':`<b>${esc([day,when].filter(Boolean).join(', '))}</b>`}${detail}</p></div>${button?`<div class="home-hero-actions">${button}</div>`:''}`;
+  return `<section class="home-hero lead-game${live&&!saved?' live':''}${pitch?' pitch':''}" aria-labelledby="home-hero-title"><div class="home-hero-in"><div class="home-court">${floor}</div>
+    <div class="home-hero-text">${words}</div>${pitch?`<div class="home-hero-chip"><b>${esc(title)}</b>${courtAgenda([game],'',{day:true,list:true})}</div>`:''}</div></section>`;
+}
+const shotsOf=game=>(game.scoring?.events||[]).filter(event=>event.type==='shot'&&event.spot&&!event.voided);
+// Once for each new shot, never again on a redraw.
+let flown='';
+function flyHomeShot(){
+  const svg=$('.home-court svg[data-shot]'),id=svg?.dataset.shot;
+  if(!id||id===flown)return;
+  flown=id;
+  const game=arr('games').find(item=>item.scoring?.events?.some(event=>event.id===id)),event=game?.scoring.events.find(item=>item.id===id);
+  if(event)fly(wake(svg,event.court||homeCourt),event);
 }
 /* A part of a page: its name, where the rest is, and what's in it. The heading sits on the page, not in a box. */
 const block=(title,body,more='',cls='')=>`<section class="block${cls?' '+cls:''}"><header class="block-head"><h2>${title}</h2>${more}</header>${body}</section>`;
-const eventCover=T=>T.id==='demo-hoops-classic'?'rim':T.id==='demo-river-city'?'ball':'';
+// A tournament's picture: the lines of a court and the crests of the teams in it. Nobody has to find a photo.
+function eventArt(T){
+  const teams=tTeams(T.id).sort((a,b)=>a.name.localeCompare(b.name)),shown=teams.length>8?7:teams.length;
+  return `<span class="event-art" aria-hidden="true">${shown?`<span class="event-crests" style="--per:${Math.max(2,Math.ceil(Math.min(teams.length,8)/2))}">${teams.slice(0,shown).map(team=>crest(team.id,team.name)).join('')}${teams.length>shown?`<i>+${teams.length-shown}</i>`:''}</span>`:''}</span>`;
+}
 function posterRow(events,detail){
-  return `<ul class="posters">${events.map(T=>`<li class="poster ${eventCover(T)}"><button type="button" data-act="tOpen" data-id="${esc(T.id)}" aria-label="Open ${esc(T.name)}">
-    <small>${esc(tRange(T))}</small><b>${esc(T.name)}</b><span>${esc(detail(T))}</span></button></li>`).join('')}</ul>`;
+  return `<ul class="posters">${events.map(T=>`<li class="poster"><button type="button" data-act="tOpen" data-id="${esc(T.id)}" aria-label="Open ${esc(T.name)}">
+    ${eventArt(T)}<small>${esc(tRange(T))}</small><b>${esc(T.name)}</b><span>${esc(detail(T))}</span></button></li>`).join('')}</ul>`;
 }
 // Coaches, parents and anyone with their own account see their own games, and the tournaments those teams are in.
 // Everyone else, such as a visitor, sees everything that's on.
 const ownGamesOnly=()=>role()==='player'&&Boolean(account)&&!hosted&&!guestPreview()&&!leagueSpace()&&(account.real||account.role==='coach'||account.children?.length>0);
 const childTeams=id=>[...new Set(arr('tours').filter(T=>tournamentVisible(T)&&!T.archive).flatMap(T=>tTeams(T.id)).filter(team=>(team.roster||[]).some(player=>player.playerId===id)).map(team=>team.name))].join(' · ');
 // Their teams or players, then their games, then what else is on in the same tournaments.
+// Two short lists side by side, or one by itself as cards.
+const pairUp=(one,two)=>one&&two?`<div class="home-pair">${one}${two}</div>`:one+two;
 function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments}){
   const own=mySeasonGames(),seasonNext=own.filter(game=>!done(game)),scored=own.filter(game=>done(game)&&game.hs!=null);
-  const now=live.filter(game=>ours(game)&&game!==lead),upcoming=[...next.filter(ours),...seasonNext].sort(byWhen),latest=[...results.filter(ours),...scored].sort(byWhen).reverse().slice(0,3);
+  const now=live.filter(game=>ours(game)&&game!==lead),upcoming=[...next.filter(game=>ours(game)&&game!==lead),...seasonNext].sort(byWhen),latest=[...results.filter(ours),...scored].sort(byWhen).reverse().slice(0,3);
   const entered=[...new Set([...teams].map(id=>S.teams[id].tour))].map(id=>S.tours[id]).filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
   const others=entered.map(T=>{
     const games=[...live,...next].filter(game=>game.tour===T.id&&!ours(game)).slice(0,3);
@@ -5027,9 +5057,8 @@ function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournamen
     ${squadsCard()}${kids}${followingCard()}
     ${!coach&&!account.real&&!teams.size&&!familyTeams().length&&canFollow()?followPrompt():''}
     ${now.length?block('Also playing now',tiles(now)):''}
-    ${upcoming.length?block('Upcoming games',tiles(upcoming.slice(0,6)),scheduleTeams().length?`<button type="button" class="ghost see-all" data-act="seasonOpen" data-id="${esc(scheduleTeams()[0].id)}">Full schedule${icon('right')}</button>`:upcoming.length>6?seeAll('games','All my games'):''):''}
+    ${pairUp(upcoming.length?block('Upcoming games',tiles(upcoming.slice(0,latest.length?4:6)),scheduleTeams().length?`<button type="button" class="ghost see-all" data-act="seasonOpen" data-id="${esc(scheduleTeams()[0].id)}">Full schedule${icon('right')}</button>`:upcoming.length>6?seeAll('games','All my games'):''):'',latest.length?block('Latest scores',tiles(latest)):'')}
     ${waiting?`<section class="card empty no-games"><h2>No upcoming games</h2><p class="muted">${entered.length?'New games show up here once they’re scheduled.':coach?'Add your schedule, or enter a tournament.':'Your team’s games show up here once they’re scheduled.'}</p>${mySquads().length?`<button class="pri" type="button" data-act="seasonOpen" data-id="${esc(mySquads()[0].id)}">Add your schedule</button>`:''}</section>`:''}
-    ${latest.length?block('Latest scores',tiles(latest)):''}
     ${others}${tournaments}
   </div>`;
 }
@@ -5041,7 +5070,9 @@ function eventHome(){
   const ours=game=>teams.has(game.home)||teams.has(game.away),results=[...over].reverse();
   // Someone with their own team sees that team first, even while other games are on.
   const personal=ownGamesOnly();
-  const lead=personal?live.find(ours):live.find(ours)||next.find(ours)||results.find(ours)||live[0]||next[0]||results[0];
+  // A game the coach typed in can come first. Then the list below starts with it.
+  const coming=next.find(ours),sooner=personal&&coming&&mySeasonGames().some(game=>!done(game)&&game.when&&game.when<coming.when);
+  const lead=personal?live.find(ours)||(sooner?null:coming):live.find(ours)||next.find(ours)||results.find(ours)||live[0]||next[0]||results[0];
   const rest=[...live,...next,...results].filter(game=>game!==lead),theirs=rest.filter(ours).slice(0,3),shown=new Set([lead,...theirs]);
   // Everything else: what's on, what's next and what just finished. A heading names the day when its games share one.
   const several=new Set(all.map(game=>game.tour)).size>1,tiles=(games,enter=false,day=true)=>courtAgenda(games,'',{day,list:true,several,enter});
@@ -5050,7 +5081,9 @@ function eventHome(){
   const walls=wall.map(([title,list],i)=>{
     const days=new Set(list.map(game=>(game.when||'').slice(0,10))),[day]=days,one=day&&days.size===1&&title!=='Also live';
     return block(title+(one?` <small>${esc(nearDay(day)||dayName(day))}</small>`:''),tiles(list,false,!one),i?'':allGames);
-  }).join('');
+  });
+  // What's next and what just finished stand side by side.
+  const also=wall[0]?.[0]==='Also live'?walls.shift():'',pair=also+pairUp(walls[0]||'',walls[1]||'');
   const phase=T=>{const status=tournamentRegistration(T);return (account?.real&&T.sample?'Demo · ':'')+(R==='admin'?tNext(T).t:status==='open'&&!eventEnded(T)?'Registration open':T.venues?.[0]?.name||T.city||'')};
   const open=tours.filter(T=>T.status!=='complete'&&!eventEnded(T)).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9'));
   const events=(open.length?open:tours).slice(0,3),children=(account?.children||[]).filter(id=>S.people[id]);
@@ -5062,7 +5095,7 @@ function eventHome(){
     ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}
     ${offish()&&late.length?block('Needs a result',tiles(late.slice(0,3),true)):''}
     ${theirs.length?block(teams.size===1?`More ${esc(S.teams[[...teams][0]].name)} games`:'More of your teams’ games',tiles(theirs)):''}
-    ${walls}
+    ${pair}
     ${events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''}
     ${lead||events.length?'':`<section class="card empty"><h2>No games yet</h2><p class="muted">Games and tournaments show up here once they’re scheduled.</p>${R==='admin'?`<button class="pri" data-act="tNew">${newTourLabel()}</button>`:''}</section>`}
   </div>`;
@@ -5188,10 +5221,9 @@ function tourPage(T){
   const saved=admin&&ctx.tt==='board'&&publishedSchedule===T.id?'<p class="tour-schedule-saved">Schedule published · registration closed</p>':'';
   const status=T.status==='complete'?'<span class="pill ok">Tournament complete</span>':tStage(T)==='complete'?'<span class="pill">Results final</span>':registration==='full'?'<span class="pill">Registration full</span>':'';
   const visitor=!admin&&!staff;
-  const cover=eventCover(T);
   const quote=visitor&&canStart&&tixOn(T)&&tixLeft(T)>0&&ctx.tt!=='mytix'?ticketQuote(T):'';
   document.title=T.name+' · '+current[1]+' | QuantaTracker';
-  return `<header class="tour-heading${compact?' compact':''}${ctx.tt==='door'?' tour-door-heading':''}${visitor?' event-hub':''} ${cover}">
+  return `<header class="tour-heading${compact?' compact':''}${ctx.tt==='door'?' tour-door-heading':''}${visitor?' event-hub':''}">
     <div class="event-title">
       <div class="event-links">
         <button class="back" data-act="tOpen" data-id="">${icon('right')}Tournaments</button>
@@ -8005,7 +8037,7 @@ function focusTicket(ticket,align=false){
 function buyModal(T){if(!T||!canStartPurchase(T.id))return;if(!tixOn(T))return toast('Ticket sales are closed for this tournament.');const left=tixLeft(T);if(left<1)return toast('This tournament is sold out.');
   const preview=guestPreview();
   let price=+T.tix.price||0,max=Math.min(10,left),q=1;
-  const sh=modal(`<header class="checkout-heading event-band ${eventCover(T)}"><h3>${esc(T.name)}</h3>
+  const sh=modal(`<header class="checkout-heading event-band"><h3>${esc(T.name)}</h3>
     <p>Tickets · ${esc(tRange(T))}${T.venues?.length===1?' · '+esc(T.venues[0].name):T.city?' · '+esc(T.city):''}</p></header>
     <form id="ticket-checkout" novalidate><div class="form-scroll">
     <div class="row sp checkout-quantity"><span><b>Admission</b><br><span class="muted" id="checkout-unit-price"></span></span><span class="qty" role="group" aria-label="Number of tickets"><button type="button" class="mini" id="qm" aria-label="One fewer">${icon('minus')}</button><b id="qn" aria-live="polite">1</b><button type="button" class="mini" id="qp" aria-label="One more">${icon('plus')}</button></span></div>
@@ -8121,7 +8153,7 @@ function tMyTix(T){const ts=myTix(T.id);
     const admitted=x.status==='used';
     const next=!closed&&admitted&&(ts.slice(i+1).find(ticket=>ticket.status!=='used')||ts.find(ticket=>ticket.status!=='used'));
     const status=admitted?`Used ${fmtWhen(x.usedAt)}`:ended?'Unused · Event ended':closed?'Unused · Check-in closed':'';
-    return `<div class="tix${admitted?' used':closed?' unavailable':''}" role="group" tabindex="-1" aria-label="${admitted?'Used ticket':'Ticket'} ${esc(x.code)}" data-id="${esc(x.id)}" data-order="${esc(x.order)}"><div class="tix-top event-band ${eventCover(T)}"><b>${esc(T.name)}</b><span>${esc(tRange(T))}${hosted?'':' · Demo ticket'}</span></div><div><div class="tix-code-label">${admitted?'Used ticket code':'Ticket code'}</div><div class="tix-code">${esc(x.code)}</div></div><div class="tix-meta"><span>Admission · ${i+1} of ${ts.length}</span><span>${esc(x.holder)}</span></div>
+    return `<div class="tix${admitted?' used':closed?' unavailable':''}" role="group" tabindex="-1" aria-label="${admitted?'Used ticket':'Ticket'} ${esc(x.code)}" data-id="${esc(x.id)}" data-order="${esc(x.order)}"><div class="tix-top event-band"><b>${esc(T.name)}</b><span>${esc(tRange(T))}${hosted?'':' · Demo ticket'}</span></div><div><div class="tix-code-label">${admitted?'Used ticket code':'Ticket code'}</div><div class="tix-code">${esc(x.code)}</div></div><div class="tix-meta"><span>Admission · ${i+1} of ${ts.length}</span><span>${esc(x.holder)}</span></div>
     ${next?`<div class="tix-actions"><span class="tix-st" title="${esc(fmtWhen(x.usedAt))}">Used</span><button class="btn" type="button" data-act="tNextTicket" data-id="${esc(next.id)}">Next ticket</button></div>`:
       status?`<div class="tix-st">${esc(status)}</div>`:''}${ended||admitted?'':`<div class="tix-qr" role="img" aria-label="QR code for ticket ${esc(x.code)}">${qrSVG(x.code)}</div>`}</div>`;
   }).join('')}</div></div>`}

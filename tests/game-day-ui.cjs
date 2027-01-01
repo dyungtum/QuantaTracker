@@ -15,7 +15,7 @@ async function check(browser, width, height) {
   const index = async () => Number(await plot.getAttribute('aria-valuenow'));
   // The site opens on Home, with the game that matters most one tap away. Every person gets the same places.
   const places = () => page.locator('#nav button').allInnerTexts();
-  const openLead = async () => { await page.goto(base); await page.locator('.lead-game [data-act=gdOpen]').click(); };
+  const openLead = async () => { await page.goto(base); await page.locator('.lead-game .lead-main').click(); };
   await page.goto(base);
   await page.locator('[data-home] .lead-game').waitFor();
   assert.deepEqual(await places(), ['Home', 'Games', 'Tournaments', 'Quick play']);

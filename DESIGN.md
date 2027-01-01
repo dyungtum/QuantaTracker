@@ -128,13 +128,13 @@ There are four patterns. Don't add a fifth.
 | More menu | `moreMenu()` in `src/menu.js` | Actions people need less often. It drops down on a computer and slides up from the bottom on a phone. |
 
 - Every role gets the same places in the same order: Home, Games, Tournaments (or Leagues), Quick play. A league adds My team or People before Quick play. Never more than five, and never a More button in the bar.
-- **Home** answers "what matters now?" The stage shows the live or next game with the one main button. Below it: the teams someone follows (or a row of crests to pick from), three games under Up next, three under Latest scores, and the tournaments as posters. Coaches, parents and anyone with their own account see only what's theirs, in this order: a live game of theirs, their teams or players, their upcoming games, their latest scores, then other games in the tournaments they're in. Games they have no part in never show. A coach can have several teams and a parent several players, so nothing here assumes one.
+- **Home** answers "what matters now?" It opens like Quick play (`.home-hero`, `leadGame()` in `src/app.js`): words on the left, a real court on the right, cut at the slant with the orange bar. A visitor reads what QuantaTracker does, with the live score on the court. Anyone signed in reads their live or next game, with the one main button. The court shows that game's real shots, and the newest one the cameras tracked flies once. Without shots the floor is empty, never made up. Below it: the teams someone follows (or a row of crests to pick from), three games under Up next beside three under Latest scores, and the tournaments as posters. Two short lists side by side are one card each with a line between games (`.home-pair`). Coaches, parents and anyone with their own account see only what's theirs, in this order: a live or next game of theirs, their teams or players, their upcoming games, their latest scores, then other games in the tournaments they're in. Games they have no part in never show. A coach can have several teams and a parent several players, so nothing here assumes one.
 - **On a phone the top bar carries the page's name** (`nameBar()` in `src/app.js`), so the page doesn't spend a line on it. The bottom bar is light and the current place has a filled orange icon.
 - **A page inside a place keeps that place lit.** A game sits inside Games, so Games stays underlined and the page has a "‹ Games" link at the top. Tapping a place always opens its list, not the last thing you had open there.
 - **Setup and records live in the account menu:** My teams, Staff, Settings and Player history. They are pages people need now and then, so they don't take a place in the bar.
 - **Games are listed by day.** The day is the heading (Tomorrow, then the date), so a card only says the time and the court.
 - Two views of the same list are a `.seg` beside the page title, such as Schedule and Results, or Schedule and Standings.
-- An event introduces itself with artwork, dates and sign-up buttons on its first tab and Event info. On the other tabs the header shrinks to the name (`.tour-heading.compact`).
+- An event introduces itself with court lines, dates and sign-up buttons on its first tab and Event info. On the other tabs the header shrinks to the name (`.tour-heading.compact`).
 - On a phone or tablet, live scoring is its own tab. Stats never stack under the scoring panel.
 - Section tabs stay tabs on a phone. They scroll sideways, the current one is always in view, and a fade marks the side that has more.
 - `moreMenu(items, options)` takes a list such as `{act: 'gdShare', icon: 'share', label: 'Share game'}`. Write each item as a short verb phrase. Put a destructive one last, after `'-'`, with `danger: true`. Name the menu for screen readers: `{name: 'More actions for Court 1'}`.
@@ -208,7 +208,7 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **The footer** (`siteFoot()` in `src/app.js`) is for computers only: the mark, the same places as the bar, and the line that says teams and games are samples. It sits at the bottom of short pages.
 - **League cards** show the name, the sport and size, the crests of its teams and its stage.
 - **Ticketing is off** (`ticketing` in `src/tickets.js`). Don't mention tickets, admission or the door anywhere until it's back.
-- **A ticket** (`.event-band`) starts with the event's photo and tears off at a dashed line. Checkout and the ticket in the wallet share it.
+- **A ticket** (`.event-band`) starts with the event's name on court lines and tears off at a dashed line. Checkout and the ticket in the wallet share it.
 - **Registering a team** shows its crest and color while the name is typed (`.crest-preview`). A coach with saved teams picks one first and everything fills in. Its roster is one line (`.roster-summary`) with an Edit roster button.
 - **My teams** (`V.squads` in `src/app.js`) holds a coach's rosters: the team band, the players in jersey order, and the tournaments that use them. A roster is typed once and changed in one place. Every tournament that isn't over follows it.
 - **A team's schedule** (`V.season` in `src/app.js`, read by `src/season.js`) puts games the coach typed in or uploaded beside the ones in QuantaTracker tournaments, on the same game card. Upcoming games are grouped by month, then Results. A game at a gym without cameras never shows empty stats or a "no stats" label: it shows who, when and where, and later the score. When a tournament brings in the same game, the tournament's card takes over.
@@ -222,11 +222,11 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **The account menu** drops down from its button on a computer, and comes up from the bottom on a phone.
 - A list under the heading Final doesn't say "Final" on every card. The time takes that place.
 - A table that would hold only dashes isn't shown. Before a team has recorded plays, its Players card is the roster.
-- **Posters** (`posterRow()`) show a tournament by its photo, dates and name.
+- **Posters** (`posterRow()`) show a tournament by its teams, dates and name. Its picture is drawn (`eventArt()`): court lines on Stadium and the crests of the teams in it, up to eight. Every tournament gets one, imported ones too. Never use a stock photo for a tournament.
 - **Fact cards** (`.fact`) answer one question each on Event info: When, Where, Teams, Format. The Teams card ends with a crest for each team, which opens that team.
 - The schedule key only shows in the Courts layout, where color is the only label.
 - Tables stack into rows on phones (the `table.stack` pattern).
-- Dark bands (event headers, Quick play's first screen) use Stadium with a photo or the court. Text on them is white.
+- Dark bands (event headers, Quick play's first screen) use Stadium with the court. Text on them is white.
 - All of these live in `assets/games.css`.
 
 ## Forms, dialogs and messages
@@ -247,7 +247,7 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 
 ## Scoreboard
 
-The stage (`src/stage.js`) is the signature piece. Home, a league's home and every game page open with it, edge to edge.
+The stage (`src/stage.js`) is the signature piece. A league's home and every game page open with it, edge to edge. The live score on the visitor's Home is the same scoreboard as a card.
 - Two solid fields, home on the left and away on the right, cut at the slant of the scoreboard. The dark gap between them holds the period, Final or the start time. The slant is the site's own shape: live cards, team bands and the champion's card use it too.
 - Crest, name and score stand in one line on a computer. A phone stacks them, and both teams share the same rows. A name shrinks to fit its longest word and never breaks inside one.
 - Text never crosses a slant.
