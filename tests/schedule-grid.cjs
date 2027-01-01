@@ -82,14 +82,60 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await page.mouse.up();
     assert.deepEqual(await places(page), after);
 
-    // With the keyboard: open the game, pick a new spot, choose one.
+    // The tools beside the draft: the chosen one is used by every click on a game, with no dialog in between.
+    const tool = name => page.locator('.draft-tool-list').getByRole('button', { name, exact: true });
+    const game = key => page.locator(`.cb-g[data-id="${key}"]`), noDialog = async () => assert.equal(await page.locator('#modal').isVisible(), false);
     await page.waitForTimeout(100);
-    await page.locator(`.cb-g[data-id="${id}"]`).focus();
+    assert.equal(await tool('Move').getAttribute('aria-pressed'), 'true');
+    await game(id).click();
+    await page.locator('.spot').first().waitFor();
+    await noDialog();
+    // While moving, clicking another game picks that one up. It never swaps by accident.
+    const beforeClick = await places(page);
+    await game(other).click();
+    await page.locator(`.cb-g.moving[data-id="${other}"]`).waitFor();
+    assert.deepEqual(await places(page), beforeClick);
+    await page.keyboard.press('Escape');
+    await idle(page);
+
+    await tool('Swap').click();
+    await game(id).click();
+    assert.equal(await page.locator('.spot').count(), 0, 'swapping only offers games');
+    await game(other).click();
+    await agree(page, 'Games swapped.');
+    assert.equal(await tool('Swap').getAttribute('aria-pressed'), 'true', 'the tool stays chosen');
+
+    await tool('Time and court').click();
+    await game(id).click();
+    await noDialog();
+    await page.locator('#draft-tool-form [name=time]').fill('08:13');
+    await page.locator('#draft-tool-form .pri').click();
+    await page.locator('#draft-tool-form .err').getByText(/hours|open/i).waitFor();
+    assert.equal(await page.locator('#draft-tool-form [name=time]').inputValue(), '08:13', 'what was typed stays');
+    await shot(page, 'panel');
+    await page.locator('#draft-tool-form').getByRole('button', { name: 'Cancel' }).click();
+    await page.locator('#draft-tool-form').waitFor({ state: 'detached' });
+
+    await tool('Teams').click();
+    await game(id).click();
+    const same = await page.locator('#draft-tool-form [name=home]').inputValue();
+    await page.locator('#draft-tool-form [name=away]').selectOption(same);
+    await page.locator('#draft-tool-form .pri').click();
+    await page.getByText('Choose two different teams.').waitFor();
+    // Changing tools keeps the game.
+    await tool('Time and court').click();
+    await page.locator(`#draft-tool-form[data-game="${id}"] [name=time]`).waitFor();
+
+    // Take off waits for a click on a game, and works from the keyboard.
+    const count = await page.locator('.cb-g').count();
+    await tool('Take off').click();
+    assert.equal(await page.locator('.cb-g').count(), count);
+    await game(id).focus();
     await page.keyboard.press('Enter');
-    await page.click('[data-draft=off]');
-    await page.locator('.unplaced-games').waitFor();
+    await page.locator('.draft-tools .unplaced-games').waitFor();
     await page.click('[data-act=tDraftPlace]');
     await page.waitForFunction(() => document.activeElement?.matches('.spot:not(.shut)'));
+    assert.equal(await tool('Move').getAttribute('aria-pressed'), 'true');
     await page.keyboard.press('Escape');
     await idle(page);
     // From the list of games that need a time, straight onto the schedule.

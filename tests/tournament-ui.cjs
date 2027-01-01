@@ -125,13 +125,19 @@ async function check(browser, { name, width, height, colorScheme }) {
   await page.locator('.schedule-draft').waitFor();
   await toast(/Draft built/);
   await fits('The schedule draft');
-  await page.locator('.tour-panel [data-act=tGame]').first().click();
-  await page.click('[data-draft=off]');
-  await page.locator('.schedule-draft .unplaced-games').waitFor();
+  // A computer has the tools beside the draft. A phone asks after the tap.
+  if (await page.locator('.draft-tools').count()) {
+    await page.click('[data-act=draftTool][data-id=off]');
+    await page.locator('.tour-panel [data-act=tGame]').first().click();
+  } else {
+    await page.locator('.tour-panel [data-act=tGame]').first().click();
+    await page.click('[data-draft=off]');
+  }
+  await page.locator('.unplaced-games').waitFor();
   assert.equal(await page.locator('[data-act=tDraftPublish]').isDisabled(), true, 'a draft with a game to place cannot be published');
   await fits('A draft with a game to place');
   await page.click('[data-act=tDraftFill]');
-  await page.locator('.schedule-draft .unplaced-games').waitFor({ state: 'detached' });
+  await page.locator('.unplaced-games').waitFor({ state: 'detached' });
   await openTab('divs');
   await page.locator('.bracket-plan').first().waitFor();
   await openTab('board');
