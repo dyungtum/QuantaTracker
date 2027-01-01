@@ -11,6 +11,7 @@
 // `home` and `away` are team keys, or null with a text such as "Winner of Game 5" while the team isn't known.
 // The other system stays in charge of the schedule. Bringing it in again moves games and never touches recorded plays.
 import { readWorkbook } from './workbook.js';
+import { settle } from './outside-scores.js';
 import { resultsKey } from './standings.js';
 
 const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -490,9 +491,22 @@ export function buildImport(plan, { tour = '', records, details, source, sport, 
   claim((item, old) => loose(item, old) && (!old.home || !old.away) && old.when === item.game.when && old.location === item.location);
 
   // What the other system had scored when it sent its order.
-  const results = [];
+  const results = [], shared = Boolean((source?.connected || current?.source?.connected) && source?.type === 'exposure');
   for (const item of shaped) {
     const { game } = item, before = matched.get(item);
+    // The teams can be the other way around here.
+    const turned = before && item.home && item.home === before.away && item.away === before.home;
+    const theirs = game.hs == null ? '' : turned ? `${game.as}-${game.hs}` : `${game.hs}-${game.as}`;
+    if (shared && before) {
+      const kept = settle(before, theirs, now);
+      if (kept) {
+        summary.kept++;
+        place('games', before, kept);
+        const [hs, as] = theirs.split('-');
+        if (theirs) results.push({ ...before, status: 'final', hs, as });
+        continue;
+      }
+    }
     // A result entered here stays until the other system has one of its own.
     if (before && (started(before) || before.status === 'final' && game.hs == null)) { summary.kept++; continue; }
     // Once its teams are known, a bracket game looks like any other in a file that doesn't say which is which.
@@ -502,6 +516,7 @@ export function buildImport(plan, { tour = '', records, details, source, sport, 
       awayText: item.away ? '' : game.awayText, when: game.when, location: item.location, stage: bracket ? 'playoff' : 'pool', label: game.label || bracket && before?.label || '', ext: game.key,
       status: scored ? 'final' : 'scheduled' };
     if (scored) Object.assign(next, { hs: game.hs, as: game.as });
+    if (scored && shared) { next.outside = { now: `${game.hs}-${game.as}` }; delete next.clash; }
     // Each bracket game stands alone here. The other system decides who moves on.
     if (bracket) Object.assign(next, { bracket: `ext-${gid}`, round: 1, slot: 0 });
     else next.pool = plan.teams.find(team => team.key === game.home)?.pool || '';
@@ -538,7 +553,7 @@ export function buildImport(plan, { tour = '', records, details, source, sport, 
   const next = { status: '', created: now, fee: '', regClose: '', bracket: 'none', basis: 'pool', guarantee: 1, bracketStart: 'any', buffer: 0, minRest: 0, maxPerDay: 10, ...current,
     id, sport: current?.sport || sport, name: clean(details.name) || plan.name || 'Tournament', city: clean(details.city), start: dates[0], end: dates.at(-1), days, gameLen: length,
     venues: [...venues].map(([name, courts]) => ({ id: current?.venues?.find(venue => venue.name === name)?.id || newId(), name, courts: [...courts].sort(byName) })),
-    allowReg: false, source: { ...source, at: now } };
+    allowReg: false, source: { ...source, ...current?.source?.sendScores === false ? { sendScores: false } : {}, at: now } };
   if (details.tiebreakers) next.tiebreakers = tieRules[details.tiebreakers] || current?.tiebreakers;
   if (plan.places) Object.assign(next, { places: Object.fromEntries(Object.entries(plan.places).map(([key, place]) => [teamIds.get(key), place])), placesOf: resultsKey(results) });
   changes.tours[id] = next;

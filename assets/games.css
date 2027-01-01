@@ -702,6 +702,10 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 .import-roster p { margin: 4px 0 0; }
 .source-card { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
 .source-card :is(h2, p) { margin: 0; }
+.score-clashes { flex: 1 0 100%; margin: 0; padding: 0; list-style: none; }
+.score-clashes li { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+.score-clashes li:last-child { padding-bottom: 0; }
+.score-clashes span { display: block; color: var(--mut); }
 @media (max-width: 680px) {
   }
 
