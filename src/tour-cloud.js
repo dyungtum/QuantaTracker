@@ -20,6 +20,15 @@ export function merge(base, here, there) {
   return result;
 }
 
+// Every look at the database keeps it awake, and awake is what it charges for. So an open page looks often only while
+// games are on or someone is using it. A page left open overnight leaves the database asleep.
+//   'play': a game starts within the hour or started in the last three. 'use': someone touched the page lately.
+const hour = 36e5;
+export function attention(games, now, touched) {
+  if (games.some(game => { const from = now - Date.parse(game.when); return from > -hour && from < 3 * hour || game.status === 'live' && from > 0 && from < 6 * hour; })) return 'play';
+  return now - touched < hour / 6 ? 'use' : '';
+}
+
 // records(): {tours,leagues,teams,games} as they are here. receive(changes): write what came from AWS. api: see aws/cloud.js.
 // memory: {load,save}, so changes made offline are still known after the page is reloaded.
 export function tourCloud({ me, api, records, receive, memory, status = () => {}, later = setTimeout, stop = clearTimeout }) {
