@@ -74,6 +74,7 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
       return page.locator(`.cb-g[data-id="${other}"]`).boundingBox().then(box => ({ boundingBox: () => box }));
     }, () => shot(page, 'swap'));
     await agree(page, 'Games swapped.');
+    await page.waitForFunction(([key, was]) => `${document.querySelector(`.cb-g[data-id="${key}"]`)?.closest('.cb-col').dataset.court} ${document.querySelector(`.cb-g[data-id="${key}"]`)?.dataset.at}` === was, [id, before[other]]);
     const after = await places(page);
     assert.deepEqual([after[id], after[other]], [before[other], before[id]]);
 
@@ -93,6 +94,8 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await page.locator('.spot-ghost').waitFor();
     await page.keyboard.press('Escape');
     await idle(page);
+    await page.mouse.move(box.x + 120, box.y + 130, { steps: 4 });
+    assert.equal(await page.locator('.spot-ghost').count(), 0, 'it stays put while the button is still down');
     await page.mouse.up();
     assert.deepEqual(await places(page), after);
 
@@ -111,6 +114,10 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     const form = page.locator('#modal #f');
     await page.waitForTimeout(process.env.SHOT ? 500 : 0);
     await shot(page, 'edit');
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(100);
+    assert.deepEqual(await places(page), after, 'undo waits while a form is open');
     await form.locator('[name=time]').fill('03:13');
     await form.getByRole('button', { name: 'Save' }).click();
     await form.locator('#ferr').getByText(/hours|open/i).waitFor();
