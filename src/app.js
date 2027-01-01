@@ -4799,13 +4799,15 @@ function purchaseButton(T,intent,label,title='',secondary=false){
   const action=intent==='ticket'?'tBuy':'tRegister';
   return `<button type="button" class="${title?'btn sm':secondary?'btn':'pri'}" data-act="${action}" data-id="${esc(T.id)}"${title?` aria-describedby="${title}"`:''}>${icon(intent==='ticket'?'ticket':'people')}${label}</button>`;
 }
-function eventPreview(T,registration,live){
+function eventPreview(T,registration,live,upcoming){
   if(live){
     return `<div class="event-preview">${courtAgenda([live],'',{list:true})}</div>`;
   }
-  if(!['open','full'].includes(registration))return '';
+  // Once teams are set, the next game on the schedule fills the card.
+  const next=()=>upcoming?`<div class="event-preview event-next"><b>${tGames(T.id).some(done)?'Next game':'First game'}</b>${courtAgenda([upcoming],'',{list:true})}</div>`:'';
+  if(!['open','full'].includes(registration))return next();
   const divisions=tDivs(T.id);
-  if(!divisions.length||divisions.some(d=>!+d.maxTeams))return '';
+  if(!divisions.length||divisions.some(d=>!+d.maxTeams))return next();
   const remaining=divisions.reduce((n,d)=>n+spotsLeft(d),0);
   // Each division and how full it is, so coaches can see where there's room.
   const total=divisions.reduce((n,d)=>n+ +d.maxTeams,0);
@@ -4829,10 +4831,13 @@ function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tou
   const viewLabel=A?'Open tournament':tournamentHasSchedule(T.id)?'View schedule':'View event';
   const registration=reg==='open'?registrationQuote(T):'';
   const admissions=selling?(available?ticketQuote(T):'Admission sold out'):'';
-  const phase=tStage(T),status=reg==='open'?'Registration open':reg==='full'?'Registration full':phase==='complete'&&T.status!=='complete'?'Results final':phase==='registration'?'Registration closed':TST[phase];
-  const next=n.t===status?'':n.t.startsWith(status+' · ')?n.t.slice(status.length+3):n.t;
+  // Nothing has been played and the first day is still ahead.
+  const unplayed=T.start>today()&&tGames(T.id).length>0&&!tGames(T.id).some(g=>done(g)||g.status==='live');
+  const phase=tStage(T),status=reg==='open'?'Registration open':reg==='full'?'Registration full':phase==='complete'&&T.status!=='complete'?'Results final':phase==='registration'?'Registration closed':unplayed?'Schedule ready':TST[phase];
+  const next=unplayed&&status==='Schedule ready'?pl1(tGames(T.id).length,'game'):n.t===status?'':n.t.startsWith(status+' · ')?n.t.slice(status.length+3):n.t;
   const detail=A?esc(next):mine.length?`Your team${mine.length>1?'s':''} <b>${mine.map(team=>esc(team.name)).join(', ')}</b>`:registration||admissions;
   const live=tGames(T.id).find(g=>g.status==='live'&&gameDay.canOpen(g));
+  const upcoming=tGames(T.id).filter(g=>g.when>=nowS()&&!done(g)&&g.status!=='live').sort((a,b)=>a.when.localeCompare(b.when))[0];
   const artwork=eventCover(T);
   const venue=T.venues?.length>1?T.venues.length+' venues':T.venues?.[0]?.name||T.city||'Venue TBD';
   const register=canStart&&reg==='open';
@@ -4844,7 +4849,7 @@ function tourCard(T){const ts=tTeams(T.id),n=tNext(T),A=role()==='admin',reg=tou
     </div>
     <div class="event-entry">
       <div class="event-name"><strong>${status}</strong><span>${fieldSize(T,reg,divisions,ts.length)}</span></div>
-      ${eventPreview(T,reg,live)}
+      ${eventPreview(T,reg,live,upcoming)}
       ${detail?`<p class="event-details">${detail}</p>`:''}
       <div class="event-actions">
         ${register?purchaseButton(T,'entry','Register a team',title):''}
