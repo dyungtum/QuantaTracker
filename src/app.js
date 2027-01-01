@@ -13,6 +13,7 @@ import { isCalendar, missingSeasonColumns, planSeason, sameGame, seasonFields, s
 import { readTable } from './imports.js';
 import { cleanRoster, readRoster, rosterIssue, saveSquad } from './rosters.js';
 import * as cloud from './cloud.js';
+import { afterSending, chooseScore, scoresToSend } from './outside-scores.js';
 import { cloudMemory, tourCloud } from './tour-cloud.js';
 import { buildImport, newsIn, planFromExposure, withoutNames } from './imports.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
@@ -1465,12 +1466,12 @@ async function startTours(){
     await store.receive({...changes,...Object.keys(sports).length?{sports}:{}});
   }});
   await mine.start();
-  if(tourSync===mine)checkExposure().catch(()=>{});
+  if(tourSync===mine){sendScores().catch(()=>{});checkExposure().catch(()=>{})}
 }
 function stopTours(){tourSync?.close();tourSync=null;tourNote='';for(const id of Object.keys(links))delete links[id]}
 
 // Connected tournaments follow Exposure Events by themselves while anyone in the account has QuantaTracker open.
-const connected=T=>realDirector()&&T?.source?.type==='exposure'&&Boolean(T.source.connected)&&T.status!=='complete';
+const linked=T=>realDirector()&&T?.source?.type==='exposure'&&Boolean(T.source.connected),connected=T=>linked(T)&&T.status!=='complete';
 const gameWeek=T=>{const day=24*36e5,now=Date.now();return Date.parse(T.start)-day<now&&now<Date.parse(T.end)+2*day};
 async function checkExposure({id='',now=false}={}){
   for(const T of Object.values(S.tours)){
@@ -1506,7 +1507,34 @@ async function keepLink(id,{key,secret,event}){
   await store.edit('tours',id,T=>({...T,source:{...T.source,connected:true}}));
   links[id]={tried:Date.now(),at:nowS(),problem:'',keys:false};
 }
-setInterval(()=>{if(document.hidden||!tourSync)return;tourSync.sync().catch(()=>{});checkExposure().catch(()=>{})},20e3);
+// Final scores go back to Exposure Events a few seconds after they're entered, so a quick fix is sent once. Anything that
+// couldn't be sent waits, and is tried again every minute.
+const unsentScores=T=>linked(T)&&T.source.sendScores!==false?scoresToSend(Object.values(S.games).filter(game=>game.tour===T.id),S.teams):[];
+async function sendScores({now=false}={}){
+  for(const T of Object.values(S.tours)){
+    const link=links[T.id]||={};
+    if(link.sending||!now&&Date.now()<(link.again||0))continue;
+    link.sending=true;
+    try{
+      for(let games=unsentScores(T).slice(0,5);games.length;games=unsentScores(S.tours[T.id]).slice(0,5)){
+        queue();
+        const answer=await cloud.link({action:'scores',tournament:T.id,games});
+        if(answer.missing)throw Object.assign(new Error('Connect with your keys again to send scores.'),{status:400});
+        const replies=new Map(answer.scores.map(reply=>[reply.id,reply])),problem=answer.scores.find(reply=>reply.error);
+        await store.editMany('games',records=>Object.fromEntries(Object.values(records).filter(game=>game.tour===T.id).flatMap(game=>{
+          const sent=games.find(item=>item.id===+game.ext),next=sent&&afterSending(game,sent,replies.get(sent.id)||{},new Date().toISOString());
+          return next&&next!==game?[[game.id,next]]:[];
+        })));
+        if(problem)throw new Error(problem.error);
+      }
+      Object.assign(link,{unsent:'',again:0});
+    }catch(error){Object.assign(link,{unsent:errMsg(error),again:Date.now()+6e4});if(error.status===400)link.keys=true}
+    finally{link.sending=false;queue()}
+  }
+}
+let scoreTimer=0;
+const sendScoresSoon=()=>{if(!tourSync)return;clearTimeout(scoreTimer);scoreTimer=setTimeout(()=>sendScores().catch(()=>{}),4e3)};
+setInterval(()=>{if(document.hidden||!tourSync)return;tourSync.sync().catch(()=>{});checkExposure().catch(()=>{});sendScores().catch(()=>{})},20e3);
 
 /* ----- real accounts ----- */
 const signedInHint='quantatracker-signed-in';
@@ -4444,7 +4472,15 @@ const bSeeded=lid=>bracketsOf(lid).every(b=>bGames(lid,b.id).some(g=>g.home||g.a
 // What a tournament from another system needs next. Its schedule, sign-ups and brackets are handled over there.
 const sourceNext=T=>{const left=tGames(T.id).filter(g=>!done(g)).length;return T.status==='complete'?{t:'Tournament complete',s:'Results stay up for teams and families.'}:
   left?{t:`${pl1(left,'game')} left`,s:''}:{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}};
-const linkCard=T=>{const link=links[T.id]||{},at=link.at||T.source.at;return `<section class="card source-card"><div><h2>Connected to ${esc(sourceName(T.source))}${infoTip('Make schedule changes in Exposure Events. They show up here by themselves within a minute or two while QuantaTracker is open. Games you’ve already scored here stay as they are.','How updates work')}</h2>${link.problem?`<p class="err" role="alert">${esc(link.problem)}</p>`:`<p class="muted" role="status">${link.busy?'Checking for changes…':`Checked ${esc(fmtWhen(at))}`}</p>`}</div><button type="button" class="btn" data-act="${link.keys?'tImport':'tCheck'}" data-id="${esc(T.id)}"${link.busy?' disabled':''}>${link.keys?'Connect again':'Check now'}</button></section>`};
+function linkCard(T){
+  const link=links[T.id]||{},off=T.source.sendScores===false,games=tGames(T.id),waiting=unsentScores(T).length,sent=games.filter(game=>game.outside?.at&&!game.clash).length,clashes=games.filter(game=>game.clash);
+  const line=[link.busy?'Checking for changes…':`Checked ${fmtWhen(link.at||T.source.at)}`,off?'Scores aren’t sent':waiting?`${plural(waiting,'score')} to send`:sent?`${plural(sent,'score')} sent`:''].filter(Boolean).join(' · ');
+  const problem=link.problem||!off&&waiting&&link.unsent;
+  return `<section class="card source-card"><div><h2>Connected to ${esc(sourceName(T.source))}${infoTip('Make schedule changes in Exposure Events. They show up here by themselves within a minute or two while QuantaTracker is open. Final scores you enter here are sent there. Forfeits aren’t, so enter those in both places.','How updates work')}</h2>${problem?`<p class="err" role="alert">${esc(problem)}</p>`:`<p class="muted" role="status">${esc(line)}</p>`}</div><button type="button" class="btn" data-act="${link.keys?'tImport':'tCheck'}" data-id="${esc(T.id)}"${link.busy?' disabled':''}>${link.keys?'Connect again':'Check now'}</button>
+    ${clashes.length?`<ul class="score-clashes">${clashes.map(game=>{
+      const ours=`${game.hs}–${game.as}`,none=game.clash==='none',theirs=game.clash.replace('-','–'),pick=(keep,text)=>`<button type="button" class="btn" data-act="tScore" data-id="${esc(game.id)}" data-keep="${keep}">${text}</button>`;
+      return `<li><div><b>${esc(tName(game.home))} vs ${esc(tName(game.away))}</b><span>${none?`${ours} here. No score in ${esc(sourceName(T.source))}.`:`${ours} here, ${theirs} in ${esc(sourceName(T.source))}. Which is right?`}</span></div><div class="row">${none?pick(1,'Send again'):`${pick(1,ours)}${game.scoring?'':pick('',theirs)}`}</div></li>`}).join('')}</ul>`:''}</section>`;
+}
 const sourceCard=T=>!T.source||T.status==='complete'?'':connected(T)?linkCard(T):`<section class="card source-card"><div><h2>Schedule from ${esc(sourceName(T.source))}${infoTip('Make schedule changes there, then update here. Games you’ve already scored in QuantaTracker stay as they are.','How updates work')}</h2><p class="muted">Updated ${esc(fmtWhen(T.source.at))}${T.source.name?` · ${esc(T.source.name)}`:''}</p></div><button type="button" class="btn" data-act="tImport" data-id="${esc(T.id)}">Update schedule</button></section>`;
 function tNext(T){if(T.source)return sourceNext(T);const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T),divs=tDivs(T.id);
   if(st==='complete'){if(T.status==='complete')return{t:'Tournament complete',s:'Results and brackets stay up for teams and families.'};return{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}}
@@ -5117,6 +5153,7 @@ function tourPage(T){
   }
   const share=published&&!admin&&!staff;
   const more=admin?moreMenu([
+    linked(T)&&{act:'tSendScores',id:T.id,icon:'share',label:T.source.sendScores===false?'Send scores to Exposure':'Stop sending scores',hint:T.source.sendScores===false?'Final scores only':'Exposure keeps the ones it has'},
     T.source&&T.status!=='complete'&&(connected(T)?{act:'tCheck',id:T.id,icon:'download',label:'Check for changes',hint:`From ${sourceName(T.source)}`}:{act:'tImport',id:T.id,icon:'download',label:'Update schedule',hint:`From ${sourceName(T.source)}`}),
     !T.source&&games.some(game=>!done(game))&&{act:'tLate',id:T.id,icon:'timeline',label:'Running late',hint:'Push back upcoming games'},
     !T.source&&{act:'tEdit',id:T.id,icon:'pencil',label:'Edit tournament'},
@@ -7649,7 +7686,18 @@ Object.assign(A,{
     announce(`${pl1(count,'tournament')} shown.`);
   },
   tNew:()=>tourWizard(),
-  tCheck:({id})=>run(async()=>{await checkExposure({id,now:true});const problem=links[id]?.problem;toast(problem||'Up to date with Exposure Events.')}),
+  tSendScores:({id})=>run(async()=>{
+    const on=S.tours[id]?.source?.sendScores===false;
+    await store.edit('tours',id,T=>({...T,source:{...T.source,sendScores:on}}));
+    toast(on?'Final scores will be sent to Exposure Events.':'Scores will no longer be sent.');
+    if(on)sendScores({now:true}).catch(()=>{});
+  }),
+  tScore:({id,keep})=>run(async()=>{
+    await store.edit('games',id,game=>chooseScore(game,Boolean(keep)));
+    if(keep)await sendScores({now:true});
+    toast(keep?links[S.games[id]?.tour]?.unsent||'Score sent to Exposure Events.':'Score changed to match Exposure Events.');
+  }),
+  tCheck:({id})=>run(async()=>{await sendScores({now:true});await checkExposure({id,now:true});const problem=links[id]?.problem||links[id]?.unsent;toast(problem||'Up to date with Exposure Events.')}),
   tImport:({id=''})=>{importer.begin(id);goCampus(()=>{tab='import';$('#main').replaceChildren()})},
   tShared:()=>sharedCourts(),
   tEdit:d=>tourWizard(S.tours[d.id],d.b),
@@ -8462,7 +8510,7 @@ async function retrySchedule({quiet=false}={}){
 }
 
 // A roster changed on another device shows up when this page is looked at again.
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!account?.real)return;if(tourSync){tourSync.sync().catch(()=>{});checkExposure().catch(()=>{})}else loadSquads().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!account?.real)return;if(tourSync){tourSync.sync().catch(()=>{});checkExposure().catch(()=>{});sendScores().catch(()=>{})}else loadSquads().catch(()=>{})});
 addEventListener('offline',()=>{
   awaitingConnection=true;
   queue();
@@ -8476,7 +8524,7 @@ async function start(){
     const open=hosted?(await import('./hosted-store.js')).openHostedStore:openPrototypeStore;
     store=await open((collection,records)=>{
       S[collection]=records;
-      if(Object.hasOwn(everyone,collection)){everyone[collection]=records;showTours();tourSync?.touch()}
+      if(Object.hasOwn(everyone,collection)){everyone[collection]=records;showTours();tourSync?.touch();if(collection==='games')sendScoresSoon()}
       queue();
     },error=>{toast(errMsg(error));queue()});
     if(hosted){

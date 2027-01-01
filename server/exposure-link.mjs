@@ -16,7 +16,7 @@ export function exposureLink({asPerson,asServer,connect=exposure,now=()=>Date.no
     const rows=await done((await asPerson(token)).from('tournaments').select('id').eq('id',tournament).is('deleted_at',null));
     if(rows.length!==1)throw refuse('This tournament isn’t in your account.',403);
   }
-  return async function link({action,tournament,event,key,secret}={},token=''){
+  return async function link({action,tournament,event,key,secret,games}={},token=''){
     await owned(token,tournament);
     const links=(await asServer()).from('exposure_links');
     if(action==='keep'){
@@ -27,6 +27,10 @@ export function exposureLink({asPerson,asServer,connect=exposure,now=()=>Date.no
       return {kept:true,result};
     }
     if(action==='forget'){await done(links.delete().eq('tournament_id',tournament).select('tournament_id'));return {kept:false}}
+    if(action==='scores'){
+      const [saved]=await done(links.select('event_id,api_key,secret').eq('tournament_id',tournament));
+      return saved?connect({key:saved.api_key,secret:saved.secret,action:'scores',event:Number(saved.event_id),games}):{missing:true};
+    }
     if(action!=='check')throw refuse('Choose a tournament.',400);
     const [claimed]=await done(links.update({checked_at:new Date(now()).toISOString()}).eq('tournament_id',tournament).lt('checked_at',new Date(now()-pause).toISOString()).select('event_id,api_key,secret'));
     if(claimed)return {result:await connect({key:claimed.api_key,secret:claimed.secret,action:'event',event:Number(claimed.event_id)})};

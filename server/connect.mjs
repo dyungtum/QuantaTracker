@@ -24,7 +24,7 @@ export const makeServer=(connect=exposure,link=awsLink())=>createServer(async(re
     if(![connectPath,linkPath].includes(path))return send({error:'Not found'},404);
     if(req.method!=='POST'||!String(req.headers['content-type']).startsWith('application/json')||!sameSite(req))return send({error:'Open QuantaTracker directly.'},403);
     const input=JSON.parse(await read(req));
-    send(await(path===linkPath?link(input,/^Bearer (\S{20,4000})$/.exec(req.headers.authorization||'')?.[1]):connect(input)));
+    send(await(path===linkPath?link(input,/^Bearer (\S{20,4000})$/.exec(req.headers.authorization||'')?.[1]):connect({...input,action:input?.action==='scores'?'':input?.action})));
   }catch(error){
     // Name the kind of problem for our own logs, never what was sent.
     if(!error.status)console.error('connect',error.name);
