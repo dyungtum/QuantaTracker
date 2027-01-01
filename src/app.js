@@ -5257,7 +5257,7 @@ function tBoard(T,all,schedule){
       <div class="tour-schedule-filters">${teamFilter}${courtFilter}${divisions}<div class="tour-filter"><span>Layout</span>${viewControl}</div></div>
       <p class="schedule-meta">${scope.length?'':gameCount}<span>Court hours ${esc(hm(dy.start))}–${esc(hm(dy.end))}</span></p></details>`;
   return `${nextGameCard(T,all,layout==='list'?gs:[])}<div class="${layout==='list'?'':'card '}schedule-${layout}" data-tour-schedule="${esc(T.id)}"><div class="schedule-tools">
-    <div class="schedule-options">${dayControl}</div>${filters}</div>
+    <div class="schedule-options">${dayControl}${stepButtons(T)}</div>${filters}</div>
     ${scope.length?`<div class="tour-active-filters">${gameCount}<ul aria-label="Active schedule filters">${scope.map(label=>`<li>${esc(label)}</li>`).join('')}</ul><button class="ghost sm" type="button" data-act="tClearScheduleFilters">Clear filters</button></div>`:''}
   ${layout==='list'?'':scheduleKey(T,all)}
   ${layout==='list'?all[0]?.draft?courtAgenda(gs,emptyMessage):groupedAgenda(gs,emptyMessage,gl):gs.length||editing?`<p id="court-board-hint" class="schedule-meta" hidden>Scroll sideways to see all courts.</p><section id="court-board" data-day="${esc(ctx.tday)}" data-from="${s0}" data-scale="${PX}" aria-label="Court schedule" class="cbwrap" tabindex="0"><div class="cb" style="--court-count:${cols.length};--hr:${60*PX}px"><div class="cb-corner" aria-hidden="true"></div>${cols.map(c=>`<div class="cb-h">${c.v&&courts.some(other=>other.v!==c.v)?`<small>${esc(c.v)}</small>`:''}<b>${esc(c.c)}</b></div>`).join('')}<div class="cb-ax" style="height:${H}px">${ax}${nowL(1)}</div>${cols.map(c=>`<div class="cb-col" data-court="${c.key===TBD_COURT?'':esc(c.key)}" style="height:${H}px">${gs.filter(g=>courtKey(g)===c.key).map(card).join('')}${nowL(0)}</div>`).join('')}</div></section>`:`<p class="muted">${esc(emptyMessage)}</p>`}</div>
@@ -7213,16 +7213,54 @@ const draftIssues=(T,placed)=>scheduleIssues(T,draftGames(T),placed,S.teams,T.sc
 const draftWarnings=T=>{const placed=draftGames(T).filter(g=>g.when);return draftIssues(T,new Map(placed.map(g=>[g.id,g]))).soft};
 const draftTitle=g=>`${teamLabel(g,'home')} vs ${teamLabel(g,'away')}`;
 
+// Undo and Redo for schedule changes, in a draft or after publishing. Kept until the page closes. Each step checks that
+// nothing else changed the schedule in the meantime, so it never overwrites someone else's work.
+const scheduleSteps={id:'',past:[],future:[]};
+const clearSteps=(id='')=>Object.assign(scheduleSteps,{id,past:[],future:[]});
+function rememberStep(id,undo,redo){
+  if(scheduleSteps.id!==id)clearSteps(id);
+  const step={undo,redo};
+  scheduleSteps.past=[...scheduleSteps.past.slice(-49),step];scheduleSteps.future=[];
+  queue();
+  return ()=>scheduleSteps.past.at(-1)===step?stepSchedule('undo'):run(undo);
+}
+const stepSchedule=kind=>run(async()=>{
+  const from=kind==='undo'?scheduleSteps.past:scheduleSteps.future,to=kind==='undo'?scheduleSteps.future:scheduleSteps.past,step=from.pop();
+  if(!step)return;
+  try{await step[kind]()}catch(error){clearSteps(scheduleSteps.id);queue();throw error}
+  to.push(step);queue();
+  announce(kind==='undo'?'Change undone.':'Change redone.');
+});
+function stepButtons(T){
+  const mine=scheduleSteps.id===T.id,{past,future}=mine?scheduleSteps:{past:[],future:[]};
+  if(role()!=='admin'||T.source||!draftOpen(T)&&!past.length&&!future.length)return '';
+  return `<div class="schedule-steps" role="group" aria-label="Undo and redo">${[['undo','Undo',past],['redo','Redo',future]].map(([kind,name,list])=>`<button type="button" class="btn" data-act="tStep" data-id="${kind}" aria-label="${name}" title="${name}"${list.length?'':' disabled'}>${icon(kind)}</button>`).join('')}</div>`;
+}
+addEventListener('keydown',e=>{
+  const key=e.key.toLowerCase();
+  if(!(e.ctrlKey||e.metaKey)||!['z','y'].includes(key)||$('#modal')?.open||e.target.closest?.('input,select,textarea'))return;
+  const kind=key==='y'||e.shiftKey?'redo':'undo',button=$(`[data-act=tStep][data-id=${kind}]`);
+  if(button&&!button.disabled){e.preventDefault();button.click()}
+});
+
 async function saveScheduleDraft(T,change,message){
-  const before=S.tours[T.id]?.scheduleDraft||null;
+  let before=null,after=null;
   const write=draft=>store.editMany('tours',tours=>{
     const event=tours[T.id];if(!event)throw new Error(scheduleMessages.missing);
     if(tournamentHasSchedule(T.id))throw new Error('This tournament already has a published schedule.');
     const {scheduleDraft,...rest}=event,next=draft(scheduleDraft||null);
     return {[T.id]:next?{...rest,scheduleDraft:next}:rest};
   });
-  await write(change);
-  if(message)toast(message,()=>run(()=>write(()=>before)));
+  await write(current=>{before=current;after=change(current);return after});
+  const go=(from,to)=>()=>write(current=>{
+    if(JSON.stringify(current)!==JSON.stringify(from))throw new Error('The schedule changed somewhere else, so this can’t be undone.');
+    return to;
+  });
+  const undo=go(after,before);
+  // Building a draft or starting over begins a new list of changes.
+  if(!before||!after){clearSteps(T.id);if(message)toast(message,()=>run(undo));return}
+  const undoStep=rememberStep(T.id,undo,go(before,after));
+  if(message)toast(message,undoStep);
 }
 const editDraftGames=(T,changes,message)=>saveScheduleDraft(T,draft=>{
   if(!draft)throw new Error('This draft was removed. Build the schedule again.');
@@ -7320,7 +7358,7 @@ function publishDraft(T){
   const notes=['Coaches and fans will see it right away.',T.allowReg&&'Team registration closes.',warned&&`${pl1(warned,'game')} ${warned===1?'breaks':'break'} a tournament rule (⚠).`,elapsed&&`${pl1(elapsed,'game')} ${elapsed===1?'starts':'start'} before the current time.`,'You can still move and swap games afterwards.'];
   confirmM(`Publish ${pl1(games.length,'game')}?`,async()=>{
     await store.editCollections(scheduleMessages.collections,records=>schedulePatch(records,{T,divs,ts,old,P},elapsed));
-    publishedSchedule=T.id;render();announce('Schedule published.');
+    clearSteps();publishedSchedule=T.id;render();announce('Schedule published.');
   },{summary:notes.filter(Boolean).join(' '),submitLabel:'Publish schedule'});
 }
 const buildChoices=T=>`<section class="card schedule-start" data-tour-schedule="${esc(T.id)}"><h2>Build the schedule</h2>
@@ -7382,17 +7420,17 @@ function tournamentPlacementError(event,{when,location}){
 // Undo a move, swap or delay, but only while every game is still where that change put it.
 const schedulePlaces=games=>games.map(({id,when,location,previousSchedule})=>({id,when,location,previousSchedule}));
 function undoSchedule(tournament,before,after){
-  return ()=>run(async()=>{
+  const places=schedulePlaces([...after.values()]),go=(to,from)=>async()=>{
     await store.editMany('games',(records,{tours,teams})=>{
-      const restored=restorePlaces(records,before,after);
+      const restored=restorePlaces(records,to,from);
       const games=Object.values(records).filter(game=>game.tour===tournament);
       const conflict=scheduleConflict(tours[tournament],games,new Map(Object.entries(restored)),teams);
       if(conflict)throw new Error(conflict);
       return restored;
     },['tours','teams']);
     toast('Schedule restored.');
-    keepFocus(`#tour-panel [data-act="tGame"][data-id="${CSS.escape([...after.keys()][0])}"]`);
-  });
+  };
+  return rememberStep(tournament,go(before,after),go(places,new Map(before.map(place=>[place.id,place]))));
 }
 // Trades the times and courts of two published games. Broken rules ask first, impossible ones are refused.
 async function swapPlaces(id,other){
@@ -7479,15 +7517,24 @@ function moveGame(id){
 /* ---------- Moving games on the schedule itself (src/schedule-grid.js) ---------- */
 const gameOnGrid=id=>{const game=S.games[id];if(game)return S.tours[game.tour]?{event:S.tours[game.tour],game}:null;const draft=draftOf(id);return draft&&{event:draft.T,game:draft.game}};
 const gridMovable=(T,game)=>role()==='admin'&&!T.source&&T.status!=='complete'&&!eventEnded(T)&&!gameStarted(game);
-// A rule in two or three words, for the schedule grid and its questions. The full sentence stays on the game's ⚠.
-const ruleWords=[[/more than .* (pool )?games? on|finalist could/,'Too many games that day'],[/would play (\d+) games in a row/,'$1 games in a row'],[/turnover/,'Too close to another game'],[/minutes of rest/,'Short rest'],
-  [/is available from/,'Team can’t play that early'],[/can’t start until/,'Out of bracket order'],[/coach/i,'Coach is busy'],[/two games at the same time|plays at|is playing/,'Team is already playing'],[/already (has|booked)|is already booked/,'Court is taken'],[/closing|open/,'Court is closed']];
-const shortRule=(text,fallback)=>{for(const [test,words] of ruleWords){const found=text.match(test);if(found)return words.replace('$1',found[1]||'')}return fallback};
-const shortRules=warnings=>[...new Set(warnings.map(text=>shortRule(text,'Breaks a rule')))];
-const askAnyway=(warnings,verb,commit)=>confirmM(`${shortRules(warnings).join(', ')}. ${verb} anyway?`,commit,{submitLabel:`${verb} anyway`});
+// A rule in a few words and who it's about, for the schedule grid and its questions. The full sentence stays on the game's ⚠.
+const ruleWords=[[/^(.+) has more than \d+ pool games? on/,'too many games that day'],[/finalist could/,'Too many games that day'],[/^(.+) would play (\d+) games in a row/,'$2 games in a row'],[/turnover/,'Too close to another game'],
+  [/^(.+?) (?:plays|starts) with less than/,'short rest'],[/^(.+) is available from/,'can’t play that early'],[/can’t start until/,'Out of bracket order'],[/^(.+) coaches two games at once/,'two games at once'],[/^A coach/,'Coach is busy'],
+  [/^(.+) (?:would be in two games|plays at|is playing)/,'already playing'],[/already (?:has|booked)|is already booked/,'Court is taken'],[/closing|open/,'Court is closed']];
+// Each team once: "Bayview Comets: short rest, 3 games in a row". Teams with the same problems share a line.
+function shortRules(texts,fallback='Breaks a rule'){
+  const byWho=new Map(),byRules=new Map();
+  for(const text of texts){
+    const [test,words]=ruleWords.find(([test])=>test.test(text))||[/$/,fallback],found=text.match(test),who=found[1]||'';
+    byWho.set(who,new Set([...byWho.get(who)||[],words.replace('$2',found[2]||'')]));
+  }
+  for(const [who,rules] of byWho){const line=[...rules].join(', ');byRules.set(line,[...byRules.get(line)||[],who].filter(Boolean))}
+  return [...byRules].map(([line,who])=>who.length?`${who.join(', ')}: ${line}`:line);
+}
+const askAnyway=(warnings,verb,commit)=>confirmM(`${verb} anyway?`,commit,{summary:shortRules(warnings).join(' · '),submitLabel:`${verb} anyway`});
 // Why a game can't go here, or what it would break, in a few words. `other` is the game it would trade places with.
 function placeCheck(T,game,place,other){
-  const shut=text=>({state:'shut',why:shortRule(text,'Can’t go here')});
+  const shut=text=>({state:'shut',why:shortRules([text],'Can’t go here')[0]});
   const games=game.draft?draftGames(T):tGames(T.id),next={...game,...place},proposed=new Map([[game.id,next]]);
   if(other)proposed.set(other.id,{...other,when:game.when,location:game.location});
   for(const item of proposed.values()){
@@ -7497,7 +7544,7 @@ function placeCheck(T,game,place,other){
   const at=scheduleMinute(next.when),length=+T.gameLen||50;
   if(!other)for(const id of [game.home,game.away].filter(Boolean)){
     const clash=games.find(item=>item.id!==game.id&&item.when&&(item.home===id||item.away===id)&&Math.abs(scheduleMinute(item.when)-at)<length);
-    if(clash)return shut('is playing');
+    if(clash)return shut(`${tName(id)} is playing`);
   }
   const {hard,soft}=scheduleIssues(T,games,proposed,S.teams,game.draft?T.scheduleDraft?.brk:undefined);
   if(hard)return shut(hard);
@@ -7741,6 +7788,7 @@ Object.assign(A,{
   tGen:d=>A.ttab({id:d.id,tab:'board'}),
   tBuild:d=>buildDraft(S.tours[d.id],d.b),
   tDraftPlace:d=>draftGameForm(d.id),
+  tStep:d=>stepSchedule(d.id),
   tDraftFill:d=>fillDraft(S.tours[d.id]),
   tDraftPublish:d=>publishDraft(S.tours[d.id]),
   tDraftReset:d=>run(()=>saveScheduleDraft(S.tours[d.id],()=>null,'Draft cleared.')),

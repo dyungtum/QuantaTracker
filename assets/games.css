@@ -1125,6 +1125,9 @@ li.spot-ghost { padding: 8px 12px; } li.spot-ghost .btn { display: none; } li.sp
 }
 @media not ((hover: hover) and (pointer: fine)) { .cb-g:has(.cb-edit) .tg { padding-right: 32px; } }
 .moving-game .cb-edit { visibility: hidden; }
+.schedule-steps { display: flex; gap: 6px; margin-left: auto; }
+.schedule-steps .btn { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
+@media (max-width: 680px) { .schedule-options:has(.schedule-steps) { flex-wrap: wrap; } .schedule-options:has(.schedule-dates) .schedule-steps { flex-basis: 100%; margin-left: 0; } }
 /* Games that still need a time: one row above the courts, so each is close to where it goes. */
 .schedule-draft .unplaced-games { border-style: solid; border-color: var(--line); }
 .schedule-draft .unplaced-games ol { display: flex; gap: 10px; max-height: none; padding-bottom: 6px; overflow: auto hidden; }

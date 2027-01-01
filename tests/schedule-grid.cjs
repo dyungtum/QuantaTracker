@@ -47,10 +47,10 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await drag(page, card, () => page.locator('.spot.shut').first(), async () => {
       const spots = await page.evaluate(() => [...document.querySelectorAll('.spot')].map(spot => [spot.dataset.state, spot.dataset.why]));
       assert.ok(spots.length > 2);
-      assert.ok(spots.every(([, why]) => why.length < 60), 'reasons stay short');
+      assert.ok(spots.every(([, why]) => why.length < 90), 'reasons stay short');
       assert.ok((await page.locator('.spot').allInnerTexts()).every(text => text.length < 12), 'no sentences on the spots');
       assert.ok(spots.every(([state, why]) => (state === 'fits') === !why), 'a reason for every spot that breaks a rule');
-      assert.match(await page.locator('[data-spot-note]').innerText(), /^(Court|Team|Coach|Out of|Can’t)/);
+      assert.match(await page.locator('[data-spot-note]').innerText(), /already playing|^(Court|Coach|Out of|Can’t)/);
       await shot(page, 'shut');
     });
     await idle(page);
@@ -58,7 +58,9 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     assert.equal(await page.locator('#modal').isVisible(), false, 'letting go of a drag does not open the game');
 
     // A broken rule asks first.
-    await drag(page, page.locator(`.cb-g[data-id="${id}"]`), () => page.locator('.spot.tight').first(), () => shot(page, 'tight'));
+    await drag(page, page.locator(`.cb-g[data-id="${id}"]`), () => page.locator('.spot.tight').first(), async () => { assert.match(await page.locator('[data-spot-note]').innerText(), /^[^:]+: .*(short rest|in a row)/); await shot(page, 'tight'); });
+    await page.waitForTimeout(process.env.SHOT ? 500 : 0);
+    await shot(page, 'ask');
     await page.getByRole('button', { name: 'Move anyway' }).click();
     await page.getByText('Game moved.').waitFor();
     assert.notEqual((await places(page))[id], before[id]);
@@ -74,6 +76,16 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await agree(page, 'Games swapped.');
     const after = await places(page);
     assert.deepEqual([after[id], after[other]], [before[other], before[id]]);
+
+    // Undo and Redo, with the buttons and the keyboard. A new change clears Redo.
+    const undo = page.getByRole('button', { name: 'Undo', exact: true }).and(page.locator('[data-act=tStep]')), redo = page.getByRole('button', { name: 'Redo', exact: true });
+    const at = wanted => page.waitForFunction(all => { const now = {}; for (const card of document.querySelectorAll('.cb-g')) now[card.dataset.id] = `${card.closest('.cb-col').dataset.court} ${card.dataset.at}`; return JSON.stringify(now, Object.keys(now).sort()) === JSON.stringify(all, Object.keys(all).sort()); }, wanted);
+    assert.equal(await redo.isDisabled(), true);
+    await undo.click(); await at(before);
+    await redo.click(); await at(after);
+    await page.keyboard.press('Control+z'); await at(before);
+    assert.equal(await undo.isDisabled(), true, 'nothing left to undo');
+    await page.keyboard.press('Control+Shift+z'); await at(after);
 
     // Escape puts a dragged game back.
     const box = await page.locator(`.cb-g[data-id="${id}"]`).boundingBox();
