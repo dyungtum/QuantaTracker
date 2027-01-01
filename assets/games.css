@@ -1077,3 +1077,10 @@ main:has(> .import-page > .import-stage) { padding-top: 0; }
 .import-ties > small { display: block; margin-top: 8px; color: var(--mut); font-size: 14px; line-height: 1.45; }
 .import-order { margin: 18px 0 0; color: var(--mut); font-size: 14px; line-height: 1.45; }
 .import-order b { display: block; color: var(--ink); font-size: 16px; }
+/* The next game on a tournament card. */
+.event-next > b { display: block; margin-bottom: 8px; font: 600 15px/1.35 var(--sans); }
+.event-next .tile-team b { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 480px) {
+  .event-next .tile-main { grid-template-columns: minmax(0,1fr) 92px; column-gap: 12px; padding-inline: 14px; }
+  .event-next .tile-when { min-width: 0; padding-left: 12px; }
+}
