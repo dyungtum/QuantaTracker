@@ -3,7 +3,7 @@
 //
 // To add a source: give it a row in `sources` with a panel that ends by calling review(plan). The review, the saving
 // and later updates are shared.
-import { addRosters, buildImport, isExposureTable, isGrid, missingColumns, nameFromExport, inferColumns, namesHidden, needsTies, planDates, planFromExposure, planProblem, readTable, rosterFields, scheduleFields, scheduleFromTable, usualLength } from './imports.js';
+import { addRosters, buildImport, isExposureTable, isGrid, missingColumns, nameFromExport, inferColumns, namesHidden, needsTies, planDates, planFromExposure, planProblem, readTable, rosterFields, scheduleFields, scheduleFromTable, usualLength, withoutNames } from './imports.js';
 import { sampleExposure, sampleSchedule } from './import-samples.js';
 import { calm } from './motion.js';
 
@@ -13,7 +13,7 @@ export const sources = [
 ];
 export const sourceName = source => source?.type === 'file' ? 'your spreadsheet' : sources.find(item => item.id === source?.type)?.name || 'another system';
 
-export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, today, now, newId, save, toast, message, open, leave, gameTile, crest }) {
+export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, today, now, newId, save, toast, message, open, leave, gameTile, crest, account = () => false, keep = async () => {} }) {
   let root, state = fresh();
   function fresh(tour = '') { return { step: 'source', type: '', tour, plan: null, details: null, table: null, columns: null, file: '', rosterNote: '', given: null, shot: false, nameless: false, done: null, events: null, event: null, sample: false, all: false, busy: '', error: '', field: '' }; }
   // Keys stay in this variable only. Leaving the page or reloading clears them.
@@ -73,7 +73,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
         '<b>Open your tournament</b>in your Exposure Events dashboard.', `<b>Export the schedule</b>${exportPath()}`, `<b>Drop it in</b>${state.tour ? 'Games move. Scores you already have stay.' : 'Every game, team and court comes with it.'}`]) })}
       <div class="import-more">${state.tour && !tour()?.source?.sample ? '' : `<button type="button" class="ghost import-sample" data-import="sampleEvent"${state.busy ? ' disabled' : ''}>${icon('play')}Try it with a sample</button>`}
       <details class="card import-connect" data-keep-open${tour()?.source?.event || ['key', 'secret', 'connect'].includes(state.field) ? ' open' : ''}><summary>Connect with keys instead</summary><form class="import-card" data-import-form="exposure" autocomplete="off">
-        <p class="muted">In Exposure Events, open your dashboard and choose API. Copy both keys. ${infoTip('QuantaTracker uses the keys to read your schedule, then forgets them. They are never saved. It brings in team names, game times, player names and jersey numbers. Birthdays, addresses and phone numbers stay behind.', 'What happens to the keys')}</p>
+        <p class="muted">In Exposure Events, open your dashboard and choose API. Copy both keys. ${infoTip(account() ? 'QuantaTracker keeps the keys on its server, where no one can read them from a browser, and uses them to keep this schedule up to date. It brings in team names, game times and jersey numbers. Player names, birthdays, addresses and phone numbers stay behind.' : 'QuantaTracker uses the keys to read your schedule, then forgets them. They are never saved. It brings in team names, game times, player names and jersey numbers. Birthdays, addresses and phone numbers stay behind.', 'What happens to the keys')}</p>
         <label class="field">API key<input data-key="key" value="${esc(keys.key)}" autocomplete="off" autocapitalize="none" spellcheck="false"${invalid('key')}></label>${err('key')}
         <label class="field">Secret key<input data-key="secret" value="${esc(keys.secret)}" autocomplete="off" autocapitalize="none" spellcheck="false"${invalid('secret')}></label>${err('secret')}
         ${err('connect')}
@@ -97,7 +97,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
             <label class="field">Minutes per game<input data-detail="gameLen" type="number" min="10" max="240" value="${esc(details.gameLen)}"${invalid('gameLen')}>${err('gameLen')}</label></div>
             ${needsTies(plan) ? tieQuestion() : plan.places ? '<p class="import-order"><b>Pool standings</b>Teams are in the order Exposure Events gives them, with your tiebreakers already applied.</p>' : ''}
             ${err('save')}<button class="pri"${state.busy ? ' disabled' : ''}>${state.busy ? esc(state.busy) : state.tour ? 'Update tournament' : 'Import tournament'}</button></form>
-          ${state.table && plan.teams.length ? `<section class="card import-card import-roster"><div><h2>Player names</h2><p class="muted">${esc(state.rosterNote || 'Optional. Add a file with team, player and jersey number.')}</p></div>
+          ${state.table && plan.teams.length && !account() ? `<section class="card import-card import-roster"><div><h2>Player names</h2><p class="muted">${esc(state.rosterNote || 'Optional. Add a file with team, player and jersey number.')}</p></div>
             <label class="btn">${icon('plus')}${state.rosterNote ? 'Choose another file' : 'Add rosters'}<input type="file" class="vh" data-import-file="roster" accept=".xlsx,.csv,.tsv,.txt"></label>${err('roster')}</section>` : ''}
         </div>
         <div class="import-main">
@@ -121,7 +121,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       return arena({ look: 'finished', eyebrow: 'You’re all set', title: `${esc(details.name)} is in`, lead: esc([plural(plan.games.length, 'game'), plan.teams.length && plural(plan.teams.length, 'team')].filter(Boolean).join(' and ') + (plan.teams.length ? ', ready for scores and stats.' : ' on the schedule. The team names come next.')),
         body: `<button type="button" class="pri import-open" data-import="open" data-id="${esc(done)}">Open tournament${icon('right')}</button>
           <h2 class="import-next">What’s next</h2>${steps([...(plan.teams.length ? [] : [`<b>Fill in the team names</b>${state.table ? 'Export again after you apply credits' : 'Apply your credits in Exposure Events'}, then choose Update schedule.`]),
-            '<b>On game day, open a game</b>Score it there, and the stats build as you go.', ...(plan.teams.length ? [`<b>If the schedule changes</b>${state.table ? 'Export it again and choose' : 'Choose'} Update schedule. Games move, and your scores stay.`] : [])])}`,
+            '<b>On game day, open a game</b>Score it there, and the stats build as you go.', ...(plan.teams.length ? [`<b>If the schedule changes</b>${!state.table && account() ? 'Change it in Exposure Events. It updates here by itself' : `${state.table ? 'Export it again and choose' : 'Choose'} Update schedule. Games move`}, and your scores stay.`] : [])])}`,
         side: `<ul class="tiles import-ready">${games.slice(0, 3).map(game => tile(plan, game)).join('')}</ul>` });
     },
   };
@@ -175,8 +175,9 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
   const fail = (field, error) => { Object.assign(state, { error: typeof error === 'string' ? error : message(error), field, busy: '' }); draw(); };
   const tieQuestion = () => `<fieldset class="import-ties"${state.field === 'ties' ? ' aria-invalid="true" aria-describedby="import-error"' : ''}><legend>What decides a tie in the standings?</legend>
       ${[['h2h', 'Who won their game', 'Then point differential'], ['diff', 'Point differential', 'Points scored minus points allowed'], ['pa', 'Fewest points allowed', 'Then who won their game']].map(([rule, name, note]) => `<label class="opt"><input type="radio" name="ties" data-detail="tiebreakers" value="${rule}"${state.details.tiebreakers === rule ? ' checked' : ''}><span><b>${name}</b><small>${note}</small></span></label>`).join('')}
-      <small>Your file doesn’t say, so the wrong team could be shown in first.</small>${err('ties')}</fieldset>`;
+      <small>${state.table ? 'Your file' : 'Exposure Events'} doesn’t say, so the wrong team could be shown in first.</small>${err('ties')}</fieldset>`;
   function review(plan, patch = {}) {
+    if (account()) plan = withoutNames(plan);
     const current = tour(), before = state.details;
     go('review', { plan, details: before || { name: current?.name || plan.name, city: current?.city || plan.city, gameLen: current?.gameLen || usualLength(plan), tiebreakers: current?.tiebreakers?.[0] }, ...patch });
   }
@@ -266,6 +267,9 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
         result = buildImport(plan, { tour: target, records, details, source, sport, now: now(), newId });
         return { ...extra, ...result.changes };
       });
+      const used = state.event && !state.table && !state.sample ? { ...keys, event: state.event } : null;
+      // A signed-in director connects once. After that the schedule updates by itself.
+      if (used && account()) await keep(result.id, used).catch(error => toast(`The schedule is in, but it won’t update by itself yet. ${message(error)}`));
       if (target) { reset(); open(result.id); return toast('Tournament updated.'); }
       keys = { key: '', secret: '' };
       go('done', { done: result.id });

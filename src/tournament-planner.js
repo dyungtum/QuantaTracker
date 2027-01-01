@@ -103,10 +103,12 @@ export function reservations(tours,games,teams){
       index.get(key).push({at,end:at+duration(tours[g.tour]),id:g.tour});
     }
   }
+  // Tournaments in someone else's account, and the samples, don't hold a court against this one.
+  const same=(a,b)=>(a?.owner||'')===(b?.owner||'');
   return (event,when,location,...ids)=>{
     const at=start(when),end=at+duration(event);
     for(const key of resources(location,ids)){
-      const clash=index.get(key)?.find(b=>b.id!==event.id&&b.at<end&&at<b.end);
+      const clash=index.get(key)?.find(b=>b.id!==event.id&&b.at<end&&at<b.end&&same(tours[b.id],event));
       if(clash)return `${key.startsWith('coach:')?'A coach':location} is already booked for ${tours[clash.id].name} at this time.`;
     }
   };

@@ -129,3 +129,44 @@ export async function loadPlayers(){
   return (await checked(db.rpc('my_players'))).map(row=>({id:row.id,squad:row.team_id,status:row.status,playerId:row.player_id,player:row.player_name,number:row.player_number,
     team:{id:row.team_id,name:row.team_name,club:row.club,coachName:row.coach_name}}));
 }
+
+// A director's tournaments. `seen` is when the last change we have was made, so only newer ones are fetched. It looks
+// back a little further, because a change that was still being saved then can appear late.
+const tournamentProblem='Can’t reach your account. Check your connection and try again.';
+export async function loadTournaments(seen=''){
+  const tournaments=(await checked(db.from('tournaments').select('id,deleted_at').order('id').limit(1000),tournamentProblem)).map(row=>({id:row.id,deleted:Boolean(row.deleted_at)}));
+  const rows=[];let cursor=seen;
+  const since=seen&&new Date(Date.parse(seen)-30e3).toISOString();
+  for(let from=0;;from+=1000){
+    let query=db.from('tournament_records').select('*');
+    if(since)query=query.gt('updated_at',since);
+    const page=await checked(query.order('tournament_id').order('kind').order('id').range(from,from+999),tournamentProblem);
+    for(const row of page){
+      if(row.updated_at>cursor)cursor=row.updated_at;
+      rows.push({tour:row.tournament_id,kind:row.kind,id:row.id,data:row.data,revision:row.revision});
+    }
+    if(page.length<1000)return {tournaments,rows,cursor};
+  }
+}
+// The rows that changed somewhere else, or null when the tournament was deleted.
+export async function saveTournament(tournament,changes){
+  try{return await checked(db.rpc('save_tournament',{tournament,changes}),tournamentProblem)}
+  catch(error){
+    if(error.code==='QT005')return null;
+    if(error.code==='QT004'||error.code==='23514')throw Error('This tournament is too big to save to your account.');
+    if(error.code==='QT006')throw Error('Your account has 100 tournaments. Delete one you no longer need.');
+    throw error;
+  }
+}
+export const deleteTournament=tournament=>checked(db.rpc('delete_tournament',{tournament}),'Couldn’t delete the tournament. Check your connection and try again.');
+// Connected tournaments. Our server keeps the keys and reads Exposure Events for us.
+export async function link(input){
+  const {data}=await db.auth.getSession();
+  if(!data?.session)throw Error('You’ve been signed out. Sign in again to continue.');
+  let response,value;
+  try{response=await fetch('/connect/link',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify(input)})}
+  catch{throw Error('Can’t reach QuantaTracker. Check your connection and try again.')}
+  try{value=await response.json()}catch{value=null}
+  if(!response.ok||!value)throw Object.assign(Error(value?.error||'Can’t check Exposure Events right now.'),{status:response.status});
+  return value;
+}

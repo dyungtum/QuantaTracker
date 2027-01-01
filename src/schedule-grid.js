@@ -120,7 +120,9 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
     const found = current(card.dataset.id);
     if (!found || !board() || !movable(found.event, found.game)) return;
     const box = card.getBoundingClientRect(), from = { x: event.clientX, y: event.clientY }, touch = event.pointerType === 'touch';
+    let lifted = false;
     const lift = () => {
+      lifted = true;
       getSelection()?.removeAllRanges();
       held = found.game.id;
       const width = Math.min(box.width, 260);
@@ -138,6 +140,8 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
     const resting = touch ? setTimeout(lift, holdFor) : 0;
     const moved = next => {
       if (next.pointerId !== event.pointerId) return;
+      // Put back with Escape. It stays put until the next press.
+      if (lifted && !pointer) return;
       if (!pointer) {
         if (Math.hypot(next.clientX - from.x, next.clientY - from.y) < (touch ? 10 : near)) return;
         if (touch) return end();
@@ -150,9 +154,9 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
     const done = async next => {
       if (next.pointerId !== event.pointerId) return;
       end();
-      if (!pointer) return;
       // The click that ends a drag must not open the game.
-      mute = performance.now() + (touch ? 400 : 30);
+      if (lifted) mute = performance.now() + (touch ? 400 : 30);
+      if (!pointer) return;
       if (next.type === 'pointercancel') return stop();
       await drop(under(next.clientX, next.clientY));
     };

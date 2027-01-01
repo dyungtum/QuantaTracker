@@ -431,6 +431,13 @@ const clock = value => `${pad(Math.min(23, Math.floor(value / 60)))}:${value >= 
 // The one rule a file can't tell us: what decides a tie first. The rest follow in the usual order.
 export const tieRules = { h2h: ['h2h', 'diff', 'pa', 'pf'], diff: ['diff', 'h2h', 'pa', 'pf'], pa: ['pa', 'h2h', 'diff', 'pf'] };
 export const needsTies = plan => !plan.places && plan.teams.length > 0 && plan.games.some(game => !game.bracket);
+// Real children's names stay out of accounts for now, so a player is saved by jersey number only.
+export const withoutNames = plan => ({ ...plan, teams: plan.teams.map(team => ({ ...team, roster: team.roster && team.roster.filter(player => player.num).map(player => ({ ...player, name: '' })) })) });
+// Whether an automatic check found anything new, apart from the time it was made.
+export function newsIn({ id, changes }, current) {
+  const plain = tour => JSON.stringify(Object.entries({ ...tour, source: { ...tour?.source, at: '' } }).sort(([a], [b]) => a.localeCompare(b)));
+  return ['leagues', 'teams', 'games'].some(kind => Object.keys(changes[kind]).length) || plain(changes.tours[id]) !== plain(current);
+}
 export function buildImport(plan, { tour = '', records, details, source, sport, now, newId }) {
   const inTour = list => Object.values(list || {}).filter(item => tour && item.tour === tour), current = records.tours?.[tour];
   const id = tour || newId(), changes = { tours: {}, leagues: {}, teams: {}, games: {} };
