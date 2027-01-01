@@ -4716,7 +4716,7 @@ function eventPreview(T,registration,live,upcoming){
     return `<div class="event-preview">${courtAgenda([live],'',{list:true})}</div>`;
   }
   // Once teams are set, the next game on the schedule fills the card.
-  const next=()=>upcoming?`<div class="event-preview event-next"><b>${tGames(T.id).some(done)?'Next game':'First game'}</b>${courtAgenda([upcoming],'',{list:true})}</div>`:'';
+  const next=()=>upcoming?`<div class="event-preview event-next"><b>${tGames(T.id).some(done)?'Next game':'First game'}</b>${courtAgenda([upcoming],'',{list:true,day:T.end>T.start})}</div>`:'';
   if(!['open','full'].includes(registration))return next();
   const divisions=tDivs(T.id);
   if(!divisions.length||divisions.some(d=>!+d.maxTeams))return next();
@@ -7243,11 +7243,13 @@ function stepButtons(T){
 }
 addEventListener('keydown',e=>{
   const key=e.key.toLowerCase();
-  if(!(e.ctrlKey||e.metaKey)||!['z','y'].includes(key)||$('#modal')?.open||e.target.closest?.('input,select,textarea'))return;
+  if(!(e.ctrlKey||e.metaKey)||!['z','y'].includes(key)||$('#modal')?.hidden===false||e.target.closest?.('input,select,textarea'))return;
   const kind=key==='y'||e.shiftKey?'redo':'undo',button=$(`[data-act=tStep][data-id=${kind}]`);
   if(button&&!button.disabled){e.preventDefault();button.click()}
 });
 
+// The same text for the same data, whatever order its fields come back in.
+const inOrder=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a<b?-1:1)):item);
 async function saveScheduleDraft(T,change,message){
   let before=null,after=null;
   const write=draft=>store.editMany('tours',tours=>{
@@ -7258,7 +7260,7 @@ async function saveScheduleDraft(T,change,message){
   });
   await write(current=>{before=current;after=change(current);return after});
   const go=(from,to)=>()=>write(current=>{
-    if(JSON.stringify(current)!==JSON.stringify(from))throw new Error('The schedule changed somewhere else, so this can’t be undone.');
+    if(inOrder(current)!==inOrder(from))throw new Error('The schedule changed somewhere else, so this can’t be undone.');
     return to;
   });
   const undo=go(after,before);
