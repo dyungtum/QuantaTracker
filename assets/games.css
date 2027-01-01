@@ -1092,7 +1092,9 @@ main:has(> .import-page > .import-stage) { padding-top: 0; }
   list-style: none; opacity: 1; box-shadow: 0 18px 44px rgba(8,16,32,.34); pointer-events: none;
 }
 li.spot-ghost { padding: 8px 12px; } li.spot-ghost .btn { display: none; } li.spot-ghost small { display: block; }
-.spot-ghost.lifted { rotate: 1.5deg; scale: 1.02; }
+/* The game being dragged rocks a little, so it's clear which one is changing. */
+.spot-ghost.lifted { scale: 1.02; animation: held-game .38s ease-in-out infinite alternate; }
+@keyframes held-game { from { rotate: -1.3deg; } to { rotate: 1.3deg; } }
 .spot-bar {
   position: fixed; z-index: 80; left: 50%; bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 18px; width: min(640px,calc(100vw - 24px)); padding: 12px 14px 12px 20px; translate: -50% 0;
   border-radius: 14px; background: var(--stadium); color: white; box-shadow: 0 18px 44px rgba(8,16,32,.4);

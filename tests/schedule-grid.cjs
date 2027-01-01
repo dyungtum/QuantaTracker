@@ -188,6 +188,22 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await page.close();
   }
 
+  // The game being dragged rocks a little, and stays still with reduced motion.
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const page = await open(1280, river, { reducedMotion });
+    await page.click('[data-act=tBuild][data-b=random]');
+    const card = page.locator('#court-board .cb-g').first();
+    await drag(page, card, card, async () => {
+      const tilt = () => page.locator('.spot-ghost').evaluate(node => getComputedStyle(node).rotate);
+      const seen = new Set();
+      for (let i = 0; i < 8; i++) { seen.add(await tilt()); await page.waitForTimeout(60); }
+      if (reducedMotion === 'reduce') assert.deepEqual([...seen], ['none']);
+      else { assert.ok(seen.size > 3, 'it rocks'); assert.ok([...seen].every(value => Math.abs(parseFloat(value) || 0) <= 1.3), 'only a little'); }
+    });
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+
   // A phone: the pencil always shows, a quick swipe scrolls, and holding a game picks it up.
   {
     const page = await open(390, river, { hasTouch: true, isMobile: true, colorScheme: 'dark' });

@@ -190,6 +190,7 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 - Keep everything else between 120 and 380 milliseconds, and use `--ease`. Move things 12px at most, except a sheet that comes from the edge of the screen.
 - A live update never replays an entrance. Nothing loops, except the LIVE dot and a picture that is waiting for the unit.
 - Hover styles go inside `@media(hover:hover)`. On a touch screen they would stick to the last thing tapped.
+- A game being dragged rocks gently, a little over one degree each way, until it's dropped. Nothing else on the schedule moves on its own.
 - With "reduce motion" on, everything appears at once. Check `calm()` before any scripted motion.
 
 ## Layout and cards
