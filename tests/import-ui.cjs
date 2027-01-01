@@ -54,6 +54,11 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     await page.locator('[data-import-form=save] .pri').click();
     await page.getByText('Tournament updated.').waitFor();
 
+    // Its card on the Tournaments page shows the first game, not an empty space.
+    await page.locator('nav').getByText('Tournaments', { exact: true }).locator('visible=true').first().click();
+    const card = page.locator('.tcard', { hasText: 'Spring Classic' });
+    assert.match(await card.innerText(), /Schedule ready[\s\S]*First game[\s\S]*Lake Hawks/);
+
     // Hidden names don't stop an import. They fill in with a later export.
     await page.goto(base + '?signin=organizer&screen=import');
     await page.getByRole('button', { name: 'Exposure Events' }).click();
