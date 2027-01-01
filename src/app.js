@@ -7267,7 +7267,7 @@ async function placeDraft(T,placements,message,verb){
   if(issues.hard)throw new Error(issues.hard);
   const commit=()=>editDraftGames(T,placements,message);
   const warns=[...new Set([...proposed.keys()].flatMap(id=>issues.soft.get(id)||[]))];
-  if(warns.length)return void confirmM(`This breaks a tournament rule. ${verb} anyway?`,commit,{summary:warns.join(' ')+' The game will show ⚠ on the schedule.',submitLabel:`${verb} anyway`});
+  if(warns.length)return void askAnyway(warns,verb,commit);
   await commit();
 }
 // Everything about one game in a draft: when, where and who plays. Dragging is faster, and this also works from a keyboard.
@@ -7418,7 +7418,7 @@ async function swapPlaces(id,other){
     toast('Games swapped.',undoSchedule(T.id,before,after));
   };
   const warns=[...new Set([...(issues.soft.get(id)||[]),...(issues.soft.get(other)||[])])];
-  if(warns.length)return void confirmM('This breaks a tournament rule. Swap anyway?',commit,{summary:warns.join(' ')+' The games will show ⚠ on the schedule.',submitLabel:'Swap anyway'});
+  if(warns.length)return void askAnyway(warns,'Swap',commit);
   await commit();
 }
 function swapGame(id){
@@ -7457,7 +7457,7 @@ async function movePlace(id,place){
   const issues=scheduleIssues(T,tGames(T.id),new Map([[id,next]]),S.teams);
   if(issues.hard)throw new Error(issues.hard);
   const warns=issues.soft.get(id)||[];
-  if(warns.length)return void confirmM('This breaks a tournament rule. Move it anyway?',commit,{summary:warns.join(' ')+' The game will show ⚠ on the schedule.',submitLabel:'Move anyway'});
+  if(warns.length)return void askAnyway(warns,'Move',commit);
   await commit();
 }
 function moveGame(id){
@@ -7479,30 +7479,31 @@ function moveGame(id){
 /* ---------- Moving games on the schedule itself (src/schedule-grid.js) ---------- */
 const gameOnGrid=id=>{const game=S.games[id];if(game)return S.tours[game.tour]?{event:S.tours[game.tour],game}:null;const draft=draftOf(id);return draft&&{event:draft.T,game:draft.game}};
 const gridMovable=(T,game)=>role()==='admin'&&!T.source&&T.status!=='complete'&&!eventEnded(T)&&!gameStarted(game);
+// A rule in two or three words, for the schedule grid and its questions. The full sentence stays on the game's ⚠.
+const ruleWords=[[/more than .* (pool )?games? on|finalist could/,'Too many games that day'],[/would play (\d+) games in a row/,'$1 games in a row'],[/turnover/,'Too close to another game'],[/minutes of rest/,'Short rest'],
+  [/is available from/,'Team can’t play that early'],[/can’t start until/,'Out of bracket order'],[/coach/i,'Coach is busy'],[/two games at the same time|plays at|is playing/,'Team is already playing'],[/already (has|booked)|is already booked/,'Court is taken'],[/closing|open/,'Court is closed']];
+const shortRule=(text,fallback)=>{for(const [test,words] of ruleWords){const found=text.match(test);if(found)return words.replace('$1',found[1]||'')}return fallback};
+const shortRules=warnings=>[...new Set(warnings.map(text=>shortRule(text,'Breaks a rule')))];
+const askAnyway=(warnings,verb,commit)=>confirmM(`${shortRules(warnings).join(', ')}. ${verb} anyway?`,commit,{submitLabel:`${verb} anyway`});
 // Why a game can't go here, or what it would break, in a few words. `other` is the game it would trade places with.
 function placeCheck(T,game,place,other){
+  const shut=text=>({state:'shut',why:shortRule(text,'Can’t go here')});
   const games=game.draft?draftGames(T):tGames(T.id),next={...game,...place},proposed=new Map([[game.id,next]]);
   if(other)proposed.set(other.id,{...other,when:game.when,location:game.location});
   for(const item of proposed.values()){
     const problem=tournamentPlacementError(T,item)||reservations(S.tours,Object.values(S.games),S.teams)(T,item.when,item.location,...[item.home,item.away].filter(Boolean));
-    if(problem)return {state:'shut',why:problem};
+    if(problem)return shut(problem);
   }
   const at=scheduleMinute(next.when),length=+T.gameLen||50;
   if(!other)for(const id of [game.home,game.away].filter(Boolean)){
     const clash=games.find(item=>item.id!==game.id&&item.when&&(item.home===id||item.away===id)&&Math.abs(scheduleMinute(item.when)-at)<length);
-    if(clash)return {state:'shut',why:`${tName(id)} ${clash.when===next.when?'plays':'is playing'} at ${hm(clash.when.slice(11))}`};
+    if(clash)return shut('is playing');
   }
   const {hard,soft}=scheduleIssues(T,games,proposed,S.teams,game.draft?T.scheduleDraft?.brk:undefined);
-  if(hard)return {state:'shut',why:hard};
+  if(hard)return shut(hard);
   const warnings=[...new Set([...proposed.keys()].flatMap(id=>soft.get(id)||[]))];
   if(!warnings.length)return {state:'fits',why:''};
-  // One line for each rule, with everyone it touches, instead of a sentence for each team.
-  const rules=new Map(),add=(rule,who)=>rules.set(rule,[...rules.get(rule)||[],who].filter(Boolean));
-  for(const text of warnings){
-    const rest=text.match(/^(.+) plays with less than (\d+) minutes of rest/),streak=text.match(/^(.+) would play (\d+) games in a row/);
-    if(rest)add(`Less than ${rest[2]} minutes of rest`,rest[1]);else if(streak)add(`${streak[2]} games in a row`,streak[1]);else add(text.replace(/\.$/,''),'');
-  }
-  return {state:'tight',short:[...rules.keys()].join(' · '),why:[...rules].map(([rule,who])=>who.length?`${rule}: ${who.join(', ')}.`:`${rule}.`).join(' ')};
+  return {state:'tight',why:shortRules(warnings).join(' · ')};
 }
 const grid=scheduleGrid({esc,icon,hm,toMin,fromMin,current:gameOnGrid,movable:gridMovable,check:placeCheck,toast,announce,calm,
   wholeDay:(T,day)=>tournamentHours(T,day),title:draftTitle,

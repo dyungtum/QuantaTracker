@@ -47,8 +47,10 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await drag(page, card, () => page.locator('.spot.shut').first(), async () => {
       const spots = await page.evaluate(() => [...document.querySelectorAll('.spot')].map(spot => [spot.dataset.state, spot.dataset.why]));
       assert.ok(spots.length > 2);
+      assert.ok(spots.every(([, why]) => why.length < 60), 'reasons stay short');
+      assert.ok((await page.locator('.spot').allInnerTexts()).every(text => text.length < 12), 'no sentences on the spots');
       assert.ok(spots.every(([state, why]) => (state === 'fits') === !why), 'a reason for every spot that breaks a rule');
-      assert.match(await page.locator('[data-spot-note]').innerText(), /can’t start until|plays at|is playing/);
+      assert.match(await page.locator('[data-spot-note]').innerText(), /^(Court|Team|Coach|Out of|Can’t)/);
       await shot(page, 'shut');
     });
     await idle(page);

@@ -10,11 +10,11 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
   let held = null, pointer = null, ghost = null, over = null, frame = 0, mute = 0, waiting = 0;
   const board = () => document.querySelector('#main #court-board');
   const cards = () => [...board()?.querySelectorAll('.cb-g[data-id]') || []];
-  const hint = 'Drop it on an open spot, or on a game to swap.';
+  const hint = 'Drop on an open spot, or on a game to swap';
 
   function clear() {
     for (const node of document.querySelectorAll('.spot, .spot-bar')) node.remove();
-    for (const card of document.querySelectorAll('.cb-g')) { card.classList.remove('moving', 'shares-team', 'swap-fits', 'swap-tight', 'swap-shut', 'over'); }
+    for (const card of document.querySelectorAll('.cb-g')) { card.classList.remove('moving', 'swap-fits', 'swap-tight', 'swap-shut', 'over'); }
     document.documentElement.classList.remove('moving-game');
     over = null;
   }
@@ -33,9 +33,6 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
         list.push({ column, at, place, top: (at - from) * scale + 2, height: length * scale - 4, ...check(event, game, place) });
       }
     }
-    // The closest good spots to where it was. A game with no time yet starts from the top of the day.
-    const home = game.when ? Math.abs(Date.parse(game.when.slice(0, 10)) - Date.parse(day)) ? toMin(start) : toMin(game.when.slice(11)) : toMin(start);
-    list.filter(spot => spot.state === 'fits').sort((a, b) => Math.abs(a.at - home) - Math.abs(b.at - home)).slice(0, 2).forEach(spot => { spot.best = true; });
     return list;
   }
 
@@ -47,29 +44,28 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
     const { event, game } = found, grid = board();
     document.documentElement.classList.add('moving-game');
     if (grid) {
-      const teams = [game.home, game.away].filter(Boolean);
       for (const card of cards()) {
         if (card.dataset.id === game.id) { card.classList.add('moving'); continue; }
         const other = current(card.dataset.id)?.game;
         if (!other) continue;
-        card.classList.toggle('shares-team', teams.some(team => team === other.home || team === other.away));
-        const trade = game.when && movable(event, other) ? check(event, game, { when: other.when, location: other.location }, other) : { state: 'shut', why: game.when ? 'This game has started, so it can’t trade places.' : 'There’s a game here already.' };
+        const trade = game.when && movable(event, other) ? check(event, game, { when: other.when, location: other.location }, other) : { state: 'shut', why: game.when ? 'This game has started' : 'Court is taken' };
         card.classList.add(`swap-${trade.state}`);
         card.dataset.why = trade.why || '';
       }
       for (const spot of spots(event, game)) {
         const node = document.createElement('div');
-        node.className = `spot ${spot.state}${spot.best ? ' best' : ''}`;
+        node.className = `spot ${spot.state}`;
         node.style.cssText = `top:${spot.top}px;height:${spot.height}px`;
         Object.assign(node.dataset, { when: spot.place.when, court: spot.place.location, state: spot.state, why: spot.why || '' });
         const time = hm(fromMin(spot.at));
-        node.innerHTML = `<b>${spot.state === 'fits' ? icon('plus') : spot.state === 'tight' ? '<em aria-hidden="true">⚠</em>' : ''}${esc(time)}${spot.best ? '<i>Best</i>' : ''}</b>${spot.why ? `<span>${esc(spot.short || spot.why)}</span>` : ''}`;
+        // A spot says yes, no or "breaks a rule" without words. The bar names the reason for the one under the game.
+        node.innerHTML = spot.state === 'shut' ? '' : `${spot.state === 'fits' ? icon('plus') : '<em>⚠</em>'}${esc(time)}`;
         spot.column.append(node);
       }
     }
     const bar = document.createElement('div');
     bar.className = 'spot-bar';
-    bar.innerHTML = `<div><b>${esc(title(game))}</b><span data-spot-note>${grid ? hint : 'There are no courts to show on this day.'}</span></div>`;
+    bar.innerHTML = `<div><b>${esc(title(game))}</b><span data-spot-note>${grid ? hint : 'No courts on this day'}</span></div>`;
     document.body.append(bar);
   }
 
@@ -82,14 +78,14 @@ export function scheduleGrid({ esc, icon, hm, toMin, fromMin, current, movable, 
     if (!note) return;
     const swapping = over?.matches('.cb-g'), state = !over ? '' : swapping ? ['fits', 'tight', 'shut'].find(name => over.classList.contains(`swap-${name}`)) : over.dataset.state;
     note.className = state || '';
-    note.textContent = !over ? hint : over.dataset.why || (swapping ? 'These two games can trade places.' : 'Both teams are free and rested.');
+    note.textContent = !over ? hint : over.dataset.why || (swapping ? 'Swap these games' : 'Good spot');
   }
   const under = (x, y) => document.elementFromPoint(x, y)?.closest('.spot, .cb-g:not(.moving)[data-id]') || null;
 
   async function drop(target) {
     const id = held, blocked = target?.matches('.spot.shut, .cb-g.swap-shut'), why = target?.dataset.why;
     stop();
-    if (blocked) return toast(why || 'That spot doesn’t work.');
+    if (blocked) return toast(`${why || 'Can’t go here'}.`);
     if (!target) return;
     if (target.matches('.spot')) await move(id, { when: target.dataset.when, location: target.dataset.court });
     else await swap(id, target.dataset.id);
