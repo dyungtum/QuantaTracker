@@ -3,7 +3,7 @@ import { statsPanel, teamReport, teamStatsPanel } from './tournament-stats.js';
 import { importPage, sourceName } from './import-page.js';
 import { followTeam, followingStore, pickPlayer, unfollowTeam } from './following.js';
 import { ticketing, startScanner, serviceFee, feeLabel, ticketAlphabet, normCode } from './tickets.js';
-import { NEW_TIEBREAKERS, TIEBREAKERS, rankRows, advanceOrder, tieOrder, tieText } from './standings.js';
+import { NEW_TIEBREAKERS, TIEBREAKERS, rankRows, advanceOrder, outsideOrder, poolOrder, tieOrder, tieText } from './standings.js';
 import { scheduleGrid } from './schedule-grid.js';
 import { arenaMark, crest, icon, matchColors, setTeamNames, nameColors } from './identity.js';
 import { stageMatch } from './stage.js';
@@ -1266,8 +1266,8 @@ const gameDay=createGameDay({
   records:S,
   account:gameDayAccount,
   requestAccess:gameSection=>signIn({gameSection}),
-  poolStandings:game=>rankRows(rankTeams(lgTeams(game.league),lgGames(game.league))
-    .filter(row=>row.t.pool===game.pool),tieOrder(S.tours[game.tour])),
+  poolStandings:game=>poolOrder(S.tours[game.tour],rankTeams(lgTeams(game.league),lgGames(game.league))
+    .filter(row=>row.t.pool===game.pool),tGames(game.tour)),
   teamNote,
   gameCards:games=>courtAgenda(games,'',{day:true,list:true}),
   refreshGames:()=>store.refresh('games'),
@@ -5318,7 +5318,7 @@ function tDivPlan(T){
 function tStats(T,games){
   const players=canSeeTournamentStats(gameDayAccount(),T.id),team=S.teams[ctx.statTeam];
   if(team?.tour===T.id){
-    const place=team.pool?rankRows(rankTeams(lgTeams(team.league),lgGames(team.league)).filter(row=>row.t.pool===team.pool),tieOrder(T)).findIndex(row=>row.t.id===team.id)+1:0;
+    const place=team.pool?poolOrder(T,rankTeams(lgTeams(team.league),lgGames(team.league)).filter(row=>row.t.pool===team.pool),tGames(T.id)).findIndex(row=>row.t.id===team.id)+1:0;
     return teamStatsPanel(games,S.teams,team.id,players,esc,{when:fmtWhen,signedIn:Boolean(account),canOpen:game=>gameDay.canOpen(game)&&!T.archive,
       pool:[S.leagues[team.league]?.name,team.pool?`${ord(place)} in Pool ${team.pool}`:''].filter(Boolean).join(' · ')});
   }
@@ -5329,10 +5329,11 @@ function tDivView(T){if(role()==='admin'&&!tournamentHasSchedule(T.id)&&T.status
   return `${filters}${ds.map(L=>{const ts=lgTeams(L.id),gs=lgGames(L.id),rows=rankTeams(ts,gs),pools=[...new Set(ts.map(t=>t.pool).filter(Boolean))].sort(),cr=gs.filter(g=>g.cross).length;
     const rules=rulesFor(T,L),topOnly=(rules.bracket==='top2'||rules.bracket==='gold'&&rules.advance&&bracketsOf(L.id).length>1)&&pools.length&&bracketsOf(L.id).length,places=topOnly?placesFor(T,L):0,sure=pools.reduce((sum,p)=>sum+Math.min(places,ts.filter(t=>t.pool===p).length),0),spots=topOnly&&pools.length>1?Math.max(0,bracketsOf(L.id)[0].teams-sure):0,played=rows.some(row=>row.gp);
     const brackets=bracketsOf(L.id).length,ready=A&&poolsDone(L.id)&&brackets&&!bSeeded(L.id);
-    const standings=`<section class="card division-card"><div class="row sp division-head"><h2>${all.length<2?esc(L.name):pools.length&&gs.length?'Pools':'Teams'}${pools.length&&gs.length?infoTip(`Teams are ranked by winning percentage. Ties go to ${tieText(T)}. PF is points for and PA is points against.`,'How teams are ranked'):''}</h2><span class="muted">${pl1(ts.length,'team')}</span></div>
+    const order=pools.length&&gs.length?outsideOrder(T,tGames(T.id)):'',orderNote=order==='theirs'?`Same order as Exposure Events, checked ${fmtWhen(localISO(new Date(T.source.at)))}.`:order==='old'&&role()==='admin'?'Scores have changed since we last checked Exposure Events. Choose Update schedule to get its order.':'';
+    const standings=`<section class="card division-card"><div class="row sp division-head"><h2>${all.length<2?esc(L.name):pools.length&&gs.length?'Pools':'Teams'}${pools.length&&gs.length?infoTip(`${outsideOrder(T,tGames(T.id))==='theirs'?'Teams are in the order Exposure Events gives them.':`Teams are ranked by winning percentage. Ties go to ${tieText(T)}.`} PF is points for and PA is points against.`,'How teams are ranked'):''}</h2><span class="muted">${pl1(ts.length,'team')}</span></div>
     ${ready?`<div class="next"><b>Pool play is finished</b><button class="${all.length===1?'pri':'btn'}" data-act="tSeed" data-id="${esc(T.id)}" data-b="${esc(L.id)}">Choose bracket teams<span class="vh"> for ${esc(L.name)}</span></button></div>`:''}
     ${topOnly&&gs.length?`<p class="muted advance-note">${esc(advanceText({...rules,wild:spots},pools.length,rules.bracket==='gold'?'play':'advance'))} ${rules.bracket==='gold'?'in Gold. The rest play in Silver.':'to the bracket.'}</p>`:''}
-    ${pools.length&&gs.length?`<div class="pools${pools.length===1?' single-pool':''}">${pools.map(p=>poolCard(L,p,rankRows(rows.filter(r=>r.t.pool===p),tieOrder(T)),played?places:0)).join('')}${wildCardRace(T,L,ts,gs,spots)}</div>${cr?`<p class="muted division-note">Includes ${pl1(cr,'crossover game')} between pools.</p>`:''}`
+    ${pools.length&&gs.length?`<div class="pools${pools.length===1?' single-pool':''}">${pools.map(p=>poolCard(L,p,poolOrder(T,rows.filter(r=>r.t.pool===p),tGames(T.id)),played?places:0)).join('')}${wildCardRace(T,L,ts,gs,spots)}</div>${orderNote?`<p class="muted division-note">${esc(orderNote)}</p>`:''}${cr?`<p class="muted division-note">Includes ${pl1(cr,'crossover game')} between pools.</p>`:''}`
     :`<ul class="team-rows">${ts.map(t=>`<li><button class="team-row-button" type="button" data-act="tTeam" data-id="${esc(t.id)}">${crest(t.id,t.name)}<span><b>${esc(t.name)}</b>${t.club?`<small>${esc(t.club)}</small>`:''}</span>${A?entryPill(T,t):''}${icon('right')}</button></li>`).join('')||'<li class="muted">No teams registered yet.</li>'}</ul>`}</section>`;
     // Once pools are settled the bracket is what everyone came for, so it moves to the top.
     const bracketFirst=gs.length&&brackets&&(straightBracket(T,L.id)||poolsDone(L.id)&&bSeeded(L.id));
@@ -6793,7 +6794,7 @@ function teamDialog(id){
   const t=S.teams[id],T=S.tours[t?.tour];if(!t||!T)return;
   const L=S.leagues[t.league],admin=role()==='admin',mine=mineT(t),fee=teamEntryFee(T,t);
   const rows=rankTeams(lgTeams(t.league),lgGames(t.league)),record=rows.find(row=>row.t.id===id);
-  const poolRows=rankRows(rows.filter(row=>row.t.pool===t.pool),tieOrder(T)),place=poolRows.findIndex(row=>row.t.id===id)+1;
+  const poolRows=poolOrder(T,rows.filter(row=>row.t.pool===t.pool),tGames(T.id)),place=poolRows.findIndex(row=>row.t.id===id)+1;
   const games=lgGames(t.league).filter(g=>g.home===id||g.away===id).sort(byWhen);
   const number=player=>player.number===''||player.number==null?999:+player.number;
   const roster=rosterFor(t).sort((a,b)=>number(a)-number(b));

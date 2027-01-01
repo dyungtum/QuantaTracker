@@ -1065,6 +1065,14 @@ main:has(> .import-page > .import-stage) { padding-top: 0; }
 .invite-more { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 0 -12px; }
 @media (max-width: 680px) { .join-body { padding: 18px 16px 22px; } .join-body > .pri, .join-page form .pri { width: 100%; } }
 
+/* The tiebreaker question when a schedule comes from a file. */
+.import-ties { margin: 18px 0 0; padding: 0; border: 0; }
+.import-ties legend { margin-bottom: 4px; padding: 0; font: 600 16px/1.35 var(--sans); }
+.import-ties .opt { padding: 11px 14px; }
+.import-ties .opt input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; accent-color: var(--ink); }
+.import-ties > small { display: block; margin-top: 8px; color: var(--mut); font-size: 14px; line-height: 1.45; }
+.import-order { margin: 18px 0 0; color: var(--mut); font-size: 14px; line-height: 1.45; }
+.import-order b { display: block; color: var(--ink); font-size: 16px; }
 /* ---------- Moving a game on the schedule: src/schedule-grid.js ---------- */
 .tour-panel .schedule-draft + .schedule-courts { margin-top: 16px; }
 .unplaced-games li[data-id] { user-select: none; }

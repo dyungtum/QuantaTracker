@@ -11,7 +11,23 @@ const ORIGINAL_TIEBREAKERS = ['diff', 'pf', 'pa', 'h2h'];
 
 export function tieOrder(tour) {
   const saved = Array.isArray(tour?.tiebreakers) ? [...new Set(tour.tiebreakers)].filter(rule => Object.hasOwn(TIEBREAKERS, rule)) : [];
-  return saved.length ? saved : [...ORIGINAL_TIEBREAKERS];
+  // An imported tournament that was never asked starts with who won the game between them.
+  return saved.length ? saved : [...tour?.source ? NEW_TIEBREAKERS : ORIGINAL_TIEBREAKERS];
+}
+// Which pool results an order was worked out from, so an old order is never shown over newer scores.
+export const resultsKey = games => games.filter(game => game.stage !== 'playoff' && ['final', 'forfeit'].includes(game.status))
+  .map(game => `${game.id}:${game.status === 'forfeit' ? 'f' : `${game.hs}-${game.as}`}`).sort().join(' ');
+// 'theirs' while the other system's order still fits the scores here, 'old' once they differ, or '' when it never sent one.
+export function outsideOrder(tour, games) {
+  if (!tour?.places) return '';
+  const now = resultsKey(games);
+  return now === (tour.placesOf || '') ? now ? 'theirs' : '' : 'old';
+}
+// One pool, in order. The other system's places win while they're current. Otherwise the tournament's own tiebreakers decide.
+export function poolOrder(tour, rows, games) {
+  const ranked = rankRows(rows, tieOrder(tour));
+  if (outsideOrder(tour, games) !== 'theirs' || !rows.every(row => tour.places[row.t.id])) return ranked;
+  return ranked.sort((a, b) => tour.places[a.t.id] - tour.places[b.t.id]).map(row => ({ ...row, tied: false }));
 }
 export const tieText = tour => tieOrder(tour).map(rule => TIEBREAKERS[rule].short).join(', then ');
 

@@ -11,6 +11,7 @@
 // `home` and `away` are team keys, or null with a text such as "Winner of Game 5" while the team isn't known.
 // The other system stays in charge of the schedule. Bringing it in again moves games and never touches recorded plays.
 import { readWorkbook } from './workbook.js';
+import { resultsKey } from './standings.js';
 
 const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 const fold = value => clean(value).toLowerCase();
@@ -293,7 +294,7 @@ const matchesHeading = (row, table) => ['home', 'away', 'matchup'].some(id => id
 
 /* ---------- Exposure Events ---------- */
 // The server sends only these fields. See server/exposure.mjs.
-export function planFromExposure({ event, teams, games, published = null }) {
+export function planFromExposure({ event, teams, games, published = null, standings = [] }) {
   const divisions = new Map(), known = new Map();
   const division = (id, name) => {
     const key = String(id ?? fold(name));
@@ -334,7 +335,17 @@ export function planFromExposure({ event, teams, games, published = null }) {
   }
   const issues = unread.length ? [`${plural(unread.length, 'game')} left out, because the date is missing.`] : [];
   if (hidden && known.size) issues.push(`Some games are missing a team name. ${applyCredit}`);
-  return check({ name: clean(event.name), city: clean(event.city), divisions: [...divisions.values()], teams: [...known.values()], games: list, issues, hidden, published });
+  return check({ name: clean(event.name), city: clean(event.city), divisions: [...divisions.values()], teams: [...known.values()], games: list, issues, hidden, published, places: placesFrom(standings, known) });
+}
+// Each team's place in its pool, when Exposure sent one for every team. Half an order would be worse than none.
+function placesFrom(standings, known) {
+  const places = {}, teams = [...known.values()];
+  for (const { ids = [], name, place } of standings) {
+    const number = +String(place).match(/\d+/)?.[0], called = teams.filter(team => fold(team.name) === fold(name));
+    const team = called.find(item => ids.some(id => String(id) === item.key)) || (called.length === 1 ? called[0] : null);
+    if (team && number > 0) places[team.key] = number;
+  }
+  return teams.length && teams.every(team => places[team.key]) ? places : null;
 }
 
 /* ---------- Rosters from a second file ---------- */
@@ -417,6 +428,9 @@ const started = game => ['live', 'forfeit'].includes(game.status) || Boolean(gam
 const minutes = time => +time.slice(0, 2) * 60 + +time.slice(3);
 const clock = value => `${pad(Math.min(23, Math.floor(value / 60)))}:${value >= 1440 ? '59' : pad(value % 60)}`;
 
+// The one rule a file can't tell us: what decides a tie first. The rest follow in the usual order.
+export const tieRules = { h2h: ['h2h', 'diff', 'pa', 'pf'], diff: ['diff', 'h2h', 'pa', 'pf'], pa: ['pa', 'h2h', 'diff', 'pf'] };
+export const needsTies = plan => !plan.places && plan.teams.length > 0 && plan.games.some(game => !game.bracket);
 export function buildImport(plan, { tour = '', records, details, source, sport, now, newId }) {
   const inTour = list => Object.values(list || {}).filter(item => tour && item.tour === tour), current = records.tours?.[tour];
   const id = tour || newId(), changes = { tours: {}, leagues: {}, teams: {}, games: {} };
@@ -468,6 +482,8 @@ export function buildImport(plan, { tour = '', records, details, source, sport, 
   claim((item, old) => loose(item, old) && teamsMatch(item, old) && (old.stage === 'playoff') === item.game.bracket);
   claim((item, old) => loose(item, old) && (!old.home || !old.away) && old.when === item.game.when && old.location === item.location);
 
+  // What the other system had scored when it sent its order.
+  const results = [];
   for (const item of shaped) {
     const { game } = item, before = matched.get(item);
     // A result entered here stays until the other system has one of its own.
@@ -487,6 +503,7 @@ export function buildImport(plan, { tour = '', records, details, source, sport, 
     else if (!same(before, next)) summary.changed++;
     else summary.same++;
     place('games', before, next);
+    if (scored) results.push(next);
   }
   // Anything the other system dropped goes, unless it was played here.
   const left = new Set();
@@ -515,6 +532,8 @@ export function buildImport(plan, { tour = '', records, details, source, sport, 
     id, sport: current?.sport || sport, name: clean(details.name) || plan.name || 'Tournament', city: clean(details.city), start: dates[0], end: dates.at(-1), days, gameLen: length,
     venues: [...venues].map(([name, courts]) => ({ id: current?.venues?.find(venue => venue.name === name)?.id || newId(), name, courts: [...courts].sort(byName) })),
     allowReg: false, source: { ...source, at: now } };
+  if (details.tiebreakers) next.tiebreakers = tieRules[details.tiebreakers] || current?.tiebreakers;
+  if (plan.places) Object.assign(next, { places: Object.fromEntries(Object.entries(plan.places).map(([key, place]) => [teamIds.get(key), place])), placesOf: resultsKey(results) });
   changes.tours[id] = next;
   return { id, changes, summary };
 }
