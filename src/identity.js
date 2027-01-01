@@ -43,6 +43,8 @@ const paths = {
   more: '<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>',
   minus: '<path d="M5 12h14"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  undo: '<path d="M8 4 3.500 8.500 8 13M4 8.500h10.500a5.500 5.500 0 0 1 0 11H9"/>',
+  redo: '<path d="m16 4 4.500 4.500L16 13m4-4.500H9.500a5.500 5.500 0 0 0 0 11H15"/>',
   pencil: '<path d="M4 20h4L20 8l-4-4L4 16v4Zm9-13 4 4"/>',
 };
 

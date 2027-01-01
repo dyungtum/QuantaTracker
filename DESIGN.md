@@ -167,7 +167,7 @@ Keep badge text to one or two words. Most badges are neutral; save the solid col
 ## Icons
 
 - One line-icon set lives in `src/identity.js`. Call it with `icon('name')`.
-- Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock, play, pause, prev, next, film, rim, expand, download, minus, eye, eyeOff, wifi, pencil, phone, tablet, computer, camera, plus, home, gear, filter, more.
+- Available icons: overview, list, stats, timeline, check, close, people, user, arrow, right, scan, ticket, family, whistle, games, trophy, court, share, pin, lock, play, pause, prev, next, film, rim, expand, download, minus, eye, eyeOff, wifi, pencil, undo, redo, phone, tablet, computer, camera, plus, home, gear, filter, more.
 - Icons are 20px and use the text color (`currentColor`). Add a new icon to `identity.js` in the same thin outline style rather than pulling one from another library.
 
 ## Keep screens short: info bubbles
@@ -185,10 +185,12 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 - `src/motion.js` runs it after each redraw: a new screen fades up block by block, a new tab only moves its own content, and blocks further down fade up as they scroll into view.
 - The orange underline and the raised segment slide to the new choice. Menus, dialogs and fold-outs ease open. A score ticks over when it changes.
 - Opening a game carries its two crests from the card to the scoreboard (`crestFlight()` in `src/app.js`, 420 milliseconds). Nothing else flies.
+- A game being dragged follows the pointer. Letting go, or Escape, ends it.
 - An added schedule drops the ball through the hoop (one second, `src/import-page.js`). It is the only motion people wait for, because it says the file worked.
 - Keep everything else between 120 and 380 milliseconds, and use `--ease`. Move things 12px at most, except a sheet that comes from the edge of the screen.
 - A live update never replays an entrance. Nothing loops, except the LIVE dot and a picture that is waiting for the unit.
 - Hover styles go inside `@media(hover:hover)`. On a touch screen they would stick to the last thing tapped.
+- A game being dragged rocks gently, a little over one degree each way, until it's dropped. Nothing else on the schedule moves on its own.
 - With "reduce motion" on, everything appears at once. Check `calm()` before any scripted motion.
 
 ## Layout and cards
@@ -215,6 +217,7 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **When another system runs a tournament**, its pool order is shown as it sent it, with a line under the table saying whose order it is and when it was checked. If scores have changed since, say so instead of showing an old order. Ask only what the import can't tell us, in plain words, with no answer chosen for them.
 - **Checking an import** shows the tournament the way it will look: a dark band with its name and counts, real game cards, then the teams with their crests. The name and the one button stand beside them, or right under the band on a phone. Never ask about something the file already says. If one thing can't be worked out, ask only that, with an example from the file.
 - **Joining a team** (`V.join` in `src/app.js`) opens from the coach's link: the team band, then one question, who's your player? The page never shows the roster or offers names to pick from. The coach sends the link as a short text message they can edit, from **Text or share** on a phone or **Copy message** on a computer. Links in a message show `assets/share.png`. A request says Waiting until the coach approves it under Parents on My teams, where Review is the one main button. Parents get the same schedule page as the coach, without the buttons that change it.
+- **Moving a game** (`src/schedule-grid.js`) happens on the schedule itself, in the Courts view. While a game is held, every spot shows one of three states: green with a plus fits, amber with ⚠ is allowed but breaks a rule, striped can't be used. Spots carry no sentences: green and amber show only the start time, striped shows nothing. The bar at the bottom names the reason for the one spot under the game, in a few words, with the team first (Bayview Comets: short rest, 3 games in a row). The same few words ask before a rule is broken. The full sentence is only on the ⚠ of a placed game. The other games fade. Dropping on another game trades places. On a touch screen, press and hold a game to pick it up. There is no Move or Swap button and no side panel, because dragging does both. A game in a draft has one button, a pencil in its top right corner: it appears on hover, and always shows on a touch screen. It opens one form with the teams, day, time and court, and Remove. That form is also how a keyboard moves a game. Undo and Redo are two icon buttons above the courts, and also work with the keyboard. The games that need a time sit in one row above the courts, and can be dragged from there. Call the two ways to start Auto scheduling and Manual scheduling.
 - **Signing in** offers a real account first, as the one main button. The demo accounts wait below it. A new account answers one question, coach or parent.
 - **The account menu** drops down from its button on a computer, and comes up from the bottom on a phone.
 - A list under the heading Final doesn't say "Final" on every card. The time takes that place.
