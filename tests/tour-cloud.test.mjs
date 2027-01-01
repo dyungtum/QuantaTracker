@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { kinds, merge, tourCloud } from '../src/tour-cloud.js';
+import { attention, kinds, merge, tourCloud } from '../src/tour-cloud.js';
 
 const copy = value => value && JSON.parse(JSON.stringify(value));
 // Behaves like the save_tournament and delete_tournament functions in the migration.
@@ -123,4 +123,15 @@ test('a big tournament is sent in parts, with the tournament first', async () =>
 
 test('merging keeps a field removed here', () => {
   assert.deepEqual(merge({ a: 1, b: 1 }, { b: 1 }, { a: 1, b: 2 }), { b: 2 });
+});
+
+test('a page left open only keeps checking while games are on', () => {
+  const noon = Date.parse('2027-01-02T12:00'), at = (when, status = 'scheduled') => [{ when, status }];
+  assert.equal(attention(at('2027-01-02T12:45'), noon, 0), 'play');
+  assert.equal(attention(at('2027-01-02T09:30', 'final'), noon, 0), 'play');
+  assert.equal(attention(at('2027-01-02T08:00', 'live'), noon, 0), 'play');
+  for (const games of [[], at(''), at('2027-01-02T08:00', 'final'), at('2027-01-02T18:00'), at('2027-01-01T12:00', 'live'), at('2027-01-09T12:00')]) {
+    assert.equal(attention(games, noon, noon - 11 * 60e3), '');
+    assert.equal(attention(games, noon, noon - 9 * 60e3), 'use');
+  }
 });

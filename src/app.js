@@ -15,7 +15,7 @@ import { readTable } from './imports.js';
 import { cleanRoster, readRoster, rosterIssue, saveSquad } from './rosters.js';
 import * as cloud from './cloud.js';
 import { afterSending, chooseScore, scoresToSend } from './outside-scores.js';
-import { cloudMemory, tourCloud } from './tour-cloud.js';
+import { attention, cloudMemory, tourCloud } from './tour-cloud.js';
 import { buildImport, newsIn, planFromExposure, withoutNames } from './imports.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
@@ -1478,7 +1478,7 @@ async function checkExposure({id='',now=false}={}){
   for(const T of Object.values(S.tours)){
     if(!connected(T)||id&&T.id!==id)continue;
     const link=links[T.id]||={};
-    // Every minute around the tournament, and every ten minutes before that.
+    // Every minute around the tournament or while it's on screen, and every ten minutes before that.
     if(link.busy||!now&&Date.now()-(link.tried||0)<(gameWeek(T)||ctx.tp===T.id&&tab==='tours'?55e3:6e5))continue;
     Object.assign(link,{busy:true,tried:Date.now()});
     if(now)queue();
@@ -1509,7 +1509,7 @@ async function keepLink(id,{key,secret,event}){
   links[id]={tried:Date.now(),at:nowS(),problem:'',keys:false};
 }
 // Final scores go back to Exposure Events a few seconds after they're entered, so a quick fix is sent once. Anything that
-// couldn't be sent waits, and is tried again every minute.
+// couldn't be sent waits, and is tried again after a minute, then less often.
 const unsentScores=T=>linked(T)&&T.source.sendScores!==false?scoresToSend(Object.values(S.games).filter(game=>game.tour===T.id),S.teams):[];
 async function sendScores({now=false}={}){
   for(const T of Object.values(S.tours)){
@@ -1528,14 +1528,25 @@ async function sendScores({now=false}={}){
         })));
         if(problem)throw new Error(problem.error);
       }
-      Object.assign(link,{unsent:'',again:0});
-    }catch(error){Object.assign(link,{unsent:errMsg(error),again:Date.now()+6e4});if(error.status===400)link.keys=true}
+      Object.assign(link,{unsent:'',again:0,failed:0});
+    }catch(error){link.failed=Math.min((link.failed||0)+1,6);Object.assign(link,{unsent:errMsg(error),again:Date.now()+3e4*2**link.failed});if(error.status===400)link.keys=true}
     finally{link.sending=false;queue()}
   }
 }
 let scoreTimer=0;
 const sendScoresSoon=()=>{if(!tourSync)return;clearTimeout(scoreTimer);scoreTimer=setTimeout(()=>sendScores().catch(()=>{}),4e3)};
-setInterval(()=>{if(document.hidden||!tourSync)return;tourSync.sync().catch(()=>{});checkExposure().catch(()=>{});sendScores().catch(()=>{})},20e3);
+let touched=Date.now(),looked=0;
+function lookAgain(){
+  const why=document.hidden||!tourSync?'':attention(Object.values(S.games),Date.now(),touched);
+  if(!why||Date.now()-looked<(why==='play'?19e3:59e3))return;
+  looked=Date.now();
+  tourSync.sync().catch(()=>{});checkExposure().catch(()=>{});
+}
+setInterval(lookAgain,20e3);
+// This only reaches the server when a score is waiting.
+setInterval(()=>{if(!document.hidden&&tourSync)sendScores().catch(()=>{})},20e3);
+// Coming back to a page that was resting catches it up right away.
+for(const type of ['pointerdown','keydown'])addEventListener(type,()=>{const away=Date.now()-touched>6e5;touched=Date.now();if(away)lookAgain()},{capture:true,passive:true});
 
 /* ----- real accounts ----- */
 const signedInHint='quantatracker-signed-in';
@@ -4843,7 +4854,7 @@ function eventPreview(T,registration,live,upcoming){
     return `<div class="event-preview">${courtAgenda([live],'',{list:true})}</div>`;
   }
   // Once teams are set, the next game on the schedule fills the card.
-  const next=()=>upcoming?`<div class="event-preview event-next"><b>${tGames(T.id).some(done)?'Next game':'First game'}</b>${courtAgenda([upcoming],'',{list:true})}</div>`:'';
+  const next=()=>upcoming?`<div class="event-preview event-next"><b>${tGames(T.id).some(done)?'Next game':'First game'}</b>${courtAgenda([upcoming],'',{list:true,day:T.end>T.start})}</div>`:'';
   if(!['open','full'].includes(registration))return next();
   const divisions=tDivs(T.id);
   if(!divisions.length||divisions.some(d=>!+d.maxTeams))return next();
@@ -7373,11 +7384,13 @@ function stepButtons(T){
 }
 addEventListener('keydown',e=>{
   const key=e.key.toLowerCase();
-  if(!(e.ctrlKey||e.metaKey)||!['z','y'].includes(key)||$('#modal')?.open||e.target.closest?.('input,select,textarea'))return;
+  if(!(e.ctrlKey||e.metaKey)||!['z','y'].includes(key)||$('#modal')?.hidden===false||e.target.closest?.('input,select,textarea'))return;
   const kind=key==='y'||e.shiftKey?'redo':'undo',button=$(`[data-act=tStep][data-id=${kind}]`);
   if(button&&!button.disabled){e.preventDefault();button.click()}
 });
 
+// The same text for the same data, whatever order its fields come back in.
+const inOrder=value=>JSON.stringify(value,(key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a<b?-1:1)):item);
 async function saveScheduleDraft(T,change,message){
   let before=null,after=null;
   const write=draft=>store.editMany('tours',tours=>{
@@ -7388,7 +7401,7 @@ async function saveScheduleDraft(T,change,message){
   });
   await write(current=>{before=current;after=change(current);return after});
   const go=(from,to)=>()=>write(current=>{
-    if(JSON.stringify(current)!==JSON.stringify(from))throw new Error('The schedule changed somewhere else, so this can’t be undone.');
+    if(inOrder(current)!==inOrder(from))throw new Error('The schedule changed somewhere else, so this can’t be undone.');
     return to;
   });
   const undo=go(after,before);
@@ -8602,7 +8615,7 @@ async function retrySchedule({quiet=false}={}){
 }
 
 // A roster changed on another device shows up when this page is looked at again.
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!account?.real)return;if(tourSync){tourSync.sync().catch(()=>{});checkExposure().catch(()=>{});sendScores().catch(()=>{})}else loadSquads().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!account?.real)return;touched=Date.now();if(tourSync){tourSync.sync().catch(()=>{});checkExposure().catch(()=>{});sendScores().catch(()=>{})}else loadSquads().catch(()=>{})});
 addEventListener('offline',()=>{
   awaitingConnection=true;
   queue();
