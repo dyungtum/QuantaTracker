@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { addRosters, buildImport, findTable, isPlaceholder, missingColumns, parseDelimited, planFromExposure, planProblem, readDate, readTable, readTime, rosterFields, scheduleFromTable, usualLength } from '../src/imports.js';
-import { inferColumns, isExposureTable, isGrid, nameFromExport } from '../src/imports.js';
+import { needsTies, inferColumns, isExposureTable, isGrid, nameFromExport } from '../src/imports.js';
 import { sampleExposure, sampleSchedule } from '../src/import-samples.js';
 import { exposure } from '../server/exposure.mjs';
 import worker from '../server/profile-worker.mjs';
@@ -198,6 +198,46 @@ test('Exposure Events: blanks, a tournament that isn’t public and missing cred
   assert.match(planProblem(none), /hid the team names/);
   const some = await hide(true);
   assert.deepEqual([some.teams.map(team => team.name), planProblem(some)], [['Bulls'], '']);
+});
+test('pool standings follow Exposure’s own order until the scores change', async () => {
+  const { outsideOrder, poolOrder, tieOrder } = await import('../src/standings.js');
+  // Hawks and Bulls both finish 2-1. Hawks won their game, and Bulls have the better point differential.
+  const names = ['Hawks', 'Bulls', 'Comets', 'Waves'], scores = [[0, 1, 45, 43], [2, 0, 47, 42], [0, 3, 41, 38], [1, 2, 52, 40], [1, 3, 56, 37], [3, 2, 44, 41]];
+  const side = (i, score) => ({ id: i + 1, name: names[i], pool: 'A', score });
+  const sent = standings => planFromExposure({ event: { id: 9, name: 'Cup', start: '1/9/2027' }, standings,
+    teams: names.map((name, i) => ({ id: i + 1, name, divisionId: 1, division: '14U', pool: 'A' })),
+    games: scores.map(([h, a, hs, as], i) => ({ id: 50 + i, date: '1/9/2027', time: `${8 + i}:00 AM`, divisionId: 1, division: '14U', venue: 'Gym', court: '1', home: side(h, hs), away: side(a, as) })) });
+  const place = (i, text, ids = [i + 1]) => ({ ids, name: names[i], place: text });
+  const theirs = [place(1, '2nd'), place(0, '1st'), place(3, '3rd', [900, 4]), place(2, '4th', [901])];
+  const made = (plan, details = {}) => {
+    const { id, changes } = build(plan, {}, '', { name: 'Cup', city: '', ...details });
+    const teams = Object.values(changes.teams), games = Object.values(changes.games);
+    const rows = teams.map(t => { const mine = games.filter(g => g.status === 'final' && [g.home, g.away].includes(t.id)).map(g => g.home === t.id ? [g.hs, g.as, g.away] : [g.as, g.hs, g.home]);
+      const w = mine.filter(([f, a]) => f > a).length, pf = mine.reduce((n, [f]) => n + f, 0), pa = mine.reduce((n, [, a]) => n + a, 0);
+      return { t, w, l: mine.length - w, gp: mine.length, pct: w / mine.length, pf, pa, diff: pf - pa, vs: Object.fromEntries(mine.map(([f, a, other]) => [other, { w: +(f > a), l: +(f < a), gp: 1 }])) }; });
+    return { tour: changes.tours[id], games, order: list => poolOrder(changes.tours[id], rows, list || games).map(row => row.t.name) };
+  };
+  const keyed = made(sent(theirs));
+  assert.equal(needsTies(sent(theirs)), false);
+  assert.equal(outsideOrder(keyed.tour, keyed.games), 'theirs');
+  assert.deepEqual(keyed.order(), ['Hawks', 'Bulls', 'Waves', 'Comets']);
+  // A coin flip or a director's own choice still wins.
+  assert.deepEqual(made(sent([place(0, '2nd'), place(1, '1st'), place(2, '3rd'), place(3, '4th')])).order(), ['Bulls', 'Hawks', 'Comets', 'Waves']);
+  const later = keyed.games.map((game, i) => i ? game : { ...game, hs: 99 });
+  assert.equal(outsideOrder(keyed.tour, later), 'old');
+  // A missing or half-sent order is ignored, and the rule is asked for.
+  for (const some of [[], theirs.slice(1), undefined]) { const plan = sent(some); assert.equal(plan.places, null); assert.equal(needsTies(plan), true); }
+  assert.deepEqual(made(sent([]), { tiebreakers: 'diff' }).order(), ['Bulls', 'Hawks', 'Comets', 'Waves']);
+  assert.deepEqual(made(sent([]), { tiebreakers: 'h2h' }).order(), ['Hawks', 'Bulls', 'Waves', 'Comets']);
+  assert.equal(tieOrder({ source: { type: 'file' } })[0], 'h2h');
+  assert.equal(tieOrder({})[0], 'diff');
+
+  // The server passes on places only, and no standings never stops an import.
+  const base = exposureSite({ games: 2 }), load = reply => exposure({ ...keys, action: 'event', event: 30 }, { send: async (address, options) => new URL(address).pathname.endsWith('/standings') ? reply(new URL(address)) : base(address, options) });
+  const groups = { Groups: [{ Name: '2027', List: [{ Name: 'A', Participants: [{ Name: 'Hawks', Id: 7, ParticipantId: 1, Place: '1st', Columns: ['1', '0'] }, { Name: 'Bulls', Id: 8, ParticipantId: 2, Place: '2nd' }] }] }] };
+  assert.deepEqual((await load(() => Response.json(groups))).standings, [{ ids: [1, 7], name: 'Hawks', place: '1st' }, { ids: [2, 8], name: 'Bulls', place: '2nd' }]);
+  assert.equal((await load(url => Response.json(url.searchParams.has('divisionid') ? groups : { Groups: [] }))).standings.length, 2);
+  for (const reply of [() => new Response('no', { status: 500 }), () => Response.json({ Errors: [{ Code: 6, Message: 'Permission denied' }] }, { status: 403 }), () => Response.json({})]) assert.deepEqual((await load(reply)).standings, []);
 });
 test('keys are signed the way Exposure’s guide shows', async () => {
   const { createHmac: sign } = await import('../server/hmac.mjs');

@@ -40,6 +40,13 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
 
     assert.match(await main(), /Lincoln High · Court 1/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // A file can't say how ties are broken, so it's asked once.
+    await page.locator('[data-import-form=save] .pri').click();
+    await page.getByText('Choose what decides a tie.').waitFor();
+    await page.locator('[name=ties][value=h2h]').check();
+    await page.getByText('Choose what decides a tie.').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('[name=ties][value=h2h]').isChecked(), true);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-ties-${width}.png`, fullPage: true });
     await page.locator('[data-import-form=save] .pri').click();
     await heading('Spring Classic is in');
     assert.match(await main(), /What’s next[\s\S]*Update schedule/);
@@ -51,6 +58,7 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     await add('spring-classic-game (1).csv', listed(teams, '2:00 PM'));
     await page.getByText('Ready to update').waitFor();
     assert.match(await main(), /1 game moved[\s\S]*1 game the same/);
+    assert.equal(await page.locator('[name=ties][value=h2h]').isChecked(), true, 'the answer is kept');
     await page.locator('[data-import-form=save] .pri').click();
     await page.getByText('Tournament updated.').waitFor();
 
@@ -72,6 +80,7 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     await page.locator('.import-hoop.shot').waitFor();
     await page.getByText('Ready to update').waitFor();
     assert.doesNotMatch(await main(), /\d+ games? (new|removed)/);
+    if (await page.locator('[name=ties]').first().isVisible()) await page.locator('[name=ties][value=h2h]').check();
     await page.locator('[data-import-form=save] .pri').click();
     await page.getByText('Tournament updated.').waitFor();
     assert.match(await main(), /Lake Hawks/);
@@ -91,7 +100,7 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     let named = false, published = false;
     const side = (id, name) => ({ id, name: named ? name : '(Apply Credit)', pool: 'A', score: null });
     await page.route('**/connect/exposure', route => route.fulfill({ json: route.request().postDataJSON().action === 'events' ? { events: [{ id: 30, name: 'Key Classic', start: day, end: day, city: 'Eagan' }] } :
-      { event: { id: 30, name: 'Key Classic', city: 'Eagan', start: day }, published, teams: [], games: !published ? [] : [{ id: 901, date: day, time: '9:00 AM', divisionId: 1, division: '16U', venue: 'Key Gym', court: '1', bracket: '', home: side(1, 'Lake Hawks'), away: side(2, 'Bay Bears') }] } }));
+      { event: { id: 30, name: 'Key Classic', city: 'Eagan', start: day }, published, teams: [], standings: [{ ids: [1], name: named ? 'Lake Hawks' : '', place: '2nd' }, { ids: [2], name: named ? 'Bay Bears' : '', place: '1st' }], games: !published ? [] : [{ id: 901, date: day, time: '9:00 AM', divisionId: 1, division: '16U', venue: 'Key Gym', court: '1', bracket: '', home: { ...side(1, 'Lake Hawks'), score: 50 }, away: { ...side(2, 'Bay Bears'), score: 40 } }] } }));
     await page.goto(base + '?signin=organizer&screen=import');
     await page.getByRole('button', { name: 'Exposure Events' }).click();
     await page.getByText('Connect with keys instead').click();
@@ -116,9 +125,19 @@ const grid = `Test Tournament\n"","Lincoln High"\n"","1"\n"","${day}"\n"8:00 AM"
     named = true;
     await page.getByRole('button', { name: 'Check again' }).click();
     await heading('Key Classic');
+    assert.match(await main(), /in the order Exposure Events gives them/);
+    assert.doesNotMatch(await main(), /What decides a tie/);
     await page.locator('[data-import-form=save] .pri').click();
     await heading('Key Classic is in');
     assert.match(await main(), /Lake Hawks/);
+    // Exposure put the Bay Bears first, so they stay first here, whatever our own sums say.
+    await page.getByRole('button', { name: 'Open tournament' }).click();
+    await page.getByRole('tab', { name: /Pools|Standings/ }).click();
+    await page.locator('.pool table').waitFor();
+    assert.match(await page.locator('.pool table').innerText(), /Bay Bears[\s\S]*Lake Hawks/);
+    assert.match(await main(), /Same order as Exposure Events/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-order-${width}.png` });
     assert.deepEqual(errors, []);
     console.log(`Passed importing from Exposure Events at ${width}px`);
     await page.close();

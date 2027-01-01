@@ -70,6 +70,13 @@ export async function exposure(input,{send=fetch,now=()=>new Date()}={}){
   const optional=error=>{if(error.odd)return null;throw error};
   const teams=await all('teams','Teams',{eventid:event,includes:'Players,Pools'}).catch(optional)||await all('teams','Teams',{eventid:event}).catch(optional)||[];
   const games=await all('games','Games',{eventid:event});
+  // The order Exposure gives each pool, with the director's own tiebreakers already applied. Without it we ask for the rule instead.
+  const order=async query=>{const value=await get('standings',query).catch(()=>null);return Array.isArray(value?.Groups)?value.Groups.flatMap(group=>group?.List||[]).flatMap(pool=>pool?.Participants||[]).filter(Boolean):[]};
+  let standings=await order({eventid:event});
+  if(!standings.length){
+    const divisions=[...new Set(games.map(g=>g.Division?.Id).filter(Boolean))];
+    if(divisions.length<=12)standings=(await Promise.all(divisions.map(id=>order({eventid:event,divisionid:id})))).flat();
+  }
   const side=t=>t?{id:t.TeamId||null,name:text(t.Name),pool:text(t.Pool),score:typeof t.Score==='number'?t.Score:null}:null;
   return {
     // Exposure keeps the games back until the schedule is published. Null means it didn't say.
@@ -79,5 +86,6 @@ export async function exposure(input,{send=fetch,now=()=>new Date()}={}){
       players:(t.Players||[]).slice(0,60).map(p=>({id:p.PlayerId??p.Id??null,number:text(p.Number),name:text([p.FirstName,p.LastName].filter(Boolean).join(' '))}))})),
     games:games.map(g=>({id:g.Id,date:text(g.Date),time:text(g.Time),divisionId:g.Division?.Id??null,division:text(g.Division?.Name),
       venue:text(g.VenueCourt?.Venue?.Name),court:text(g.VenueCourt?.Court?.Name),bracket:text(g.BracketName),home:side(g.HomeTeam),away:side(g.AwayTeam)})),
+    standings:standings.map(p=>({ids:[p.ParticipantId,p.Id].filter(Boolean),name:text(p.Name),place:text(p.Place)})),
   };
 }

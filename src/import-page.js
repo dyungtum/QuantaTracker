@@ -3,7 +3,7 @@
 //
 // To add a source: give it a row in `sources` with a panel that ends by calling review(plan). The review, the saving
 // and later updates are shared.
-import { addRosters, buildImport, isExposureTable, isGrid, missingColumns, nameFromExport, inferColumns, namesHidden, planDates, planFromExposure, planProblem, readTable, rosterFields, scheduleFields, scheduleFromTable, usualLength } from './imports.js';
+import { addRosters, buildImport, isExposureTable, isGrid, missingColumns, nameFromExport, inferColumns, namesHidden, needsTies, planDates, planFromExposure, planProblem, readTable, rosterFields, scheduleFields, scheduleFromTable, usualLength } from './imports.js';
 import { sampleExposure, sampleSchedule } from './import-samples.js';
 import { calm } from './motion.js';
 
@@ -95,6 +95,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
           <form class="card import-card" data-import-form="save"><label class="field">Tournament name<input data-detail="name" maxlength="80" value="${esc(details.name)}"${invalid('name')}>${err('name')}</label>
             <div class="import-details"><label class="field">City<input data-detail="city" maxlength="60" value="${esc(details.city)}" placeholder="Optional"></label>
             <label class="field">Minutes per game<input data-detail="gameLen" type="number" min="10" max="240" value="${esc(details.gameLen)}"${invalid('gameLen')}>${err('gameLen')}</label></div>
+            ${needsTies(plan) ? tieQuestion() : plan.places ? '<p class="import-order"><b>Pool standings</b>Teams are in the order Exposure Events gives them, with your tiebreakers already applied.</p>' : ''}
             ${err('save')}<button class="pri"${state.busy ? ' disabled' : ''}>${state.busy ? esc(state.busy) : state.tour ? 'Update tournament' : 'Import tournament'}</button></form>
           ${state.table && plan.teams.length ? `<section class="card import-card import-roster"><div><h2>Player names</h2><p class="muted">${esc(state.rosterNote || 'Optional. Add a file with team, player and jersey number.')}</p></div>
             <label class="btn">${icon('plus')}${state.rosterNote ? 'Choose another file' : 'Add rosters'}<input type="file" class="vh" data-import-file="roster" accept=".xlsx,.csv,.tsv,.txt"></label>${err('roster')}</section>` : ''}
@@ -172,9 +173,12 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
   }
   const go = (step, patch = {}) => { Object.assign(state, { step, error: '', field: '', busy: '' }, patch); draw('h1'); scrollTo(0, 0); };
   const fail = (field, error) => { Object.assign(state, { error: typeof error === 'string' ? error : message(error), field, busy: '' }); draw(); };
+  const tieQuestion = () => `<fieldset class="import-ties"${state.field === 'ties' ? ' aria-invalid="true" aria-describedby="import-error"' : ''}><legend>What decides a tie in the standings?</legend>
+      ${[['h2h', 'Who won their game', 'Then point differential'], ['diff', 'Point differential', 'Points scored minus points allowed'], ['pa', 'Fewest points allowed', 'Then who won their game']].map(([rule, name, note]) => `<label class="opt"><input type="radio" name="ties" data-detail="tiebreakers" value="${rule}"${state.details.tiebreakers === rule ? ' checked' : ''}><span><b>${name}</b><small>${note}</small></span></label>`).join('')}
+      <small>Your file doesn’t say, so the wrong team could be shown in first.</small>${err('ties')}</fieldset>`;
   function review(plan, patch = {}) {
     const current = tour(), before = state.details;
-    go('review', { plan, details: before || { name: current?.name || plan.name, city: current?.city || plan.city, gameLen: current?.gameLen || usualLength(plan) }, ...patch });
+    go('review', { plan, details: before || { name: current?.name || plan.name, city: current?.city || plan.city, gameLen: current?.gameLen || usualLength(plan), tiebreakers: current?.tiebreakers?.[0] }, ...patch });
   }
 
   function useTable(table, file) {
@@ -183,7 +187,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
     table = inferColumns(table, today());
     const plan = scheduleFromTable(table, table.columns, today());
     if (isExposureTable(table)) plan.name = nameFromExport(file);
-    return Object.assign(() => review(plan, { nameless: false, table, columns: { ...table.columns }, file, rosterNote: '', rosters: null, all: false, ...(state.tour ? {} : { details: { name: plan.name, city: plan.city, gameLen: usualLength(plan) } }) }), { plan });
+    return Object.assign(() => review(plan, { nameless: false, table, columns: { ...table.columns }, file, rosterNote: '', rosters: null, all: false, ...(state.tour ? {} : { details: { name: plan.name, city: plan.city, gameLen: usualLength(plan), tiebreakers: state.details?.tiebreakers } }) }), { plan });
   }
   async function chooseFile(kind, file) {
     if (!file) return;
@@ -252,6 +256,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
     const { details } = state;
     if (!details.name.trim()) return fail('name', 'Enter a tournament name.');
     if (!Number.isInteger(+details.gameLen) || +details.gameLen < 10 || +details.gameLen > 240) return fail('gameLen', 'Enter 10 to 240 minutes.');
+    if (needsTies(state.plan) && !details.tiebreakers) return fail('ties', 'Choose what decides a tie.');
     state.busy = 'Saving…'; draw();
     try {
       const { plan, tour: target } = state, source = sourceDetails();
@@ -325,6 +330,7 @@ export function importPage({ S, esc, icon, infoTip, goIcon, dayName, clock, toda
       const { key, detail } = event.target.dataset;
       if (key) keys[key] = event.target.value;
       if (detail) state.details[detail] = event.target.value;
+      if (detail === 'tiebreakers' && state.field === 'ties') { Object.assign(state, { error: '', field: '' }); draw(`[name=ties][value=${event.target.value}]`); }
       if (detail === 'name') $('[data-band-name]').textContent = event.target.value.trim() || 'Your tournament';
     });
     node.addEventListener('submit', event => {
