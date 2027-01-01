@@ -25,3 +25,7 @@ export const approveMember = async () => none();
 export const removeMember = async () => none();
 export const openInvite = async () => null;
 export const joinTeam = async () => none();
+export const loadTournaments = async () => ({ tournaments: [], rows: [], cursor: '' });
+export const saveTournament = async () => none();
+export const deleteTournament = async () => none();
+export const link = async () => none();

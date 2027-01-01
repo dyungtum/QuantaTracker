@@ -11,6 +11,13 @@ test('every table is locked to signed-in people and their own rows', () => {
   for (const table of tables) {
     assert.match(sql, new RegExp(`alter table public\\.${table} enable row level security`), table);
     const policies = [...sql.matchAll(new RegExp(`create policy \\w+ on public\\.${table}[^;]+;`, 'g'))].map(match => match[0]);
+    if (table === 'exposure_links') {
+      // Keys: no rule lets a browser in, and nothing is granted to one.
+      assert.equal(policies.length, 0);
+      assert.match(sql, /revoke all on public\.exposure_links from public, anon, authenticated;/);
+      assert.deepEqual([...sql.matchAll(/grant [^;]*exposure_links to ([^;]+);/g)].map(match => match[1]), ['service_role']);
+      continue;
+    }
     assert.ok(policies.length, table);
     for (const policy of policies) {
       assert.match(policy, /to authenticated/, table);

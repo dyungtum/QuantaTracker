@@ -13,10 +13,12 @@ import { isCalendar, missingSeasonColumns, planSeason, sameGame, seasonFields, s
 import { readTable } from './imports.js';
 import { cleanRoster, readRoster, rosterIssue, saveSquad } from './rosters.js';
 import * as cloud from './cloud.js';
+import { cloudMemory, tourCloud } from './tour-cloud.js';
+import { buildImport, newsIn, planFromExposure, withoutNames } from './imports.js';
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
 import { playerPage } from './player-page.js';
-import { changeScore, checkScoreMatchup, hideNames, isNumberOnly, periodLabel, rosterFor, scoringState, statNames } from './scoring.js';
+import { changeScore, checkScoreMatchup, hideNames, isNumberOnly, numberAndName, periodLabel, rosterFor, scoringState, statNames } from './scoring.js';
 
 import { quickPlay } from './quick-play.js';
 const { createGameDay, searchText, matchupTeamLabels }=gameDayModule;
@@ -116,7 +118,7 @@ const remember=()=>{
 };
 
 const hidSample=(c,x)=>x.sample||((c==='teams'||c==='games'||c==='fa')&&S.leagues[x.league]?.sample)||(c==='incidents'&&S.games[x.game]?.sample);
-const md=()=>account?.role==='organizer'?S.settings.org?.mode||'tour':account?.workspace||'tour';
+const md=()=>account?.real?'tour':account?.role==='organizer'?S.settings.org?.mode||'tour':account?.workspace||'tour';
 const localGuestEvent=(demo,id)=>['guest','coach'].includes(demo?.role)&&Boolean(S.tours[id])&&!store?.hasPublishedTournament(id);
 function guestInvitation(id,params=new URL(location.href).searchParams){
   const event=S.tours[id];
@@ -771,7 +773,7 @@ function accountPages(){
   return [
     ...(keepsSquads()?[['squads','My teams','people','Rosters, schedules and parents']]:familyTeams().length?[['season','Team schedule','list','Every game your players’ teams have']]:[]),
     ...(account?.children?.length?[['playerHistory','Player history','stats',account.children.length>1?'Every game your players have been in':'Every game your player has been in']]:[]),
-    ...(hosted||!account?[]:R==='admin'?[...(league?[]:[['staff','Staff','people','Who can keep score and check people in']]),['wset','Settings','gear','Your organization, backups and samples']]:
+    ...(hosted||!account||realDirector()?[]:R==='admin'?[...(league?[]:[['staff','Staff','people','Who can keep score and check people in']]),['wset','Settings','gear','Your organization, backups and samples']]:
       R==='official'&&!league&&viewAs?[['work','My games','whistle','Games you’re assigned to']]:[]),
   ];
 }
@@ -1359,15 +1361,20 @@ const quick=quickPlay({hosted,unit:!!document.querySelector('meta[name=quantatra
 const importer=importPage({S,gameTile:(...args)=>gameTile(...args),crest,esc,icon,infoTip:(...args)=>infoTip(...args),goIcon:()=>goIcon(),dayName:day=>dayName(day),clock:time=>hm(time),today,now:()=>nowS(),newId:()=>rid(),toast,message:error=>errMsg(error),
   save:build=>store.editCollections(['tours','leagues','teams','games','sports'],records=>{
     const known=Object.values(records.sports).find(item=>/^basketball$/i.test(item.name)&&!item.sample)?.id,sport=known||rid();
-    return build(records,sport,known?{}:{sports:{[sport]:{name:'Basketball',minRoster:5,maxRoster:15,minToPlay:5,ejectionGames:1,allowTies:false}}});
+    const made=build(records,sport,known?{}:{sports:{[sport]:{name:'Basketball',minRoster:5,maxRoster:15,minToPlay:5,ejectionGames:1,allowTies:false}}});
+    for(const [id,T] of Object.entries(made.tours||{}))if(T)made.tours[id]={...T,...ownedBy()};
+    return made;
   }),
+  account:()=>realDirector(),keep:(...args)=>keepLink(...args),
   open:id=>{ctx.eventFilter='all';A.tOpen({id});ctx.tt='board';render();saveCurrentView()},
   leave:id=>A.tOpen({id:id||''})});
 function changeAccount(next){
   const viewingTournament=next&&!next.workspace&&tab==='tours';
   const viewed=viewingTournament?tournamentContext():null;
+  stopTours();
   account=next;
   me=next?.id||'';
+  showTours();
   followStore.signIn(me);
   writeDemoSession(next);
   viewAs='';
@@ -1433,6 +1440,74 @@ const accountHead=(glyph,name,hint)=>`<div class="gd-sign-head"><h2 class="accou
 /* Setup and records: the pages people need now and then. */
 const accountPagesHtml=()=>{const pages=accountPages();return pages.length?`<section class="account-rows">${pages.map(([id,label,glyph,hint])=>
   `<button type="button" data-act="gdMenuTab" data-id="${id}"${id===tab?' aria-current="page"':''}>${icon(glyph)}<span>${label}<small>${hint}</small></span>${icon('right')}</button>`).join('')}</section>`:''};
+/* ----- a signed-in director's tournaments: here, on AWS and on their other devices ----- */
+// Everything saved in this browser, whoever it belongs to. S only ever holds what this account may see.
+const everyone={tours:{},leagues:{},teams:{},games:{},tix:{}};
+const realDirector=()=>Boolean(account?.real&&account.role==='organizer');
+function showTours(){
+  const own=realDirector(),ofTour=T=>own?T?.owner===me:!T?.owner,only=(records,test)=>Object.fromEntries(Object.entries(records).filter(([,item])=>test(item)));
+  S.tours=only(everyone.tours,ofTour);
+  for(const kind of ['leagues','teams','games','tix'])S[kind]=only(everyone[kind],item=>item.tour?ofTour(everyone.tours[item.tour]):!own);
+}
+const ownedBy=()=>realDirector()?{owner:me}:{};
+let tourSync=null,tourNote='';
+const links={};
+async function startTours(){
+  stopTours();
+  const mine=tourSync=tourCloud({me,api:cloud,memory:cloudMemory(me),records:()=>S,status:(state,error)=>{
+    if(tourSync!==mine)return;
+    const note=state==='saved'?'':errMsg(error);
+    if(note&&!tourNote)toast(`${note} Your changes are kept on this device until then.`);
+    if(note!==tourNote){tourNote=note;queue()}
+  },receive:async changes=>{
+    // A tournament made on another device brings its sport with it.
+    const sports=Object.fromEntries(Object.values(changes.tours).filter(T=>T?.sport&&!S.sports[T.sport]).map(T=>[T.sport,{name:'Basketball',minRoster:5,maxRoster:15,minToPlay:5,ejectionGames:1,allowTies:false}]));
+    await store.receive({...changes,...Object.keys(sports).length?{sports}:{}});
+  }});
+  await mine.start();
+  if(tourSync===mine)checkExposure().catch(()=>{});
+}
+function stopTours(){tourSync?.close();tourSync=null;tourNote='';for(const id of Object.keys(links))delete links[id]}
+
+// Connected tournaments follow Exposure Events by themselves while anyone in the account has QuantaTracker open.
+const connected=T=>realDirector()&&T?.source?.type==='exposure'&&Boolean(T.source.connected)&&T.status!=='complete';
+const gameWeek=T=>{const day=24*36e5,now=Date.now();return Date.parse(T.start)-day<now&&now<Date.parse(T.end)+2*day};
+async function checkExposure({id='',now=false}={}){
+  for(const T of Object.values(S.tours)){
+    if(!connected(T)||id&&T.id!==id)continue;
+    const link=links[T.id]||={};
+    // Every minute around the tournament, and every ten minutes before that.
+    if(link.busy||!now&&Date.now()-(link.tried||0)<(gameWeek(T)||ctx.tp===T.id&&tab==='tours'?55e3:6e5))continue;
+    Object.assign(link,{busy:true,tried:Date.now()});
+    if(now)queue();
+    try{
+      const answer=await cloud.link({action:'check',tournament:T.id});
+      if(answer.missing)throw Object.assign(new Error('Connect with your keys again to keep this schedule up to date.'),{status:400});
+      if(answer.result)await takeSchedule(T.id,answer.result);
+      else await tourSync?.sync();
+      Object.assign(link,{problem:'',keys:false,at:nowS()});
+    }catch(error){link.problem=errMsg(error);link.keys=error.status===400}
+    finally{link.busy=false;queue()}
+  }
+}
+async function takeSchedule(id,result){
+  const plan=withoutNames(planFromExposure(result));
+  // Exposure sends nothing while a schedule is hidden. That isn't the same as every game being deleted.
+  if(!plan.games.length)throw new Error('Exposure Events isn’t sharing any games right now. Check that the schedule is still published.');
+  await store.editCollections(['tours','leagues','teams','games'],records=>{
+    const T=records.tours[id];if(!T)return {};
+    const made=buildImport(plan,{tour:id,records,details:{name:T.name,city:T.city,gameLen:T.gameLen},source:T.source,sport:T.sport,now:nowS(),newId:()=>rid()});
+    return newsIn(made,T)?made.changes:{};
+  });
+}
+async function keepLink(id,{key,secret,event}){
+  await tourSync.sync();
+  await cloud.link({action:'keep',tournament:id,key,secret,event});
+  await store.edit('tours',id,T=>({...T,source:{...T.source,connected:true}}));
+  links[id]={tried:Date.now(),at:nowS(),problem:'',keys:false};
+}
+setInterval(()=>{if(document.hidden||!tourSync)return;tourSync.sync().catch(()=>{});checkExposure().catch(()=>{})},20e3);
+
 /* ----- real accounts ----- */
 const signedInHint='quantatracker-signed-in';
 const lastSignedIn=()=>{try{return JSON.parse(localStorage.getItem(signedInHint))}catch{return null}};
@@ -1448,7 +1523,7 @@ async function adoptAccount({welcome=false}={}){
   }
   if(account&&!account.real&&readDemoSession())return false;
   const last=lastSignedIn(),known=last?.id===person.id?last.details:null;
-  const signIn=details=>{account={id:person.id,real:true,role:details?.kind||'guest',label:details?.name||person.name||'My account',email:person.email||'',tournaments:demoEvents()}};
+  const signIn=details=>{account={id:person.id,real:true,kind:details?.kind||'',role:details?.kind==='director'?'organizer':details?.kind||'guest',label:details?.name||person.name||'My account',email:person.email||'',tournaments:demoEvents()};showTours()};
   me=person.id;viewAs='';ctx.showSample=true;
   followStore.signIn(me);
   cloudSquads={};cloudGames={};cloudInvites={};cloudMembers=[];cloudPlayers=[];cloudLoaded=false;
@@ -1463,34 +1538,49 @@ async function adoptAccount({welcome=false}={}){
   }
   try{localStorage.setItem(signedInHint,JSON.stringify({id:person.id,details}))}catch{}
   signIn(details);
-  await loadSquads().catch(()=>{});
+  if(realDirector())await startTours().catch(()=>{});else{stopTours();await loadSquads().catch(()=>{})}
   render();
   if(problem)toast(problem);
   else if(welcome&&!details)accountForm({first:true});
   return true;
 }
+// Leaves nothing behind on a shared computer, unless it hasn't reached the account yet.
+async function leaveAccount(){
+  if(tourSync){
+    await tourSync.sync().catch(()=>{});
+    if(!tourSync.pending()){
+      const person=me;stopTours();
+      await store.receive(Object.fromEntries(['tours','leagues','teams','games'].map(kind=>[kind,Object.fromEntries(Object.keys(S[kind]).map(id=>[id,null]))])));
+      await cloudMemory(person).clear();
+    }
+  }
+  await cloud.signOut();
+}
 function accountForm({first=false}={}){
-  const kinds=[['coach','I’m a coach','Save your roster and enter tournaments'],['parent','I’m a parent','Follow your player’s team']];
+  const kinds=[['coach','I’m a coach','Save your roster and enter tournaments'],['parent','I’m a parent','Follow your player’s team'],['director','I run tournaments','Import or build a schedule, then track every game']];
   const sheet=form(first?'Welcome to QuantaTracker':'Your details',[{k:'name',label:'Your name',value:account.label==='My account'?'':account.label,req:1,ph:'Jordan Smith'}],async({name})=>{
     const kind=sheet.querySelector('[name="kind"]:checked')?.value;
-    if(!kind)return {message:'Choose coach or parent.',control:sheet.querySelector('[name="kind"]')};
+    if(!kind)return {message:'Choose one of these.',control:sheet.querySelector('[name="kind"]')};
     await cloud.saveAccount({kind,name});
-    account={...account,role:kind,label:name};
+    account={...account,kind,role:kind==='director'?'organizer':kind,label:name};
+    viewAs='';showTours();
+    if(realDirector())startTours().catch(()=>{});else stopTours();
     try{localStorage.setItem(signedInHint,JSON.stringify({id:me,details:{kind,name}}))}catch{}
     toast(first?`Welcome, ${name}.`:'Saved.');
+    if(first&&kind==='director'){tab='tours';ctx.tp='';gameRoute('',{push:true,view:currentView()})}
     if(first&&kind==='coach'&&tab==='home'){tab='squads';gameRoute('',{push:true,view:currentView()})}
     renderWorkspacePage();
   },{sub:first?'Continue':'Save'});
   const choices=document.createElement('fieldset');
   choices.className='account-kind';
-  choices.innerHTML=`<legend>Which are you?</legend>${kinds.map(([value,label,hint])=>`<label class="opt"><input type="radio" name="kind" value="${value}"${account.role===value||joinCode&&account.role==='guest'&&value==='parent'?' checked':''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}`;
+  choices.innerHTML=`<legend>Which are you?</legend>${kinds.map(([value,label,hint])=>`<label class="opt"><input type="radio" name="kind" value="${value}"${account.kind===value||joinCode&&account.role==='guest'&&value==='parent'?' checked':''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}`;
   sheet.querySelector('#f .two').after(choices);
   sheet.querySelector('[name="name"]').maxLength=60;
 }
 function realMenu(){
-  const kind={coach:'Coach',parent:'Parent'}[account.role]||'';
+  const kind={coach:'Coach',parent:'Parent',director:'Director'}[account.kind]||'';
   const sheet=modal(`${accountHead(roleIcons[account.role]||'user',account.label,esc([kind,account.email].filter(Boolean).join(' · ')))}
-    ${accountPagesHtml()}<section class="account-rows"><button type="button" data-act="accountDetails">${icon('user')}<span>Your details<small>${kind?'Your name, and coach or parent':'Tell us if you’re a coach or a parent'}</small></span>${icon('right')}</button></section>
+    ${accountPagesHtml()}<section class="account-rows"><button type="button" data-act="accountDetails">${icon('user')}<span>Your details<small>${kind?'Your name, and what you do here':'Tell us if you coach, have a player or run tournaments'}</small></span>${icon('right')}</button></section>
     <div class="folds">${foldRow('','Try a demo account','See the site as someone else',accountGroups(listedAccounts,demo=>`data-act="switchAccount" data-id="${esc(demo.id)}"`))}</div>
     <div class="account-out"><button type="button" class="btn" data-act="signOut">Sign out</button></div>`);
   sheet.classList.add('gd-sign-in','account-menu');
@@ -1827,7 +1917,7 @@ function siteFoot(){
   if(!foot)return;
   const html=`<div><span class="brand"><span class="logo" aria-hidden="true"></span><span class="wordmark"><b>Quanta</b>Tracker</span></span>
     <nav aria-label="More pages">${places().map(([id,label])=>`<button type="button" data-act="tab" data-id="${id}">${label}</button>`).join('')}</nav>
-    ${hosted?'':'<p>Teams, players and games are samples. Changes stay in this browser.</p>'}</div>`;
+    ${hosted?'':realDirector()?`<p>${tourNote?'Changes are kept on this device until we can reach your account.':'Your tournaments are saved to your account.'}</p>`:'<p>Teams, players and games are samples. Changes stay in this browser.</p>'}</div>`;
   if(foot._html!==html){foot._html=html;foot.innerHTML=html}
 }
 // On a phone the bar at the top carries the page's name, so the page itself can start right under it.
@@ -2309,7 +2399,7 @@ const A={
   },
   close:closeM,
   signIn,
-  signOut:()=>hosted?store.logout().catch(e=>toast(errMsg(e))):account?.real?run(()=>cloud.signOut()):cloud.user()?A.realAccount():changeAccount(null),
+  signOut:()=>hosted?store.logout().catch(e=>toast(errMsg(e))):account?.real?run(leaveAccount):cloud.user()?A.realAccount():changeAccount(null),
   // One menu for who is signed in, what they manage, what they see, and signing out.
   playerProfile:()=>quick.profile(),
   switchRole:()=>{
@@ -3774,7 +3864,7 @@ function gameSheet(id,section){
     if(!g.tour)return playerName(id);
     for(const team of teams){
       const player=rosterFor(team).find(person=>person.id===id);
-      if(player)return `${team.name} · ${player.number!==''&&player.number!=null?'#'+player.number+' ':''}${player.name}`;
+      if(player)return `${team.name} · ${numberAndName(player.number,player.name)}`;
     }
     return playerName(id);
   }
@@ -4354,7 +4444,8 @@ const bSeeded=lid=>bracketsOf(lid).every(b=>bGames(lid,b.id).some(g=>g.home||g.a
 // What a tournament from another system needs next. Its schedule, sign-ups and brackets are handled over there.
 const sourceNext=T=>{const left=tGames(T.id).filter(g=>!done(g)).length;return T.status==='complete'?{t:'Tournament complete',s:'Results stay up for teams and families.'}:
   left?{t:`${pl1(left,'game')} left`,s:''}:{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}};
-const sourceCard=T=>!T.source||T.status==='complete'?'':`<section class="card source-card"><div><h2>Schedule from ${esc(sourceName(T.source))}${infoTip('Make schedule changes there, then update here. Games you’ve already scored in QuantaTracker stay as they are.','How updates work')}</h2><p class="muted">Updated ${esc(fmtWhen(T.source.at))}${T.source.name?` · ${esc(T.source.name)}`:''}</p></div><button type="button" class="btn" data-act="tImport" data-id="${esc(T.id)}">Update schedule</button></section>`;
+const linkCard=T=>{const link=links[T.id]||{},at=link.at||T.source.at;return `<section class="card source-card"><div><h2>Connected to ${esc(sourceName(T.source))}${infoTip('Make schedule changes in Exposure Events. They show up here by themselves within a minute or two while QuantaTracker is open. Games you’ve already scored here stay as they are.','How updates work')}</h2>${link.problem?`<p class="err" role="alert">${esc(link.problem)}</p>`:`<p class="muted" role="status">${link.busy?'Checking for changes…':`Checked ${esc(fmtWhen(at))}`}</p>`}</div><button type="button" class="btn" data-act="${link.keys?'tImport':'tCheck'}" data-id="${esc(T.id)}"${link.busy?' disabled':''}>${link.keys?'Connect again':'Check now'}</button></section>`};
+const sourceCard=T=>!T.source||T.status==='complete'?'':connected(T)?linkCard(T):`<section class="card source-card"><div><h2>Schedule from ${esc(sourceName(T.source))}${infoTip('Make schedule changes there, then update here. Games you’ve already scored in QuantaTracker stay as they are.','How updates work')}</h2><p class="muted">Updated ${esc(fmtWhen(T.source.at))}${T.source.name?` · ${esc(T.source.name)}`:''}</p></div><button type="button" class="btn" data-act="tImport" data-id="${esc(T.id)}">Update schedule</button></section>`;
 function tNext(T){if(T.source)return sourceNext(T);const ts=tTeams(T.id),N=ts.length,gs=tGames(T.id),st=tStage(T),divs=tDivs(T.id);
   if(st==='complete'){if(T.status==='complete')return{t:'Tournament complete',s:'Results and brackets stay up for teams and families.'};return{t:'Every game has a result',s:'Close out the tournament to lock it and mark it complete.',a:'tDone',l:'Mark complete'}}
   if(!gs.length){
@@ -4956,10 +5047,10 @@ V.tours=()=>{const A=role()==='admin',T=S.tours[ctx.tp];if(tournamentVisible(T))
   const ts=arr('tours').filter(tournamentVisible).sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||(a.start||'').localeCompare(b.start||''));
   if(!ts.length)return `<section class="card empty"><h1>No tournaments</h1>
     ${A?`<div class="row" style="justify-content:center"><button class="pri" data-act="tNew">${newTourLabel()}</button><button class="btn" data-act="tImport">Import tournament</button>
-      ${hosted?'':`<button class="btn" data-act="${ctx.showSample===false?'toggleSamples':'demoTour'}">${ctx.showSample===false?'Show sample tournaments':'Load sample tournament'}</button>`}</div>`:''}</section>`;
+      ${hosted||realDirector()?'':`<button class="btn" data-act="${ctx.showSample===false?'toggleSamples':'demoTour'}">${ctx.showSample===false?'Show sample tournaments':'Load sample tournament'}</button>`}</div>`:''}</section>`;
   const more=moreMenu([
     ts.filter(t=>!t.sample).length>=2&&{act:'tShared',icon:'games',label:'Schedule shared courts'},
-    !hosted&&!isSample('tours').length&&{act:'demoTour',icon:'trophy',label:'Load a sample tournament'},
+    !hosted&&!realDirector()&&!isSample('tours').length&&{act:'demoTour',icon:'trophy',label:'Load a sample tournament'},
   ],{name:'More tournament actions'});
   return `<div class="gd-heading directory-heading"><h1 tabindex="-1">Tournaments</h1>${A?`<div class="row director-actions"><button class="pri" data-act="tNew">${icon('plus')}${newTourLabel()}</button><button class="btn" data-act="tImport">${icon('download')}Import</button>${more}</div>`:''}</div>${directory(ts)}`};
 
@@ -5026,13 +5117,14 @@ function tourPage(T){
   }
   const share=published&&!admin&&!staff;
   const more=admin?moreMenu([
-    T.source&&T.status!=='complete'&&{act:'tImport',id:T.id,icon:'download',label:'Update schedule',hint:`From ${sourceName(T.source)}`},
+    T.source&&T.status!=='complete'&&(connected(T)?{act:'tCheck',id:T.id,icon:'download',label:'Check for changes',hint:`From ${sourceName(T.source)}`}:{act:'tImport',id:T.id,icon:'download',label:'Update schedule',hint:`From ${sourceName(T.source)}`}),
     !T.source&&games.some(game=>!done(game))&&{act:'tLate',id:T.id,icon:'timeline',label:'Running late',hint:'Push back upcoming games'},
     !T.source&&{act:'tEdit',id:T.id,icon:'pencil',label:'Edit tournament'},
-    published?{act:'tShare',id:T.id,icon:'share',label:'Share event'}:
+    // Other people can't open a tournament in a director's account yet, so there's no link to share.
+    T.owner?null:published?{act:'tShare',id:T.id,icon:'share',label:'Share event'}:
       {icon:'user',label:'Open guest tab',href:guestTabUrl(T),attrs:{target:'_blank',rel:'noopener'}},
     T.status==='complete'&&{act:'tReopen',id:T.id,icon:'lock',label:'Reopen tournament'},
-    ...(hosted?[]:testScoreItems(T)),...(hosted?[]:testStatItems(T)),
+    ...(hosted||T.owner?[]:[...testScoreItems(T),...testStatItems(T)]),
     '-',{act:'tDel',id:T.id,icon:'close',label:'Delete tournament',danger:true},
   ],{name:`More actions for ${T.name}`,id:'tour-more'}):'';
   const venues=(T.venues||[]).map(v=>v.name);
@@ -5317,7 +5409,7 @@ function tDivView(T){if(role()==='admin'&&!tournamentHasSchedule(T.id)&&T.status
   return `${filters}${ds.map(L=>{const ts=lgTeams(L.id),gs=lgGames(L.id),rows=rankTeams(ts,gs),pools=[...new Set(ts.map(t=>t.pool).filter(Boolean))].sort(),cr=gs.filter(g=>g.cross).length;
     const rules=rulesFor(T,L),topOnly=(rules.bracket==='top2'||rules.bracket==='gold'&&rules.advance&&bracketsOf(L.id).length>1)&&pools.length&&bracketsOf(L.id).length,places=topOnly?placesFor(T,L):0,sure=pools.reduce((sum,p)=>sum+Math.min(places,ts.filter(t=>t.pool===p).length),0),spots=topOnly&&pools.length>1?Math.max(0,bracketsOf(L.id)[0].teams-sure):0,played=rows.some(row=>row.gp);
     const brackets=bracketsOf(L.id).length,ready=A&&poolsDone(L.id)&&brackets&&!bSeeded(L.id);
-    const order=pools.length&&gs.length?outsideOrder(T,tGames(T.id)):'',orderNote=order==='theirs'?`Same order as Exposure Events, checked ${fmtWhen(localISO(new Date(T.source.at)))}.`:order==='old'&&role()==='admin'?'Scores have changed since we last checked Exposure Events. Choose Update schedule to get its order.':'';
+    const order=pools.length&&gs.length?outsideOrder(T,tGames(T.id)):'',orderNote=order==='theirs'?`Same order as Exposure Events, checked ${fmtWhen(links[T.id]?.at||localISO(new Date(T.source.at)))}.`:order==='old'&&role()==='admin'?connected(T)?'Scores have changed since Exposure Events last sent its order. It updates here by itself.':'Scores have changed since we last checked Exposure Events. Choose Update schedule to get its order.':'';
     const standings=`<section class="card division-card"><div class="row sp division-head"><h2>${all.length<2?esc(L.name):pools.length&&gs.length?'Pools':'Teams'}${pools.length&&gs.length?infoTip(`${outsideOrder(T,tGames(T.id))==='theirs'?'Teams are in the order Exposure Events gives them.':`Teams are ranked by winning percentage. Ties go to ${tieText(T)}.`} PF is points for and PA is points against.`,'How teams are ranked'):''}</h2><span class="muted">${pl1(ts.length,'team')}</span></div>
     ${ready?`<div class="next"><b>Pool play is finished</b><button class="${all.length===1?'pri':'btn'}" data-act="tSeed" data-id="${esc(T.id)}" data-b="${esc(L.id)}">Choose bracket teams<span class="vh"> for ${esc(L.name)}</span></button></div>`:''}
     ${topOnly&&gs.length?`<p class="muted advance-note">${esc(advanceText({...rules,wild:spots},pools.length,rules.bracket==='gold'?'play':'advance'))} ${rules.bracket==='gold'?'in Gold. The rest play in Silver.':'to the bracket.'}</p>`:''}
@@ -5461,7 +5553,7 @@ function tTeamsAdmin(T){
   const more=moreMenu([
     canToggle&&{act:'tRegToggle',id:T.id,icon:open?'lock':'check',label:registrationAction,attrs:{'data-state':open?'closed':'open'}},
     all.some(team=>team.email)&&{act:'tCopyCoachEmails',id:T.id,icon:'share',label:'Copy coach emails'},
-    ...(hosted||scheduled?[]:testTeamItems(T)),
+    ...(hosted||scheduled||T.owner?[]:testTeamItems(T)),
   ],{name:'More team actions'});
   const facts=T.source?status:[status,fee?`${money(fee)} per team`:'Free to enter',hosted||!hasFees?'':'Demo payments'].filter(Boolean).join(' · ');
   return `${filter?`<section class="card team-filter-note" aria-live="polite"><div><h2>${esc(filter.label)}</h2><p class="muted">${teams.length?`Showing ${teams.length} of ${all.length} teams`:'All caught up. No teams match.'}${teams.length?infoTip(esc(filter.hint),'What to do next'):''}</p></div>
@@ -5618,7 +5710,7 @@ function saveTournamentSetup(id,original,changes,previous,drafts){
         updates.sports={[sport]:{name:'Basketball',minRoster:5,maxRoster:15,minToPlay:5,ejectionGames:1,allowTies:false}};
       }
       const allowReg=!tournamentCapacity(changes,drafts).over&&!scheduleFit({...changes,id},drafts).over;
-      const event={...changes,id,sport,allowReg,status:'',created:nowS()};
+      const event={...changes,id,sport,allowReg,status:'',created:nowS(),...ownedBy()};
       return {...updates,tours:{[id]:event},leagues:tournamentDivisionUpdates(records,event,previous,drafts)};
     }
     if(!current)throw new Error('This tournament is no longer available.');
@@ -7557,6 +7649,7 @@ Object.assign(A,{
     announce(`${pl1(count,'tournament')} shown.`);
   },
   tNew:()=>tourWizard(),
+  tCheck:({id})=>run(async()=>{await checkExposure({id,now:true});const problem=links[id]?.problem;toast(problem||'Up to date with Exposure Events.')}),
   tImport:({id=''})=>{importer.begin(id);goCampus(()=>{tab='import';$('#main').replaceChildren()})},
   tShared:()=>sharedCourts(),
   tEdit:d=>tourWizard(S.tours[d.id],d.b),
@@ -7724,7 +7817,7 @@ Object.assign(A,{
     if(role()!=='admin')return;
     confirmM('Reopen this tournament?',()=>upd('tours',d.id,{status:''}),{summary:'Scorekeepers will be able to edit results again.'});
   },
-  tDel:d=>confirmM('Delete this tournament with its divisions, teams, schedule and results? This can’t be undone.',async()=>{const ls=tDivs(d.id).map(l=>l.id);
+  tDel:d=>confirmM('Delete this tournament with its divisions, teams, schedule and results? This can’t be undone.',async()=>{if(S.tours[d.id]?.owner)await tourSync.remove(d.id);const ls=tDivs(d.id).map(l=>l.id);
     await batch([...arr('tix').filter(x=>x.tour===d.id).map(x=>()=>del('tix',x.id)),...arr('games').filter(g=>g.tour===d.id||ls.includes(g.league)).map(g=>()=>del('games',g.id)),...arr('teams').filter(t=>t.tour===d.id).map(t=>()=>del('teams',t.id))]);
     await batch(ls.map(id=>()=>del('leagues',id)));await del('tours',d.id);ctx.tp=''}),
   demoTour:()=>run(async()=>{
@@ -8369,7 +8462,7 @@ async function retrySchedule({quiet=false}={}){
 }
 
 // A roster changed on another device shows up when this page is looked at again.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&account?.real)loadSquads().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!account?.real)return;if(tourSync){tourSync.sync().catch(()=>{});checkExposure().catch(()=>{})}else loadSquads().catch(()=>{})});
 addEventListener('offline',()=>{
   awaitingConnection=true;
   queue();
@@ -8383,6 +8476,7 @@ async function start(){
     const open=hosted?(await import('./hosted-store.js')).openHostedStore:openPrototypeStore;
     store=await open((collection,records)=>{
       S[collection]=records;
+      if(Object.hasOwn(everyone,collection)){everyone[collection]=records;showTours();tourSync?.touch()}
       queue();
     },error=>{toast(errMsg(error));queue()});
     if(hosted){

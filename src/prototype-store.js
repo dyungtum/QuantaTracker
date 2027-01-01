@@ -179,12 +179,12 @@ export async function openPrototypeStore(onChange, onError) {
     throw error;
   }
 
-  async function writeChanges(names, transform, reset) {
+  async function writeChanges(names, transform, reset, checked = true) {
     const transaction = database.transaction(reset ? ['changes', 'metadata'] : 'changes', 'readwrite');
     const complete = transactionComplete(transaction);
     const store = transaction.objectStore('changes');
     const dependencies=['games','tours','teams'];
-    const scheduling=!reset&&dependencies.some(name=>names.includes(name));
+    const scheduling=checked&&!reset&&dependencies.some(name=>names.includes(name));
     if(scheduling)names=[...new Set([...names,...dependencies])];
     const reads = names.map(name => requestResult(store.get(name)));
     const update = Promise.all(reads).then(previous => {
@@ -295,6 +295,9 @@ export async function openPrototypeStore(onChange, onError) {
         name, { ...snapshots[name], ...changes },
       ]));
     }),
+    // Records that were already saved somewhere else. They're taken as they are.
+    receive: changes => writeChanges(Object.keys(changes), snapshots => Object.fromEntries(Object.entries(changes)
+      .map(([name, records]) => [name, { ...snapshots[name], ...records }])), null, false),
     set: (collection, id, record) => change(collection, id, () => record),
     edit: (collection, id, transform) => change(collection, id, record => {
       if (!record) throw new Error('This record was removed. Reload the view and try again.');
