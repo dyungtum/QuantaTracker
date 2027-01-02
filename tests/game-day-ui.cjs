@@ -23,6 +23,7 @@ async function check(browser, width, height) {
   assert.match(await page.locator('.hl-bug').innerText(), /Demo/);
   assert.equal(await page.locator('main .pri:visible').count(), 1, 'one main action on Home');
   await page.locator('#nav [data-id=games]').click();
+  await page.locator('[data-act=gamesMine][data-id=all]').first().click();
   await page.locator('[data-games=next] .group-live').waitFor();
   assert.equal(await page.title(), 'Games | QuantaTracker');
   await page.locator('[data-act=gamesView][data-id=done]').click();
@@ -77,7 +78,7 @@ async function check(browser, width, height) {
   await page.goto(base + '?signin=parent&screen=history');
   const history = page.locator('.player-recent button');
   await history.first().waitFor();
-  assert.equal(await history.count(), 4);
+  assert.equal(await history.count(), 5);
   for (const game of await history.all()) {
     const points = await game.locator('b').textContent();
     await game.click();

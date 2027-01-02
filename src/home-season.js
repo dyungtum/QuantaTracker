@@ -14,14 +14,15 @@ const last = list => list.at(-1);
 const isPlay = event => event.type === 'shot' || event.type === 'rebound' || event.type === 'assist';
 
 // The player with the most to show: at least three finished games, each with shots on the floor.
-export function seasonStory(records, visible) {
+// `prefer` is the name of the team to follow, when it has a player like that.
+export function seasonStory(records, visible, prefer = '') {
   let best = null;
   for (const team of Object.values(records.teams)) {
     if (!team.tour || !Object.values(records.games).some(game => (game.home === team.id || game.away === team.id) && visible(game))) continue;
     for (const { id } of rosterFor(team)) {
       const games = playerGames(records, team.id, id, visible), shots = placed(games).length;
-      if (games.length < 3 || games.some(row => placed([row]).length < 5) || games.at(-1).team !== team.id || best?.shots >= shots) continue;
-      best = { id, team, games, shots };
+      if (games.length < 3 || games.some(row => placed([row]).length < 5) || games.at(-1).team !== team.id || best && (best.first > (team.name === prefer) || best.first === (team.name === prefer) && best.shots >= shots)) continue;
+      best = { id, team, games, shots, first: team.name === prefer };
     }
   }
   if (!best) return null;
@@ -31,7 +32,9 @@ export function seasonStory(records, visible) {
   // The phone shows the demo's live game, or else the last one played.
   const sample = Object.values(records.games).filter(game => records.tours[game.tour]?.sample && scoringEvents(game).some(event => event.playerName));
   const live = sample.find(game => game.status === 'live') || last(games).game;
-  return { player, team, games, ours, mates, live, opponent: id => records.teams[id]?.name || '' };
+  // One game to look at closely: the one with the most of their shots on the floor.
+  const pick = games.reduce((most, row) => placed([row]).length >= placed([most]).length ? row : most);
+  return { player, team, games, ours, mates, live, pick, opponent: id => records.teams[id]?.name || '' };
 }
 
 // Kept outside the page, so a redraw never turns it back or plays it again.
@@ -51,9 +54,9 @@ function phone(game, name, esc) {
     <ol>${plays.map(event => `<li><i class="${event.side}">${esc(event.jersey ?? '')}</i><span><b>${esc(event.playerName)}</b>${event.type === 'rebound' ? 'gets the rebound' : `${event.made ? 'makes' : 'misses'} ${made[event.value]}`}</span></li>`).join('')}</ol></div>`;
 }
 export function homeSeason({ story, esc }) {
-  const { player, team, games, ours, mates, live, opponent } = story, one = span === 'game', latest = last(games);
+  const { player, team, games, ours, mates, live, opponent } = story, one = span === 'game', latest = story.pick;
   const rows = one ? [latest] : games, count = rows.length, places = one ? 0 : 1, total = totalOf(rows);
-  const side = one ? [ours.at(-1)] : ours, club = playerStats(side.flatMap(row => row.events)), sum = key => side.reduce((all, row) => all + row[key], 0) / count;
+  const side = one ? [ours[games.indexOf(latest)]] : ours, club = playerStats(side.flatMap(row => row.events)), sum = key => side.reduce((all, row) => all + row[key], 0) / count;
   const won = games.filter(row => row.outcome === 'W').length, versus = `vs ${opponent(latest.opponent)}`;
   const big = (key, line) => `<dl class="hz-numbers">${lines.map(([name, label]) => `<div><dt>${label}</dt><dd>${num(`${key}-${name}`, line[name] / count, places)}</dd></div>`).join('')}</dl>`;
   const peak = Math.max(...games.map(row => row.points));

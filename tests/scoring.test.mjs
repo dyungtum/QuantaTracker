@@ -165,7 +165,7 @@ test('the public fixtures have matching scores and preserve a linked player acro
   assert.equal(canSeeTournamentStats(parent, 'demo-autumn-invitational'), false);
   const childId = parent.children[0];
   const history = Object.values(collections.games).filter(row => scoringEvents(row).some(event => event.playerId === childId));
-  assert.equal(new Set(history.map(row => row.tour)).size, 2);
+  assert.equal(new Set(history.map(row => row.tour)).size, 3);
   const tournament = 'demo-hoops-classic';
   const poolGames = Object.values(collections.games).filter(game => game.tour === tournament && game.stage === 'pool');
   const teams = Object.entries(collections.teams).filter(([, team]) => team.tour === tournament);

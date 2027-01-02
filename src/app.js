@@ -21,6 +21,7 @@ import { buildImport, newsIn, planFromExposure, withoutNames } from './imports.j
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
 import { playerPage } from './player-page.js';
+import { teamGames } from './team-games.js';
 import { homeStats } from './home-stats.js';
 import { homeLive, pauseHomeLive, playHomeLive, storyOf } from './home-live.js';
 import { homeSeason, playHomeSeason, seasonStory, showSpan } from './home-season.js';
@@ -5085,7 +5086,7 @@ const demoSeason=()=>{
   if(account||hosted||leagueSpace())return null;
   const visible=game=>game.status==='final'&&Boolean(S.tours[game.tour]?.sample)&&countsForPlayers(game);
   const key=Object.values(S.games).filter(visible).map(game=>[game.id,game.hs,game.as].join()).join('|');
-  if(key!==seasonKnown.key)seasonKnown={key,story:key?seasonStory(S,visible):null};
+  if(key!==seasonKnown.key)seasonKnown={key,story:key?seasonStory(S,visible,demoStory()?.names.home):null};
   return seasonKnown.story;
 };
 function visitorHero(story){
@@ -5149,13 +5150,55 @@ function eventHome(){
     ${lead||events.length?'':`<section class="card empty"><h2>No games yet</h2><p class="muted">Games and tournaments show up here once they’re scheduled.</p>${R==='admin'?`<button class="pri" data-act="tNew">${newTourLabel()}</button>`:''}</section>`}
   </div>`;
 }
+// Until a visitor picks a team, the site shows what following one is like, with the team from the demo game.
+const demoTeam=()=>{if(!canFollow()||account||following().length)return null;const story=demoStory();return story&&S.teams[story.game.home]||null};
+const plainName=name=>String(name||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// The teams this person's Games page can be about. A team in several tournaments, or with a season of its own, is one team.
+function gamesTeams(){
+  if(role()!=='player'||leagueSpace())return [];
+  const demo=demoTeam(),entered=demo?[demo]:arr('tours').flatMap(T=>followedTeams(T.id)),out=new Map();
+  for(const squad of scheduleTeams())out.set(squad.id,{key:squad.id,id:squad.id,name:squad.name,squad,entries:[]});
+  for(const team of entered){
+    const key=team.squad&&out.has(team.squad)?team.squad:`${team.sample?'sample:':team.coach+':'}${plainName(team.name)}`;
+    if(!out.has(key))out.set(key,{key,id:team.id,name:team.name,entries:[]});
+    const item=out.get(key);
+    // A tournament team has the colors people know, so it stands in for the saved one.
+    if(!item.entries.length)item.id=team.id;
+    item.entries.push(team);
+  }
+  return [...out.values()];
+}
+// Every game that team has this season, seen from its side. A demo team's games in past demo tournaments come along.
+function teamSeason(team){
+  const ids=new Set([team.id,team.squad?.id,...team.entries.map(item=>item.id)].filter(Boolean));
+  if(team.entries.some(item=>item.sample))for(const item of Object.values(S.teams))if(item.sample&&item.tour&&S.tours[item.tour]?.archive&&plainName(item.name)===plainName(team.name))ids.add(item.id);
+  const games=[...Object.values(S.games).filter(game=>game.tour&&game.home&&game.away&&(ids.has(game.home)||ids.has(game.away))&&(S.tours[game.tour]?.archive?S.tours[game.tour].sample:gameDay.canOpen(game)||tournamentVisible(S.tours[game.tour]))),...team.squad?seasonGames(team.squad):[]];
+  return [...new Map(games.map(game=>[game.id,game])).values()].sort(byWhen).map(game=>{
+    const home=ids.has(game.home),other=game[home?'away':'home'],live=game.status==='live',over=done(game),scored=live||over&&game.hs!=null&&game.as!=null,winner=over&&scored?result(game)?.winner:'',own=scored?(home?game.hs:game.as)??0:null,against=scored?(home?game.as:game.hs)??0:null;
+    return {id:game.id,when:game.when,untimed:game.untimed,live,over,own,against,outcome:!over||!scored?'':game.season?own===against?'T':own>against?'W':'L':!winner?'T':ids.has(winner)?'W':'L',
+      opponent:{id:other,name:game.season?game.names[home?'away':'home']:tName(other)},event:game.season?game.event:S.tours[game.tour]?.name,place:String(game.location||'').split(' · ')[0],
+      period:live&&game.scoring?periodLabel(scoringState(game).period):'',open:!game.season&&!S.tours[game.tour]?.archive&&gameDay.canOpen(game)};
+  });
+}
+function teamGamesView(teams,team){
+  const games=teamSeason(team),current=team.entries.filter(item=>{const T=S.tours[item.tour];return T&&!T.archive&&T.status!=='complete'&&!eventEnded(T)}).sort((a,b)=>(S.tours[a.tour].start||'9').localeCompare(S.tours[b.tour].start||'9'))[0];
+  const T=current&&S.tours[current.tour],table=current&&tGames(T.id).length?poolOrder(T,rankTeams(lgTeams(current.league),lgGames(current.league)).filter(row=>row.t.pool===current.pool),tGames(T.id)):[];
+  const mine=new Set(team.entries.map(item=>item.id)),others=T?eventGames().filter(game=>game.tour===T.id&&!mine.has(game.home)&&!mine.has(game.away)):[];
+  const more=[...others.filter(game=>game.status==='live'),...others.filter(game=>!done(game)&&game.status!=='live')].slice(0,6),shown=more.length?more:others.filter(done).slice(-6).reverse();
+  return `<div class="tg-page" data-team-games="${esc(team.key)}">${teamGames({team,games,colors:team.entries.length?matchColors(team.id):nameColors(team.name),edit:team.squad?.coach===me?team.squad.id:'',tour:T,standings:table.length>1?{title:current.pool?`Pool ${current.pool}`:S.leagues[current.league]?.name||'Standings',own:current.id,rows:table.map(row=>({id:row.t.id,name:row.t.name,w:row.w,l:row.l}))}:null,esc,day:when=>when?shortDay(when):'Date TBD',words:dayWords,clock:when=>hm(when.slice(11))})}
+    ${shown.length?block(`More in ${esc(T.name)}`,courtAgenda(shown,'',{day:true,list:true}),`<button type="button" class="ghost see-all" data-act="gamesMine" data-id="all">All games${icon('right')}</button>`):''}</div>`;
+}
 /* Every tournament game on one page: what's on and coming up, or what's finished. */
 V.games=()=>{
   agendaWarnings=new Map();
+  const teams=gamesTeams(),picked=ctx.gmine==='all'?null:teams.find(team=>team.key===ctx.gmine)||teams[0],demo=demoTeam();
+  const whose=teams.length?`<div class="seg games-whose" role="group" aria-label="Whose games">${[...teams.map(team=>[team.key,team.name]),['all',ownGamesOnly()?'My tournaments':'All games']].map(([id,label])=>`<button type="button" data-act="gamesMine" data-id="${esc(id)}" aria-pressed="${id===(picked?.key||'all')}">${esc(label)}</button>`).join('')}</div>`:'';
+  if(picked)return `<div class="gd-heading games-heading"><h1 tabindex="-1">Games</h1>${whose}${demo?`<div class="games-demo"><span>Demo team</span><button type="button" class="pri" data-act="followFind">Follow your team</button></div>`:''}</div>
+    <section data-games="team">${teamGamesView(teams,picked)}</section>`;
   const mineOnly=new Set(role()==='player'?arr('tours').flatMap(T=>followedTeams(T.id)).map(team=>team.id):[]);
   // Games in tournaments they have nothing to do with stay on those tournaments' own pages.
   const inTours=new Set([...mineOnly].map(id=>S.teams[id].tour)),every=[...eventGames().filter(game=>!ownGamesOnly()||inTours.has(game.tour)),...mySeasonGames()].sort(byWhen);
-  const theirs=every.filter(g=>g.season||mineOnly.has(g.home)||mineOnly.has(g.away)),own=theirs.length&&ctx.gmine!=='all',all=own?theirs:every;
+  const all=every;
   const searchable=all.length>SEARCHABLE_GAMES,query=searchable?ctx.gq||'':'',terms=gameDayModule.searchTerms(query);
   const text=g=>searchText([...g.season?[g.names.home,g.names.away,g.event]:[tName(g.home),tName(g.away)],g.location,S.tours[g.tour]?.name].filter(Boolean).join(' '));
   const found=all.filter(g=>gameDayModule.matchesSearch(text(g),terms));
@@ -5166,7 +5209,7 @@ V.games=()=>{
   const body=agendaGroups(view!=='done'?upcoming:results.length?[{key:'done',games:results}]:[],options);
   return `<div class="gd-heading games-heading"><h1 tabindex="-1">Games</h1>
     <div class="seg" role="group" aria-label="Show">${[['next','Schedule'],['done','Results']].map(([id,label])=>`<button type="button" data-act="gamesView" data-id="${id}" aria-pressed="${id===view}">${label}</button>`).join('')}</div>
-    ${theirs.length?`<div class="seg" role="group" aria-label="Whose games">${[['mine',mineOnly.size===1?'My team':'My teams'],['all',ownGamesOnly()?'My tournaments':'All teams']].map(([id,label])=>`<button type="button" data-act="gamesMine" data-id="${id}" aria-pressed="${(id==='mine')===Boolean(own)}">${label}</button>`).join('')}</div>`:''}
+    ${whose}
     ${searchable?`<input id="games-query" class="games-search" type="search" data-ctl="gamesQuery" value="${esc(query)}" placeholder="Find a team or court" aria-label="Find a team or court" autocomplete="off">`:''}</div>
   <section class="schedule-list" data-games="${view}">${body||`<div class="card empty"><p class="muted" role="status">${none}</p></div>`}</section>`;
 };
@@ -7036,7 +7079,7 @@ function teamDialog(id){
     <dl class="team-stats"><div><dt>Record</dt><dd>${record?.gp?`${record.w}-${record.l}`:'0-0'}</dd></div><div><dt>Point differential</dt><dd>${record?.gp?(record.diff>0?'+':'')+record.diff:'–'}</dd></div><div><dt>${t.pool?'Pool '+esc(t.pool):'Division'}</dt><dd>${place&&record?.gp?ordinalPlace(place):'–'}</dd></div><div><dt>Players</dt><dd>${roster.length}</dd></div></dl></header>
     ${admin?`<div class="team-contact"><p><b>Coach</b> ${esc(t.coachName||'Not given')}</p><p class="muted">${t.email?esc(t.email):'No email'}${t.phone?' · '+esc(t.phone):''}</p>${entry}</div>`:''}
     <div class="team-dialog-cols"><section><h4>Roster</h4>${picking&&roster.length&&!follow.player?'<p class="muted follow-hint">Here for one player? Tap their name to see their stats on Home.</p>':''}${roster.length&&roster.every(player=>isNumberOnly(player.name)||player.name==='Player')?`<p class="roster-numbers">${roster.map(player=>stats?`<button type="button" data-act="playerOpen" data-id="${esc(player.id)}" data-b="${esc(id)}">${esc(player.name)}</button>`:`<b>${esc(player.name)}</b>`).join('')}</p>`:roster.length?`<ol class="team-roster">${roster.map(rosterRow).join('')}</ol>`:'<p class="muted">No players added yet.</p>'}</section>
-    <section><h4>Games</h4>${games.length?`<ul class="team-games">${games.map(gameRow).join('')}</ul>`:'<p class="muted">Not on the schedule yet.</p>'}</section></div>
+    <section><h4>Games</h4>${games.length?`<ul class="tg-page">${games.map(gameRow).join('')}</ul>`:'<p class="muted">Not on the schedule yet.</p>'}</section></div>
     ${admin||mine||fan||tGames(T.id).length?`<div class="row end team-dialog-actions">${admin?moreMenu([{act:'tDelTeam',id,icon:'close',label:'Remove team',danger:true}],{name:`More actions for ${t.name}`}):''}${tGames(T.id).length&&/^basketball$/i.test(S.sports[T.sport]?.name?.trim())?`<button class="btn" type="button" data-act="tStatTeam" data-id="${esc(id)}">View stats</button>`:''}${fan?`<button class="${follow?'btn':'pri'}" type="button" data-act="followToggle" data-id="${esc(id)}">${follow?'Stop following':'Follow team'}</button>`:''}${admin&&fee&&(due>0||entryPayments(T,t).length)?`<button class="${due>0?'pri':'btn'}" type="button" data-act="tPaid" data-id="${esc(id)}">${due>0?'Record payment':'Payments'}</button>`:''}${guestPreview()||!(admin||mine)?'':`<button class="${admin&&due>0?'btn':'pri'}" type="button" data-act="tEditTeam" data-id="${esc(id)}">${admin?'Edit team':'Edit team & roster'}</button>`}</div>`:''}`);
   sh.classList.add('team-dialog');
 }
