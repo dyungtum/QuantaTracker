@@ -5,7 +5,8 @@ import {crest,icon} from './identity.js';
 import {periodLabel,playerStats,pointsFor,sides,statNames} from './scoring.js';
 
 export const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-export const youthCourt={length:94,width:50,rim:5.25,ft:19,lane:16,arc:23.75,corner:22,height:10};
+// High school lines: the 3-point line touches the top of the free throw circle.
+export const youthCourt={length:94,width:50,rim:5.25,ft:19,lane:12,arc:19.75,corner:19.75,height:10};
 const pct=(m,a)=>a?Math.round(100*m/a)+'%':'–';
 const shotName={1:'free throw',2:'2-pointer',3:'3-pointer'};
 // Quick play names its own shots, because its baskets may count 1 and 2.

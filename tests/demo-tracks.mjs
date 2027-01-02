@@ -6,10 +6,11 @@ import {fileURLToPath} from 'node:url';
 import {replayTrack} from '../src/replay-track.js';
 
 const file=fileURLToPath(new URL('../data/prototype.json',import.meta.url));
-const court={length:94,width:50,rim:5.25,ft:19,lane:12,arc:22.15,corner:21,height:10,diameter:.77};
+const court={length:94,width:50,rim:5.25,ft:19,lane:12,arc:19.75,corner:19.75,height:10,diameter:.77};
 // Both baskets have a camera. A shot at the left one is worked out as if it were at the right, then turned around.
 const misses={'live-shot-5':'back','live-shot-10':'front','live-shot-16':'left','live-shot-26':'right','live-shot-4':'front','live-shot-13':'right','live-shot-23':'left'};
-const blocked='live-shot-14',cutoff='live-shot-7';
+// One track with a hole in it and one that stops early, to show how a replay handles both. Home never plays this early in the game.
+const blocked='live-shot-3',cutoff='live-shot-7';
 const g=32.17,step=1000/30;
 let seed=20;
 const rnd=()=>(seed=seed*16807%2147483647)/2147483647;

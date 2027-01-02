@@ -42,9 +42,25 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await page.waitForTimeout(3600);
     assert.match(await play.innerText(), /Alex Ellis/, 'Pause holds it');
     await hero.getByRole('button', { name: 'Play the demo' }).waitFor();
-    await fits('the stats');
+    const season = page.locator('.home-season'), panels = async () => [await season.locator('.hz-numbers').innerText(), await season.locator('.hz-team').innerText(), await season.locator('.hz-box').innerText(), await season.locator('.shot-heat path').count()];
+    await season.scrollIntoViewIfNeeded();
+    assert.match(await season.locator('.hz-team').innerText(), /4–0 this season/, 'it opens on the season');
+    await season.getByRole('button', { name: 'One game' }).click();
+    await page.waitForFunction(() => /Beat /.test(document.querySelector('.hz-team').textContent));
+    await page.waitForTimeout(900);
+    const oneGame = await panels();
+    await season.getByRole('button', { name: 'Whole season' }).click();
+    await page.waitForFunction(() => /4–0 this season/.test(document.querySelector('.hz-team').textContent));
+    await page.waitForTimeout(900);
+    const whole = await panels();
+    oneGame.forEach((before, i) => assert.notEqual(whole[i], before, `the season changes panel ${i}`));
+    assert.equal(await season.locator('[data-hz=player-points]').innerText(), '15.8', 'the number settles on the average');
+    assert.ok(whole[3] > oneGame[3], 'a season fills more of the heat map than one game');
+    assert.ok(await page.evaluate(() => document.querySelector('.home-live').getBoundingClientRect().bottom <= document.querySelector('.home-season').getBoundingClientRect().top && document.querySelector('.home-season').getBoundingClientRect().bottom <= document.querySelector('.follow-prompt').getBoundingClientRect().top), 'it stands between the demo and Follow your team');
+    await fits('the season');
 
     await open('?signin=organizer');
+    assert.equal(await page.locator('.home-season').count(), 0, 'only visitors see the demo season');
     assert.equal(await hero.locator('[data-score=home]').innerText(), '22');
     await hero.getByRole('button', { name: 'Keep score' }).waitFor();
     // Long names wrap beside the score and stay off the court.
