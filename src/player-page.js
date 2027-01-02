@@ -14,7 +14,7 @@ const place = ({ place: at, tied }) => `${tied ? 'Tied for ' : ''}${['1st', '2nd
 const views = { heat: 'Heat map', zones: 'Zones', shots: 'Shots' };
 
 // The shots of some games on one basket, as a heat map, zones or single shots. The player's page and Home share it.
-export function shotPicture({ rows, team, chosen, esc, action, replay = () => false }) {
+export function shotPicture({ rows, team, chosen, esc, action, plain = false, replay = () => false }) {
   // Teams trade ends and sides, so every shot goes on the same basket.
   const shots = rows.flatMap(row => row.events.filter(event => event.type === 'shot').map(event => ({ ...event, side: 'home', basket: event.basket || (event.spot?.x > 47 ? 'right' : 'left'), from: row.game })).map(onChart));
   const placed = shots.filter(shot => shot.spot), missing = shots.length - placed.length, field = fieldShots(shots).length;
@@ -24,7 +24,7 @@ export function shotPicture({ rows, team, chosen, esc, action, replay = () => fa
   const chart = view === 'heat' ? heatMap(shots, team) : view === 'zones' ? zoneMap(shots) : court({ shots: placed, teams: { home: team, away: '' }, side: 'home',
     action: shot => replay(shot.from) ? `data-act="gdShotReplay" data-id="${esc(shot.id)}" data-b="${esc(shot.from.id)}"` : 'aria-disabled="true"' });
   const few = view === 'zones' && Object.values(byArea(shots)).some(line => line.attempts < enough) ? `Gray: under ${enough} shots` : '';
-  return `<div class="player-court ${view}${placed.length > 25 ? ' many' : ''}">${field ? `<div class="seg" role="group" aria-label="Shot chart view">${Object.entries(views).map(([id, label]) =>
+  return `<div class="player-court ${view}${placed.length > 25 ? ' many' : ''}">${field && !plain ? `<div class="seg" role="group" aria-label="Shot chart view">${Object.entries(views).map(([id, label]) =>
       `<button type="button" data-act="${action}" data-id="${id}" aria-pressed="${id === view}">${label}</button>`).join('')}</div>` : ''}<div class="shot-court">${chart}</div>
     <div class="gc-under">${few || missing ? `<span class="gd-feet">${few || `${missing} without a location`}</span>` : ''}${key}</div></div>`;
 }

@@ -1211,19 +1211,58 @@ main:has(> .event-home > .home-hero:first-child) { padding-top: 0; }
 .tcard .event-crests :is(.club, i) { flex: 0 1 44px; width: 44px; min-width: 0; height: auto; aspect-ratio: 1; }
 @media (max-width: 680px) { .tcard .event-cover { min-height: 232px; } .poster > button { padding-right: 44%; } .poster b { font-size: 21px; } .poster .event-crests { gap: 8px; } .poster .event-crests :is(.club, i) { width: 28px; height: 28px; } }
 
-/* ---------- Stats on Home: a few players, then the numbers and shots of the one that's picked ---------- */
-.home-stats { display: grid; gap: 18px; padding: clamp(16px,2vw,24px); }
-.home-player { display: grid; gap: 24px; min-width: 0; }
-.home-player-line { display: grid; align-content: center; gap: 22px; min-width: 0; }
-.home-player header { display: grid; grid-template-columns: 60px minmax(0,1fr); align-items: center; gap: 16px; }
-.home-player header .club { width: 60px; height: 60px; margin: 0; }
-.home-player h3 { margin: 0; font: 700 clamp(32px,3.2vw,42px)/1 var(--display); text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
-.home-player header p { margin: 5px 0 0; color: var(--mut); font-size: 15px; }
+/* ---------- Stats on Home ---------- */
+.home-stats header:not(.block-head) { display: grid; grid-template-columns: 60px minmax(0,1fr); align-items: center; gap: 16px; }
+.home-stats header .club { width: 60px; height: 60px; margin: 0; }
+.home-stats header h3 { margin: 0; font: 700 clamp(32px,3.2vw,44px)/1 var(--display); text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+.home-stats header p { margin: 5px 0 0; color: var(--mut); font-size: 15px; }
 .home-numbers { display: flex; justify-content: space-between; gap: 18px; margin: 0; }
 .home-numbers dt { color: var(--mut); font-size: 14px; }
-.home-numbers dd { margin: 3px 0 0; font: 700 clamp(44px,4.6vw,58px)/1 var(--display); font-variant-numeric: tabular-nums; }
+.home-numbers dd { margin: 3px 0 0; font: 700 clamp(44px,4.6vw,60px)/1 var(--display); font-variant-numeric: tabular-nums; }
 .home-numbers > :first-child dd { color: var(--brand); }
-.home-player-line > .btn { justify-self: start; }
-@media (min-width: 680px) { .home-player:not(.plain) { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap: 30px; align-items: center; } }
-@media (min-width: 980px) { .home-stats:has(> .shot-games) { grid-template-columns: 286px minmax(0,1fr); gap: 0 26px; } }
-.home-stats .shot-games button > i:not(.points) { font: 700 18px/1 var(--display); }
+.home-stats .btn { justify-self: start; }
+.hs-score, .hs-box { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+:is(.hs-score,.hs-box) :is(td,thead th) { padding: 9px 5px; text-align: right; } :is(.hs-score,.hs-box) th:first-child { padding-left: 0; text-align: left; }
+:is(.hs-score,.hs-box) thead th { color: var(--mut); font-size: 13px; font-weight: 600; }
+.hs-score tbody th span { vertical-align: middle; font-weight: 600; } .hs-score .club { width: 32px; height: 32px; margin: 0 10px 0 0; vertical-align: middle; }
+.hs-score td { color: var(--mut); } .hs-score td b { color: var(--ink); font: 700 32px/1 var(--display); } .hs-score .lost :is(th,b) { color: var(--mut); }
+:is(.hs-score,.hs-box) tbody th { color: var(--ink); font-size: 15px; } .hs-box tbody tr { border-top: 1px solid var(--line); } .hs-box td b { font: 700 22px/1 var(--display); } .hs-box th:first-child { padding-left: 10px; } .hs-box td:last-child, .hs-box thead th:last-child { padding-right: 12px; }
+.hs-box button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: 600 15px/1.2 var(--sans); text-align: left; cursor: pointer; }
+.hs-box button small { min-width: 20px; color: var(--mut); font: 700 17px/1 var(--display); text-align: right; }
+.hs-box tbody :is(th,td) { padding-block: 0; }
+.hs-box .on { background: var(--action); color: var(--on-action); } .hs-box .on :is(th,small) { color: inherit; } .hs-box .on :first-child { border-radius: 10px 0 0 10px; } .hs-box .on td:last-child { border-radius: 0 10px 10px 0; }
+@media (hover: hover) { .hs-box tbody tr:not(.on):hover { background: var(--track); } }
+@media (max-width: 480px) { .hs-box .wide { display: none; } }
+.hs-live { display: inline-flex; align-items: center; gap: 8px; color: var(--hot); font-weight: 650; }
+.hs-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; color: var(--mut); }
+
+.hs-game { display: grid; gap: 30px; padding: clamp(16px,2.2vw,28px); }
+.hs-left, .hs-right { display: grid; align-content: start; gap: 18px; min-width: 0; }
+.hs-right { gap: 24px; }
+.hs-left .seg { display: flex; width: 100%; max-width: none; } .hs-left .seg button { flex: 1 1 0; min-height: 44px; }
+.hs-shots { display: grid; gap: 24px; align-items: center; }
+@media (min-width: 560px) { .hs-shots { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); } }
+@media (min-width: 980px) { .hs-game { grid-template-columns: minmax(0,1fr) minmax(0,1.12fr); gap: 0; } .hs-left { padding-right: 28px; } .hs-right { padding-left: 28px; border-left: 1px solid var(--line); } }
+
+.hs-player { --mut: #c9d4e6; --line: rgba(255,255,255,.16); --track: rgba(255,255,255,.16); --focus: white; display: grid; overflow: hidden; border-radius: 22px; background: var(--stadium); color: white; }
+.hs-who { display: grid; align-content: center; gap: 26px; min-width: 0; padding: clamp(20px,3vw,38px); }
+.hs-player .btn { border-color: #ffffff52; background: none; color: white; }
+.hs-map { min-width: 0; padding: 0 clamp(20px,3vw,38px) 20px; } .hs-map .shot-court { border-radius: 0; background: none; }
+.hs-form { display: flex; align-items: end; justify-content: space-between; gap: 16px; color: var(--mut); font-size: 14px; }
+.hs-form ul { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; } .hs-form li { display: grid; justify-items: center; align-content: end; gap: 4px; }
+.hs-form b { color: white; font: 700 19px/1 var(--display); } .hs-form i { width: 26px; height: calc(36px * var(--h)); border-radius: 4px 4px 1px 1px; background: rgba(255,255,255,.36); } .hs-form li:last-child i { background: var(--brand); } .hs-form small { font-size: 13px; }
+.hs-mates { display: flex; gap: 6px; overflow-x: auto; padding: 12px clamp(14px,2.4vw,30px); border-top: 1px solid var(--line); }
+.hs-mates button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: none; color: var(--mut); font: 600 15px/1 var(--sans); cursor: pointer; } .hs-mates [aria-pressed=true] { background: white; color: var(--stadium); }
+@media (min-width: 900px) { .hs-player { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); } .hs-mates { grid-column: 1 / -1; }
+  .hs-map { position: relative; z-index: 0; display: grid; align-items: center; padding: 26px 34px 14px 86px; }
+  .hs-map .shot-night { fill: color-mix(in srgb,var(--on-stadium) 9%,var(--stadium)); }
+  .hs-map::before, .hs-map::after { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--brand); clip-path: polygon(70px 0,79px 0,9px 100%,0 100%); }
+  .hs-map::after { background: color-mix(in srgb,var(--on-stadium) 9%,var(--stadium)); clip-path: polygon(79px 0,100% 0,100% 100%,9px 100%); } }
+
+.hs-three { display: grid; gap: 16px; }
+.hs-three .card { display: grid; align-content: start; gap: 18px; margin: 0; padding: 22px; } .hs-three .card > h3 { margin: 0; font: 800 20px/1.2 var(--heading); letter-spacing: -.02em; } .hs-three .card > p { margin: -14px 0 0; color: var(--mut); }
+.hs-three .hs-score td:not(:last-child), .hs-three .hs-score thead { display: none; } .hs-three header h3 { font-size: 32px; } .hs-three .home-numbers dd { font-size: 48px; }
+@media (min-width: 1000px) { .hs-three { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+.hs-spots { margin: 0; padding: 0; list-style: none; } .hs-spots li { display: flex; align-items: center; justify-content: space-between; min-height: 42px; font-size: 15px; } .hs-spots li + li { border-top: 1px solid var(--line); }
+.hs-spots b { font: 700 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .home-stats > .block-head { flex-wrap: wrap; } }

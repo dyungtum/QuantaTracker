@@ -109,39 +109,3 @@ export function nextGame(records, teamId, playerId, today, visible = () => true)
     .sort((a, b) => (b.status === 'live') - (a.status === 'live') || String(a.when).localeCompare(String(b.when)));
   return coming[0] ? { game: coming[0], opponent: ids.has(coming[0].home) ? coming[0].away : coming[0].home, live: coming[0].status === 'live' } : null;
 }
-
-// The top scorers this season, by points a game, with every game behind each number. `may` says whose numbers this person can see.
-export function topScorers(records, { visible = () => true, may = () => true, count = 5 } = {}) {
-  const entries = new Map();
-  let year = 0;
-  for (const game of Object.values(records.games)) {
-    if (!['live', 'final'].includes(game.status) || !records.teams[game.home] || !records.teams[game.away] || !visible(game)) continue;
-    const season = seasonOf(game.when);
-    if (season < year) continue;
-    const own = new Map();
-    for (const event of scoringEvents(game)) {
-      if (!event.playerId || !(event.type === 'shot' || isStat(event.type)) || !may(game[event.side])) continue;
-      const key = JSON.stringify([game[event.side], event.playerId]);
-      own.set(key, (own.get(key) || 0) + (event.type === 'shot' && event.made ? event.value : 0));
-    }
-    if (!own.size) continue;
-    if (season > year) { year = season; entries.clear(); }
-    for (const [key, points] of own) {
-      const line = entries.get(key) || { points: 0, games: 0 };
-      entries.set(key, { points: line.points + points, games: line.games + 1 });
-    }
-  }
-  // Nobody's season average beats their best tournament, so once the next one down is lower than the last place, we are done.
-  // One game isn't an average, so players with two or more come first. Early on, when few have that, one game counts.
-  const order = [...entries].map(([key, { points, games }]) => [key, points / games]).sort((a, b) => b[1] - a[1]), out = [], once = [], used = new Set();
-  const place = (list, row) => { list.push(row); list.sort((a, b) => b.average - a.average); };
-  for (const [key, best] of order.slice(0, 40)) {
-    if (out.length >= count && out[count - 1].average >= best) break;
-    if (used.has(key)) continue;
-    const [team, id] = JSON.parse(key), games = playerGames(records, team, id, visible).filter(row => seasonOf(row.game.when) === year);
-    for (const row of games) used.add(JSON.stringify([row.team, row.events[0].playerId]));
-    place(games.length > 1 ? out : once, { team, id, games, average: perGame(games, 'points') });
-  }
-  if (out.length < Math.min(3, count)) for (const row of once) place(out, row);
-  return out.slice(0, count);
-}

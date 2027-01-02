@@ -21,9 +21,9 @@ import { buildImport, newsIn, planFromExposure, withoutNames } from './imports.j
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
 import { playerPage } from './player-page.js';
-import { homeStats } from './home-stats.js';
-import { playerGames, seasonOf as playerSeason, topScorers } from './player-season.js';
-import { changeScore, checkScoreMatchup, hideNames, isNumberOnly, numberAndName, periodLabel, rosterFor, scoringState, statNames } from './scoring.js';
+import { homeStats, looks } from './home-stats.js';
+import { playerGames, seasonOf as playerSeason } from './player-season.js';
+import { changeScore, checkScoreMatchup, hideNames, isNumberOnly, numberAndName, periodLabel, rosterFor, scoringEvents, scoringState, statNames } from './scoring.js';
 
 import { quickPlay } from './quick-play.js';
 const { createGameDay, searchText, matchupTeamLabels }=gameDayModule;
@@ -2549,8 +2549,9 @@ const A={
     // A season high or one of the last five leads to that game's shots.
     $('.player-shooting-block')?.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
   },
-  homePlayer:({id,b})=>{ctx.homePlayer={id,team:b};redrawStats()},
-  homeShots:({id})=>{ctx.homeShots=id;redrawStats()},
+  homePlayer:({id})=>{ctx.homePlayer=id;if(account?.children?.includes(id))ctx.homeSide='';render()},
+  homeSide:({id})=>{ctx.homeSide=id;ctx.homePlayer='';render()},
+  homeLook:({id})=>{statsLook=id;render()},
   playerShots:({id})=>{person={...person,view:id};render();saveCurrentView()},
   goHome:()=>A.tab({id:places()[0][0]}),
   tab:d=>{
@@ -4939,6 +4940,8 @@ const followsTeam=id=>following().some(item=>item.team===id);
 // without approval, so followers see "Alex E." Every other team shows jersey numbers. Directors and staff see every name.
 hideNames(id=>{
   const team=S.teams[id];
+  // Demo players are made up, so a visitor can read their names.
+  if(!account&&!hosted&&S.tours[team?.tour]?.sample)return false;
   if(!team?.tour||role()!=='player'||mineT(team)||(team.roster||[]).some(player=>(account?.children||[]).includes(player.playerId)))return false;
   return followsTeam(id)?'short':true;
 });
@@ -5048,28 +5051,27 @@ const childTeams=id=>[...new Set(arr('tours').filter(T=>tournamentVisible(T)&&!T
 // Their teams or players, then their games, then what else is on in the same tournaments.
 // Two short lists side by side, or one by itself as cards.
 const pairUp=(one,two)=>one&&two?`<div class="home-pair">${one}${two}</div>`:one+two;
-// Choosing another player leaves the rest of the page, and the place in the list, alone.
-function redrawStats(){
-  const list=$('.home-stats ul'),[x,y]=[list?.scrollLeft||0,list?.scrollTop||0];
-  render();
-  $('.home-stats ul')?.scrollTo(x,y);
-}
-// Stats on Home. A parent sees their own players, a coach their own team and everyone else this season's top scorers.
-// A visitor only ever sees the made-up players of a demo tournament.
+// Stats on Home: the latest game with recorded plays, and one player in it. A parent lands on their own player, and a coach
+// on their own team. A visitor only ever sees the made-up players of a demo tournament.
+const lookAsked=new URLSearchParams(location.search).get('stats');
+let statsLook=looks[lookAsked]?lookAsked:'';
 function statsBlock(teams){
   if(leagueSpace())return '';
-  const guest=!account&&!hosted,mayGame=game=>countsForPlayers(game)&&(guest?Boolean(S.tours[game.tour].sample)&&tournamentVisible(S.tours[game.tour]):true),children=account?.children||[];
-  let rows;
-  if(children.length){
-    rows=children.map(id=>{
-      const team=arr('teams').filter(item=>item.tour&&seesPlayer(item.id)&&rosterFor(item).some(player=>player.id===id)).sort((a,b)=>String(S.tours[b.tour]?.start).localeCompare(String(S.tours[a.tour]?.start)))[0];
-      const games=team?playerGames(S,team.id,id,mayGame):[],year=games.length&&playerSeason(games.at(-1).game.when);
-      return {team:team?.id,id,games:games.filter(row=>playerSeason(row.game.when)===year)};
-    }).filter(row=>row.games.length);
-  }else rows=topScorers(S,{visible:mayGame,may:id=>(!teams||teams.has(id))&&(guest||seesPlayer(id))});
-  if(!rows.length)return '';
-  const title=children.length?rows.length>1?'Your players':'Your player':teams?'Your top scorers':guest?'Stats for every player':'Top scorers';
-  return block(`${title} <small>This season</small>`,homeStats({rows,picked:ctx.homePlayer,view:ctx.homeShots,teams:S.teams,esc,canOpen:seesPlayer}),'','home-stats-block');
+  const guest=!account&&!hosted,every=account?.children||[],kids=every.includes(ctx.homePlayer)?[ctx.homePlayer]:every;
+  const look=statsLook||(!account?'tour':every.length?'player':'game');
+  const sees=id=>guest?Boolean(S.tours[S.teams[id]?.tour]?.sample):seesPlayer(id);
+  const kidOn=id=>kids.find(kid=>rosterFor(S.teams[id]).some(player=>player.id===kid));
+  const has=(game,id)=>scoringEvents(game).some(event=>game[event.side]===id&&event.playerId&&event.type==='shot'&&(!kidOn(id)||event.playerId===kidOn(id)));
+  const own=id=>kids.length?Boolean(kidOn(id)):!teams||teams.has(id);
+  const side=game=>['home','away'].filter(key=>own(game[key])&&has(game,game[key])).sort((a,b)=>(b==='home'?game.hs:game.as)-(a==='home'?game.hs:game.as))[0];
+  const game=eventGames().filter(item=>countsForPlayers(item)&&tournamentVisible(S.tours[item.tour])&&(item.status==='final'||item.status==='live'&&teams)&&sees(item.home)&&side(item)).at(-1);
+  if(!game)return '';
+  const shown=ctx.homeSide||side(game),picked=ctx.homePlayer||kidOn(game[shown]);
+  const season=(team,id)=>{const games=playerGames(S,team,id,item=>countsForPlayers(item)&&(!guest||tournamentVisible(S.tours[item.tour])&&S.tours[item.tour].sample)),year=playerSeason(games.at(-1)?.game.when);return games.filter(row=>playerSeason(row.game.when)===year)};
+  const title={game:guest?'Every game. Every player.':'Latest box score',player:guest?'Your player’s season':'This season',tour:guest?'What you get':'Stats'}[look];
+  const people=every.length?every.map(id=>({id,name:arr('teams').filter(team=>team.tour&&seesPlayer(team.id)).flatMap(rosterFor).find(player=>player.id===id)?.name})).filter(({name})=>name):null;
+  const flip=lookAsked?`<div class="seg" role="group" aria-label="Layout">${Object.entries(looks).map(([id,label])=>`<button type="button" data-act="homeLook" data-id="${id}" aria-pressed="${id===look}">${label}</button>`).join('')}</div>`:'';
+  return block(title,homeStats({look,people,game,side:shown,picked,teams:S.teams,esc,season,when:when=>nearDay(when.slice(0,10))||fmtDate(when.slice(0,10)),canOpen:item=>gameDay.canOpen(item),seesPlayer}),flip,'home-stats');
 }
 function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments}){
   const own=mySeasonGames(),seasonNext=own.filter(game=>!done(game)),scored=own.filter(game=>done(game)&&game.hs!=null);
