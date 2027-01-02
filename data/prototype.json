@@ -1454,7 +1454,8 @@
               "spot": {"x": 63.1, "y": 29.2},
               "source": "camera",
               "version": 0
-            }
+            },
+            {"id": "live-shot-26-rebound", "type": "rebound", "side": "away", "playerId": "demo-athlete-drew", "playerName": "Drew Grant", "jersey": "11", "period": 2, "at": "@today+0T12:35", "actor": "demo-scorekeeper", "version": 0}
           ],
           "audit": []
         }

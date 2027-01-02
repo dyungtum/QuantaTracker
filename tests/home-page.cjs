@@ -29,14 +29,18 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     const stats = page.locator('.home-stats'), play = hero.locator('[data-hl=feed] li').first(), points = hero.locator('.hl-panels dd').first();
     assert.equal(await stats.count(), 0, 'a visitor gets the story, not a stats page');
     if (width >= 1024) assert.ok(await hero.evaluate(node => node.getBoundingClientRect().bottom) <= height, 'the whole story is above the fold');
-    await page.waitForFunction(() => document.querySelector('.hl-panels dd em')?.textContent === '+3');
-    assert.match(await play.innerText(), /Jordan Vale makes a 3[\s\S]*16–12/);
-    assert.match(await points.innerText(), /^8/);
-    await page.waitForFunction(() => /Riley Hayes/.test(document.querySelector('[data-hl=feed] li').textContent));
-    assert.equal(await hero.locator('[data-hl=away]').innerText(), '15', 'the score follows the play');
+    await page.waitForFunction(() => document.querySelector('.hl-panels dd em')?.textContent === '+2');
+    assert.match(await play.innerText(), /Cameron Reed makes a 2[\s\S]*10–9/);
+    assert.match(await points.innerText(), /^2/);
+    // A miss is two plays: the shot, then whoever gets the ball.
+    await page.waitForFunction(() => /Riley Hayes misses a 3/.test(document.querySelector('[data-hl=feed] li').textContent));
+    await page.waitForFunction(() => /Cameron Reed gets the rebound/.test(document.querySelector('[data-hl=feed] li').textContent));
+    await page.waitForFunction(() => /Cameron Reed[\s\S]*Rebounds1\+1/.test(document.querySelector('[data-hl=player]').textContent));
+    await page.waitForFunction(() => /Alex Ellis makes a 3/.test(document.querySelector('[data-hl=feed] li').textContent));
+    assert.equal(await hero.locator('[data-hl=home]').innerText(), '13', 'the score follows the play');
     await hero.getByRole('button', { name: 'Pause the demo' }).click();
     await page.waitForTimeout(3600);
-    assert.match(await play.innerText(), /Riley Hayes/, 'Pause holds it');
+    assert.match(await play.innerText(), /Alex Ellis/, 'Pause holds it');
     await hero.getByRole('button', { name: 'Play the demo' }).waitFor();
     await fits('the stats');
 

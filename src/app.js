@@ -4954,7 +4954,7 @@ function followPrompt(tour=''){
   const events=arr('tours').filter(T=>tournamentVisible(T)&&T.status!=='complete'&&!eventEnded(T)&&(!tour||T.id===tour));
   const teams=events.flatMap(T=>tTeams(T.id)).sort((a,b)=>a.name.localeCompare(b.name)),shown=teams.slice(0,teams.length>12?11:12);
   if(!teams.length)return '';
-  return `<section class="follow-prompt" aria-labelledby="follow-title"><div><h2 id="follow-title">Follow a team</h2><p>Their games come first.</p></div>
+  return `<section class="follow-prompt" aria-labelledby="follow-title"><div><h2 id="follow-title">Follow your team</h2><p>Their games come first.</p></div>
     <ul>${shown.map(team=>`<li><button type="button" data-act="followPick" data-id="${esc(team.id)}" aria-label="Follow ${esc(team.name)}">${crest(team.id,team.name)}<span>${esc(team.name)}</span></button></li>`).join('')}
     ${teams.length>shown.length?`<li><button type="button" data-act="followFind" data-id="${esc(tour)}"><i>${icon('people')}</i><span>All teams</span></button></li>`:''}</ul></section>`;
 }

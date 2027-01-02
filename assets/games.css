@@ -1291,9 +1291,9 @@ main:has(> .event-home > .home-hero:first-child) { padding-top: 0; }
   .hl-bug { top: 16px; left: auto; right: calc((100vw - var(--from) - 50px)/2 - max(0px,(100vw - 1248px)/2)); translate: 50% 0; }
   .hl-panels { grid-template-columns: 1.15fr 1fr 1fr; gap: 14px; padding-top: 16px; }
 }
-.home-live .arena { background: none; } .hl-cam text { fill: white; font: 600 17px/1 var(--sans); text-anchor: middle; }
+.home-live .arena { background: none; } .hl-cam text { fill: white; font: 600 17px/1 var(--sans); text-anchor: start; paint-order: stroke; stroke: var(--stadium); stroke-width: 5px; stroke-linejoin: round; }
 .hl-bug small span { white-space: nowrap; }
-@media (max-width: 560px) { .hl-cam text, .hl-bug .club { display: none; } .hl-bug b { font-size: 14px; } .hl-cam circle:not(.hl-pulse) { r: 22px; } .hl-panels ol { height: 96px; } }
+@media (max-width: 560px) { .hl-bug .club { display: none; } .hl-cam text { font-size: 34px; transform: translateY(-14px); } .hl-bug b { font-size: 14px; } .hl-cam circle:not(.hl-pulse) { r: 22px; } .hl-panels ol { height: 96px; } }
 .home-live .home-hero-actions { flex-wrap: nowrap; } .home-live .home-hero-actions button { white-space: nowrap; }
 @media (max-width: 899px) { .home-live { background: var(--stadium); } }
 @media (min-width: 680px) and (max-width: 899px) { .hl-panels { grid-template-columns: 1fr 1fr; } .hl-panels > :first-child { grid-column: 1 / -1; } .home-live .home-hero-actions button { flex: none; padding-inline: 24px; } }
