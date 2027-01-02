@@ -47,6 +47,8 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
       assert.equal(await page.locator('#join-form [name=number]').inputValue(), '7');
       await page.locator('#join-form button').click();
       await page.locator('#main .rows').getByText(player).waitFor();
+      // Saving redraws the page twice within a few hundredths of a second. Nobody types that fast.
+      await page.waitForTimeout(300);
     }
     await page.locator('#join-form [name=player]').fill('remy vance');
     await page.locator('#join-form button').click();
@@ -67,7 +69,7 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
     await sheet.locator('[name=playerId]').selectOption('new');
     await sheet.locator('#f .pri').click();
     await closed();
-    assert.match(await page.locator('.coach-roster').innerText(), /Nico Ellis/);
+    await page.locator('.coach-roster').getByText('Nico Ellis').first().waitFor();
     await review('Sage Holt');
     await sheet.locator('[data-decline]').click();
     await closed();

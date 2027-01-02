@@ -5,7 +5,8 @@ import { youthCourt as c } from './gamecast.js';
 
 const n = value => value.toFixed(2);
 const middle = c.width / 2, join = c.rim + Math.sqrt(c.arc ** 2 - c.corner ** 2);
-const rimRange = 5, midEdge = 40, topEdge = 32;
+// A corner three is taken within 14 feet of the baseline.
+const cornerDepth = 14.2, rimRange = 5, midEdge = 40, topEdge = 32;
 const at = shot => halfPoint(shot.spot, 'home', shot.court || c, c, shot.basket);
 const degrees = ([x, y]) => Math.atan2(y - middle, x - c.rim) * 180 / Math.PI;
 export const fieldShots = shots => shots.filter(shot => shot.spot && shot.value > 1);
@@ -18,7 +19,7 @@ export const areas = {
 // The scorebook decides whether a shot was a 2 or a 3. Its spot only decides which area of those.
 export function areaOf(shot) {
   const point = at(shot), angle = degrees(point), side = point[1] < middle ? 'Right' : 'Left';
-  if (shot.value === 3) return point[0] < join && Math.abs(point[1] - middle) > c.corner - 1.2 ? 'corner' + side : Math.abs(angle) < topEdge ? 'top' : 'wing' + side;
+  if (shot.value === 3) return point[0] < cornerDepth && Math.abs(point[1] - middle) > c.corner - 1.2 ? 'corner' + side : Math.abs(angle) < topEdge ? 'top' : 'wing' + side;
   return Math.hypot(point[0] - c.rim, point[1] - middle) < rimRange ? 'rim' : Math.abs(angle) < midEdge ? 'mid' : 'mid' + side;
 }
 export function byArea(shots) {
@@ -62,20 +63,20 @@ export function heatMap(shots, team) {
 
 // The zone picture is drawn like a transit map, not to scale: the corners and the rim are wider than on a real floor, so
 // every number has room. Which area a shot belongs to always comes from the real distances above.
-const cut = 6.8, bowl = 7.2, floorEnd = 42;
+const line = 23.75, cut = 6.8, bowl = 7.2, floorEnd = 42;
 const flip = x => c.width - x;
 const polar = (radius, degree) => { const r = degree * Math.PI / 180; return [middle - radius * Math.sin(r), c.rim + radius * Math.cos(r)]; };
-const bend = [cut, c.rim + Math.sqrt(c.arc ** 2 - (middle - cut) ** 2)];
+const bend = [cut, c.rim + Math.sqrt(line ** 2 - (middle - cut) ** 2)];
 const zones = (() => {
-  const near = polar(bowl, midEdge), far = polar(c.arc, midEdge), split = polar(c.arc, topEdge);
+  const near = polar(bowl, midEdge), far = polar(line, midEdge), split = polar(line, topEdge);
   const bowlTop = middle - Math.sqrt(bowl ** 2 - c.rim ** 2), end = middle - (floorEnd - c.rim) * Math.tan(topEdge * Math.PI / 180);
   // One side is drawn, and the other is its mirror. `turn` keeps each curve bending the right way.
   const side = (m, turn) => {
     const at = ([x, y]) => `${n(m(x))} ${n(y)}`;
     return {
       corner: `M${at([0, 0])}L${at([cut, 0])}L${at(bend)}L${at([0, bend[1]])}Z`,
-      wing: `M${at([0, bend[1]])}L${at(bend)}A${c.arc} ${c.arc} 0 0 ${turn} ${at(split)}L${at([end, floorEnd])}L${at([0, floorEnd])}Z`,
-      mid: `M${at([cut, 0])}L${at([bowlTop, 0])}A${bowl} ${bowl} 0 0 ${turn} ${at(near)}L${at(far)}A${c.arc} ${c.arc} 0 0 ${1 - turn} ${at(bend)}Z`,
+      wing: `M${at([0, bend[1]])}L${at(bend)}A${line} ${line} 0 0 ${turn} ${at(split)}L${at([end, floorEnd])}L${at([0, floorEnd])}Z`,
+      mid: `M${at([cut, 0])}L${at([bowlTop, 0])}A${bowl} ${bowl} 0 0 ${turn} ${at(near)}L${at(far)}A${line} ${line} 0 0 ${1 - turn} ${at(bend)}Z`,
     };
   };
   const left = side(x => x, 0), right = side(flip, 1), pair = ([x, y]) => `${n(x)} ${n(y)}`, mirror = ([x, y]) => pair([flip(x), y]);
@@ -83,8 +84,8 @@ const zones = (() => {
     cornerLeft: [left.corner, cut / 2, 9.6], cornerRight: [right.corner, flip(cut / 2), 9.6],
     wingLeft: [left.wing, 4.9, 25.4], wingRight: [right.wing, flip(4.9), 25.4],
     midLeft: [left.mid, 12.4, 12.6], midRight: [right.mid, flip(12.4), 12.6],
-    top: [`M${pair(split)}A${c.arc} ${c.arc} 0 0 0 ${mirror(split)}L${n(flip(end))} ${floorEnd}L${n(end)} ${floorEnd}Z`, middle, 35],
-    mid: [`M${pair(near)}A${bowl} ${bowl} 0 0 0 ${mirror(near)}L${mirror(far)}A${c.arc} ${c.arc} 0 0 1 ${pair(far)}Z`, middle, 20.6],
+    top: [`M${pair(split)}A${line} ${line} 0 0 0 ${mirror(split)}L${n(flip(end))} ${floorEnd}L${n(end)} ${floorEnd}Z`, middle, 35],
+    mid: [`M${pair(near)}A${bowl} ${bowl} 0 0 0 ${mirror(near)}L${mirror(far)}A${line} ${line} 0 0 1 ${pair(far)}Z`, middle, 20.6],
     rim: [`M${n(bowlTop)} 0A${bowl} ${bowl} 0 1 0 ${n(flip(bowlTop))} 0Z`, middle, 6.9],
   };
 })();

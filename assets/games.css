@@ -573,8 +573,7 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 }
 
 /* ---------- Buying a ticket, and the ticket itself: the event's picture on top, torn off at the dashes ---------- */
-.event-band { --cover: none; position: relative; overflow-x: clip; color: white; background: linear-gradient(0deg, rgba(8,14,28,.82), transparent 62%), linear-gradient(90deg, rgba(8,14,28,.82), rgba(8,14,28,.2)), var(--cover) center / cover no-repeat, var(--stadium); }
-.event-band.rim { --cover: url(rim.webp); } .event-band.ball { --cover: url(ball.webp); }
+.event-band { position: relative; overflow-x: clip; color: white; background: linear-gradient(0deg, rgba(8,14,28,.82), transparent 62%), linear-gradient(90deg, rgba(8,14,28,.82), rgba(8,14,28,.2)), url(court.svg) right center / auto 130% no-repeat, var(--stadium); }
 .event-band::before, .event-band::after { content: ''; position: absolute; z-index: 1; bottom: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--card); }
 .event-band::before { left: -10px; } .event-band::after { right: -10px; }
 .sheet .checkout-heading.event-band { margin: -20px -20px 0; padding: 74px 24px 20px; border: 0; border-bottom: 2px dashed var(--card); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; }
@@ -631,17 +630,13 @@ main:has(> .event-home > .stage:first-child, > .gd-page > .gd-game > .stage:firs
 /* ---------- Event posters ---------- */
 .posters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .poster { overflow: hidden; border-radius: 16px; background: var(--stadium); box-shadow: var(--lift); }
-.poster.rim { --photo: url(rim.webp); }
-.poster.ball { --photo: url(ball.webp); }
 .poster > button {
-  display: grid; align-content: end; gap: 6px; width: 100%; min-height: 190px; padding: 20px 22px; border: 0; color: white; text-align: left; cursor: pointer; font: 500 15px/1.3 var(--sans);
-  background: linear-gradient(transparent 10%, rgba(8,14,28,.88) 86%), linear-gradient(90deg, rgba(8,14,28,.72), transparent 74%), var(--photo, none) center / cover no-repeat;
+  position: relative; display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 100%; min-height: 176px; height: 100%; padding: 22px 46% 22px 24px; border: 0;
+  background: none; color: white; text-align: left; cursor: pointer;
 }
-.poster > button > * { max-width: 84%; }
 .poster small { font-size: 14px; font-weight: 600; }
 .poster b { font: 800 25px/1.18 var(--heading); text-wrap: balance; letter-spacing: -.03em; }
 .poster span { color: #dbe3f1; }
-.poster:not(.rim, .ball) > button { background-image: linear-gradient(transparent, rgba(8,14,28,.8)), url(court.svg); background-size: auto, 130%; background-position: center; }
 
 @media (prefers-reduced-motion: no-preference) {
   .live-dot, .tile-live::before { animation: live-dot 1.8s ease-in-out infinite; }
@@ -1027,7 +1022,7 @@ main:has(> .import-page > .import-stage) { padding-top: 0; }
 .nameless .tile-team + .tile-team b { max-width: 110px; }
 
 .import-stage.import-band { gap: 26px; padding-bottom: 0; }
-.import-stage.import-band::before { background: linear-gradient(90deg,var(--stadium) 20%,color-mix(in srgb,var(--stadium) 25%,transparent)), url(ball.webp) center/cover var(--stadium); }
+.import-stage.import-band::before { background: linear-gradient(90deg,var(--stadium) 20%,color-mix(in srgb,var(--stadium) 25%,transparent)), url(court.svg) right center/auto 150% no-repeat var(--stadium); }
 .import-stage.import-band .import-back { margin-bottom: 18px; }
 .import-stage.import-band h1 { max-width: 20ch; font-size: clamp(34px,5vw,60px); }
 .import-stage.import-band .import-stage-lead { margin-top: 10px; }
@@ -1153,4 +1148,214 @@ li.spot-ghost { padding: 8px 12px; } li.spot-ghost .btn { display: none; } li.sp
 @media (max-width: 480px) {
   .event-next .tile-main { grid-template-columns: minmax(0,1fr) 92px; column-gap: 12px; padding-inline: 14px; }
   .event-next .tile-when { min-width: 0; padding-left: 12px; }
+}
+
+/* ---------- The top of Home: the words on the left, a real court on the right, cut at the slant like Quick play ---------- */
+main:has(> .event-home > .home-hero:first-child) { padding-top: 0; }
+.home-hero { --focus: white; --mut: #c9d4e6; position: relative; overflow: hidden; width: 100vw; margin-inline: calc(50% - 50vw); background: radial-gradient(70% 120% at 74% 30%,color-mix(in srgb,var(--on-stadium) 16%,var(--stadium)),var(--stadium) 72%); color: white; }
+.home-hero-in { position: relative; display: grid; max-width: 1248px; margin: auto; }
+.home-court { overflow: hidden; height: clamp(200px,44vw,340px); }
+.home-court { background: radial-gradient(64% 70% at 54% 34%,color-mix(in srgb,var(--on-stadium) 26%,var(--stadium)),transparent); }
+.home-court .arena { display: block; overflow: visible; width: 100%; height: 100%; }
+.home-court .ar-room, .home-court rect[fill*="-light"] { display: none; }
+.home-hero-text { position: relative; display: grid; gap: 22px; margin-top: -54px; padding: 46px max(4vw,14px) 26px; background: linear-gradient(transparent,var(--stadium) 46px); }
+.home-hero h2 { margin: 0; color: white; font: 800 clamp(36px,4.8vw,64px)/1 var(--heading); letter-spacing: -.035em; }
+.home-hero .home-hero-state { display: flex; align-items: center; gap: 11px; font: 600 16px/1.3 var(--sans); letter-spacing: 0; }
+.home-hero-state span { color: var(--mut); }
+.home-hero p { margin: 14px 0 0; color: #dbe3f1; font-size: clamp(15px,1.3vw,18px); line-height: 1.5; text-wrap: pretty; }
+.home-hero p b { display: block; color: white; font-size: 20px; }
+.home-hero-teams { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+.home-hero-teams .tile-team { grid-template-columns: 52px minmax(0,1fr) auto; gap: 16px; }
+.home-hero-teams .tile-team .club { width: 52px; height: 52px; }
+.home-hero-teams .tile-team b { font: 800 clamp(21px,2.1vw,29px)/1.1 var(--heading); letter-spacing: -.025em; }
+.home-hero-teams .tile-team strong { font-size: clamp(50px,5vw,72px); line-height: .9; }
+.home-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.home-hero-actions button { flex: 1 1 auto; min-height: 54px; padding-inline: 14px; border-radius: 16px; font-size: 16px; }
+.home-hero-actions .pri { border-color: transparent; background: var(--go); color: var(--on-go); font-weight: 700; }
+.home-hero-actions .btn { border-color: #ffffff52; background: rgba(10,19,35,.55); color: white; font-weight: 650; }
+.home-hero-chip { padding: 0 max(4vw,14px) 26px; }
+.home-hero-chip > b { display: table; margin-bottom: 8px; padding: 5px 12px; border-radius: 10px; background: var(--stadium); font-size: 14px; }
+@media (max-width: 899px) { .home-hero-chip > b { padding-left: 0; } }
+.home-hero-chip .tile { box-shadow: 0 18px 44px rgba(4,9,20,.5); }
+@media (hover: hover) { .home-hero-actions .pri:hover:not(:disabled) { background: var(--brand-hover); } .home-hero-actions .btn:hover { background: #ffffff24; } }
+@media (min-width: 900px) {
+  .home-hero { --from: 41vw; --slant: 84px; }
+  .home-hero-in { min-height: clamp(400px,33vw,500px); align-items: center; }
+  .home-court { position: absolute; inset: 0 calc(50% - 50vw) 0 auto; width: calc(100vw - var(--from)); height: 100%; padding-left: 50px; clip-path: polygon(var(--slant) 0,100% 0,100% 100%,0 100%); }
+  .pitch .home-court .arena { translate: 0 -40px; }
+  .home-hero-in::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw) 0 auto; width: calc(100vw - var(--from) + 22px); background: var(--brand); clip-path: polygon(var(--slant) 0,calc(var(--slant) + 9px) 0,9px 100%,0 100%); }
+  .home-hero-text { z-index: 1; gap: 28px; max-width: calc(var(--from) - max(0px,(100vw - 1248px)/2) + 10px); margin: 0; padding-block: 40px; padding-right: 40px; background: none; }
+  .home-hero-actions button { flex: none; padding-inline: 20px; }
+  .home-hero-chip { position: absolute; z-index: 1; right: max(4vw,14px); bottom: 24px; width: 360px; padding: 0; }
+}
+
+/* ---------- What's next beside what just finished: one card each, a line between games ---------- */
+.home-pair { display: grid; gap: clamp(26px,3vw,40px) 24px; align-items: start; }
+@media (min-width: 900px) { .home-pair { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.home-pair .tiles { display: block; overflow: hidden; border-radius: 20px; background: var(--card); box-shadow: var(--lift); }
+.home-pair .tile { border-radius: 0; background: none; box-shadow: none; }
+.home-pair .tile + .tile { border-top: 1px solid var(--line); }
+@media (hover: hover) { .home-pair .tile:has(> button.tile-main:hover) { transform: none; background: var(--track); box-shadow: none; } }
+
+/* ---------- A tournament's picture: court lines, and the teams in it ---------- */
+.event-art { position: absolute; z-index: -1; inset: 0; overflow: hidden; background: radial-gradient(60% 120% at 82% 10%,color-mix(in srgb,var(--on-stadium) 20%,var(--stadium)),var(--stadium) 74%); }
+.event-art::before { content: ''; position: absolute; inset: 0; background: url(court.svg) right center / auto 150% no-repeat; }
+.event-crests { position: absolute; top: 50%; right: clamp(18px,2.2vw,28px); display: grid; grid-template-columns: repeat(var(--per),auto); gap: 12px 14px; translate: 0 -50%; }
+.event-crests :is(.club, i) { width: 46px; height: 46px; margin: 0; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
+.event-crests i { display: grid; place-items: center; color: white; font: 600 16px/1 var(--sans); }
+.poster, .tcard .event-cover { position: relative; isolation: isolate; }
+.tcard .event-cover { background: none; }
+/* On a tournament card the teams line up along the top. */
+.tcard .event-cover > .event-art { max-width: none; }
+.tcard .event-crests { top: 24px; right: clamp(20px,2.2vw,28px); left: clamp(20px,2.2vw,28px); display: flex; gap: clamp(6px,.8vw,12px); translate: none; }
+.tcard .event-crests :is(.club, i) { flex: 0 1 44px; width: 44px; min-width: 0; height: auto; aspect-ratio: 1; }
+@media (max-width: 680px) { .tcard .event-cover { min-height: 232px; } .poster > button { padding-right: 44%; } .poster b { font-size: 21px; } .poster .event-crests { gap: 8px; } .poster .event-crests :is(.club, i) { width: 28px; height: 28px; } }
+
+/* ---------- Stats on Home ---------- */
+.home-stats header:not(.block-head) { display: grid; grid-template-columns: 60px minmax(0,1fr); align-items: center; gap: 16px; }
+.home-stats header .club { width: 60px; height: 60px; margin: 0; }
+.home-stats header h3 { margin: 0; font: 700 clamp(32px,3.2vw,44px)/1 var(--display); text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+.home-stats header p { margin: 5px 0 0; color: var(--mut); font-size: 15px; }
+.home-numbers { display: flex; justify-content: space-between; gap: 18px; margin: 0; }
+.home-numbers dt { color: var(--mut); font-size: 14px; }
+.home-numbers dd { margin: 3px 0 0; font: 700 clamp(44px,4.6vw,60px)/1 var(--display); font-variant-numeric: tabular-nums; }
+.home-numbers > :first-child dd { color: var(--brand); }
+.home-stats .btn { justify-self: start; }
+.hs-score, .hs-box { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+:is(.hs-score,.hs-box) :is(td,thead th) { padding: 9px 5px; text-align: right; } :is(.hs-score,.hs-box) th:first-child { padding-left: 0; text-align: left; }
+:is(.hs-score,.hs-box) thead th { color: var(--mut); font-size: 13px; font-weight: 600; }
+.hs-score tbody th span { vertical-align: middle; font-weight: 600; } .hs-score .club { width: 32px; height: 32px; margin: 0 10px 0 0; vertical-align: middle; }
+.hs-score td { color: var(--mut); } .hs-score td b { color: var(--ink); font: 700 32px/1 var(--display); } .hs-score .lost :is(th,b) { color: var(--mut); }
+:is(.hs-score,.hs-box) tbody th { color: var(--ink); font-size: 15px; } .hs-box tbody tr { border-top: 1px solid var(--line); } .hs-box td b { font: 700 22px/1 var(--display); } .hs-box th:first-child { padding-left: 10px; } .hs-box td:last-child, .hs-box thead th:last-child { padding-right: 12px; }
+.hs-box button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: 600 15px/1.2 var(--sans); text-align: left; cursor: pointer; }
+.hs-box button small { min-width: 20px; color: var(--mut); font: 700 17px/1 var(--display); text-align: right; }
+.hs-box tbody :is(th,td) { padding-block: 0; }
+.hs-box .on { background: var(--action); color: var(--on-action); } .hs-box .on :is(th,small) { color: inherit; } .hs-box .on :first-child { border-radius: 10px 0 0 10px; } .hs-box .on td:last-child { border-radius: 0 10px 10px 0; }
+@media (hover: hover) { .hs-box tbody tr:not(.on):hover { background: var(--track); } }
+@media (max-width: 480px) { .hs-box .wide { display: none; } }
+.hs-live { display: inline-flex; align-items: center; gap: 8px; color: var(--hot); font-weight: 650; }
+.hs-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; color: var(--mut); }
+
+.hs-game { display: grid; gap: 30px; padding: clamp(16px,2.2vw,28px); }
+.hs-left, .hs-right { display: grid; align-content: start; gap: 18px; min-width: 0; }
+.hs-right { gap: 24px; }
+.hs-left .seg { display: flex; width: 100%; max-width: none; } .hs-left .seg button { flex: 1 1 0; min-height: 44px; }
+.hs-shots { display: grid; gap: 24px; align-items: center; }
+@media (min-width: 560px) { .hs-shots { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); } }
+@media (min-width: 980px) { .hs-game { grid-template-columns: minmax(0,1fr) minmax(0,1.12fr); gap: 0; } .hs-left { padding-right: 28px; } .hs-right { padding-left: 28px; border-left: 1px solid var(--line); } }
+
+.hs-player { --mut: #c9d4e6; --line: rgba(255,255,255,.16); --track: rgba(255,255,255,.16); --focus: white; display: grid; overflow: hidden; border-radius: 22px; background: var(--stadium); color: white; }
+.hs-who { display: grid; align-content: center; gap: 26px; min-width: 0; padding: clamp(20px,3vw,38px); }
+.hs-player .btn { border-color: #ffffff52; background: none; color: white; }
+.hs-map { min-width: 0; padding: 0 clamp(20px,3vw,38px) 20px; } .hs-map .shot-court { border-radius: 0; background: none; }
+.hs-form { display: flex; align-items: end; justify-content: space-between; gap: 16px; color: var(--mut); font-size: 14px; }
+.hs-form ul { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; } .hs-form li { display: grid; justify-items: center; align-content: end; gap: 4px; }
+.hs-form b { color: white; font: 700 19px/1 var(--display); } .hs-form i { width: 26px; height: calc(36px * var(--h)); border-radius: 4px 4px 1px 1px; background: rgba(255,255,255,.36); } .hs-form li:last-child i { background: var(--brand); } .hs-form small { font-size: 13px; }
+.hs-mates { display: flex; gap: 6px; overflow-x: auto; padding: 12px clamp(14px,2.4vw,30px); border-top: 1px solid var(--line); }
+.hs-mates button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: none; color: var(--mut); font: 600 15px/1 var(--sans); cursor: pointer; } .hs-mates [aria-pressed=true] { background: white; color: var(--stadium); }
+@media (min-width: 900px) { .hs-player { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); } .hs-mates { grid-column: 1 / -1; }
+  .hs-map { position: relative; z-index: 0; display: grid; align-items: center; padding: 26px 34px 14px 86px; }
+  .hs-map .shot-night { fill: color-mix(in srgb,var(--on-stadium) 9%,var(--stadium)); }
+  .hs-map::before, .hs-map::after { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--brand); clip-path: polygon(70px 0,79px 0,9px 100%,0 100%); }
+  .hs-map::after { background: color-mix(in srgb,var(--on-stadium) 9%,var(--stadium)); clip-path: polygon(79px 0,100% 0,100% 100%,9px 100%); } }
+
+/* ---------- A visitor's Home: one demo game, and everything each shot changes ---------- */
+.home-live { --line: rgba(255,255,255,.15); }
+.home-live .home-hero-text { padding-bottom: 22px; }
+.home-live h3 { margin: 0; font: 800 18px/1.2 var(--heading); letter-spacing: -.02em; }
+.hl-bug { position: absolute; z-index: 1; top: 10px; left: 50%; display: grid; grid-template-columns: 1fr auto 1fr; translate: -50% 0; overflow: hidden; width: min(94vw,500px); border-radius: 12px; background: var(--stadium); box-shadow: 0 12px 30px rgba(4,9,20,.45); }
+.hl-bug > span { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; } .hl-bug .away { flex-direction: row-reverse; text-align: right; }
+.hl-bug .home { background: color-mix(in oklab,var(--home) 84%,var(--stadium)); } .hl-bug .away { background: color-mix(in oklab,var(--away) 84%,var(--stadium)); }
+.hl-bug .club { flex: none; width: 28px; height: 28px; margin: 0; } .hl-bug b { flex: 1; min-width: 0; font: 700 15px/1 var(--display); text-transform: uppercase; }
+.hl-bug strong { min-width: 1.1em; font: 700 30px/1 var(--display); font-variant-numeric: tabular-nums; text-align: center; }
+.hl-bug small { display: grid; grid-template-columns: auto auto; align-content: center; align-items: center; justify-content: center; column-gap: 6px; padding: 0 12px; font: 700 16px/1.1 var(--display); } .hl-bug em { grid-column: 1 / -1; color: #c9d4e6; font: 600 13px/1.1 var(--sans); }
+.hl-size { transform: scale(var(--hl,1.4)); } .hl-cam rect { fill: white; } .hl-cam .hl-lens { fill: var(--brand); } .hl-cam .hl-arm { fill: none; stroke: color-mix(in srgb,var(--on-stadium) 62%,var(--stadium)); stroke-width: 2.5; stroke-linejoin: round; }
+.hl-cam text { fill: #dbe3f1; font: 600 13px/1 var(--sans); } .hl-cam.left text { text-anchor: end; transform: translate(-48px,-2px); } .hl-cam.right text { text-anchor: start; transform: translate(48px,-2px); }
+.hl-lead { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; } .hl-lead.above { display: none; }
+.hl-cam .hl-pulse { fill: var(--brand); opacity: 0; transform-box: fill-box; transform-origin: center; }
+.hl-panels { position: relative; display: grid; gap: 12px; max-width: 1248px; margin: auto; padding: 0 max(4vw,14px) 26px; }
+.hl-panels > section { min-width: 0; padding: 16px 18px; border: 1.5px solid var(--line); border-radius: 18px; background: color-mix(in srgb,var(--on-stadium) 7%,var(--stadium)); }
+.home-hero .hl-panels > section > p { display: flex; justify-content: space-between; margin: 3px 0 0; color: var(--mut); font-size: 14px; line-height: 1.35; }
+.hl-panels :is(ol,ul) { margin: 10px 0 0; padding: 0; list-style: none; }
+.hl-shirt { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--home); color: white; font: 700 17px/1 var(--display); } .hl-shirt.away { background: var(--away); }
+.hl-panels ol { overflow: hidden; height: 144px; } .hl-panels ol li { display: grid; grid-template-columns: 32px minmax(0,1fr) auto; align-items: center; gap: 11px; height: 48px; font-size: 15px; line-height: 1.25; }
+.hl-panels ol li:nth-child(2) { opacity: .72; } .hl-panels ol li:nth-child(3) { opacity: .5; } .hl-panels ol b { font-weight: 650; } .hl-panels ol small { display: block; color: var(--mut); font-size: 13px; } .hl-panels ol strong { font: 700 21px/1 var(--display); font-variant-numeric: tabular-nums; }
+.home-hero .hl-name { display: flex; align-items: center; gap: 11px; margin: 12px 0 0; color: white; } .hl-name b { font: 700 26px/1 var(--display); text-transform: uppercase; }
+.hl-panels dl { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px; margin: 10px 0 0; } .hl-panels dt { color: var(--mut); font-size: 13px; }
+.hl-panels dd { position: relative; margin: 0; font: 700 46px/1 var(--display); font-variant-numeric: tabular-nums; } .hl-panels dl div:first-child dd { color: var(--brand); }
+.hl-panels dd em { margin-left: 8px; color: white; font: 700 20px/1 var(--display); vertical-align: 14px; }
+.home-hero .hl-shots { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--mut); font-size: 13px; } .hl-shots span { margin-right: 4px; } .hl-shots i { width: 13px; height: 13px; border: 2.5px solid #ffffff80; border-radius: 50%; } .hl-shots .made { border-color: var(--brand); background: var(--brand); }
+.hl-panels ul li { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 6px 10px; height: 48px; align-content: center; } .hl-panels ul b { font: 700 24px/1 var(--display); font-variant-numeric: tabular-nums; } .hl-panels ul b:last-of-type { text-align: right; } .hl-panels ul span { color: var(--mut); font-size: 14px; }
+.hl-panels ul i { grid-column: 1 / -1; height: 7px; border-radius: 7px; background: linear-gradient(90deg,var(--home) calc(100% * var(--a) - 2px),transparent 0 calc(100% * var(--a) + 2px),var(--away) 0); }
+.hl-pause { position: absolute; z-index: 2; top: 10px; right: max(4vw,14px); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: rgba(10,19,35,.6); color: white; cursor: pointer; } .hl-pause svg { width: 18px; height: 18px; }
+@media (max-width: 899px) { .home-live .home-court { height: clamp(250px,52vw,420px); padding-top: 52px; } .hl-pause { top: 66px; } }
+@media (min-width: 900px) {
+  .home-live .home-hero-in { min-height: clamp(360px,27vw,410px); } .home-live .home-court { padding: 54px 78px 0 108px; } .home-live .home-hero-text { padding-block: 24px; gap: 22px; }
+  .hl-bug { top: 16px; left: auto; right: calc((100vw - var(--from) - 50px)/2 - max(0px,(100vw - 1248px)/2)); translate: 50% 0; }
+  .hl-panels { grid-template-columns: 1.15fr 1fr 1fr; gap: 14px; padding-top: 16px; }
+}
+.home-court .arena { background: none; }
+.hl-bug small span { white-space: nowrap; }
+@media (max-width: 560px) { .hl-bug .club { display: none; } .hl-bug b { font-size: 14px; } .hl-panels ol { height: 96px; } }
+.home-live .home-hero-actions { flex-wrap: nowrap; } .home-live .home-hero-actions button { white-space: nowrap; }
+@media (max-width: 899px) { .home-live { background: var(--stadium); } .home-live .home-court { padding-inline: 78px; } }
+/* A narrow picture has no room beside the hoops, so the names stand over them, where the seats would be. */
+@media (max-width: 679px), (min-width: 900px) and (max-width: 1219px) { .home-live .ar-seats { display: none; } .hl-lead.beside { display: none; } .hl-lead.above { display: inline; } .hl-cam.left text { text-anchor: start; transform: translate(-32px,-40px); } .hl-cam.right text { text-anchor: end; transform: translate(32px,-40px); } }
+@media (min-width: 900px) and (max-width: 1219px) { .home-live .home-court { padding-inline: 76px 20px; } }
+@media (min-width: 900px) and (max-width: 1279px) { .hl-bug { right: calc(max(4vw,14px) + 56px); translate: 0 0; width: 380px; } .hl-bug .club { display: none; } }
+@media (max-width: 679px) { .home-live .home-court { padding-inline: 8px; } .hl-pause { top: 276px; } }
+@media (min-width: 680px) and (max-width: 899px) { .hl-panels { grid-template-columns: 1fr 1fr; } .hl-panels > :first-child { grid-column: 1 / -1; } .home-live .home-hero-actions button { flex: none; padding-inline: 24px; } }
+@media (min-width: 900px) { .home-live .home-hero-actions button { padding-inline: 16px; } }
+
+/* ---------- A visitor's Home: what a game and a season add up to ---------- */
+.home-season { min-width: 0; }
+.home-season > header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 28px; margin: 10px 0 20px; }
+.home-season h2 { margin: 0; font: 800 clamp(27px,2.7vw,37px)/1.1 var(--heading); letter-spacing: -.03em; } .home-season h2 span { display: inline-block; }
+.home-season > header p { margin: 8px 0 0; color: var(--mut); font-size: 16px; }
+.home-season > header .seg button { min-height: 44px; padding-inline: 18px; }
+.home-season h3 { margin: 0; font: 800 18px/1.2 var(--heading); letter-spacing: -.02em; }
+.hz-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
+.hz-grid .card { min-width: 0; margin: 0; padding: 20px; }
+.hz-name { display: flex; align-items: center; gap: 13px; } .hz-name .club { flex: none; width: 48px; height: 48px; margin: 0; }
+.hz-name p { display: grid; gap: 3px; min-width: 0; margin: 0; } .hz-name b { font: 700 clamp(26px,2.3vw,32px)/1 var(--display); text-transform: uppercase; } .hz-name small { color: var(--mut); font-size: 14px; }
+.home-season dl { display: flex; gap: 14px; margin: 0; } .home-season dl > div { flex: 1 1 0; } .home-season dt { color: var(--mut); font-size: 14px; }
+.home-season dd { margin: 3px 0 0; font: 700 clamp(44px,4vw,56px)/1 var(--display); font-variant-numeric: tabular-nums; }
+.home-season dd { white-space: nowrap; } .home-season .hz-numbers { justify-content: space-between; } .home-season .hz-numbers > div { flex: none; } .hz-numbers > :first-child dd { color: var(--brand); }
+.home-season .hz-small dd { font-size: 32px; }
+.hz-bars { display: grid; gap: 15px; margin: 0; padding: 0; list-style: none; } .hz-bars li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 5px 12px; font-size: 15px; }
+.hz-bars b { font: 700 26px/1 var(--display); font-variant-numeric: tabular-nums; }
+.hz-bars li > i { grid-column: 1 / -1; height: 8px; overflow: hidden; border-radius: 9px; background: var(--track); } .hz-bars li > i > i { display: block; width: calc(100% * var(--w)); height: 100%; border-radius: inherit; background: var(--brand); transition: width .65s var(--ease); }
+
+.hz-player { --mut: #c9d4e6; --track: rgba(255,255,255,.16); display: grid; min-width: 0; overflow: hidden; border-radius: 20px; background: var(--stadium); color: white; }
+.hz-who { display: grid; align-content: space-between; gap: 20px; min-width: 0; padding: 22px 24px 24px; }
+.hz-map { --panel: color-mix(in srgb,var(--on-stadium) 9%,var(--stadium)); position: relative; z-index: 0; min-width: 0; padding: 22px 24px 18px; background: var(--panel); }
+.hz-map h3 { margin-bottom: 12px; } .hz-map .shot-court { border-radius: 0; background: none; } .hz-map .shot-night { fill: var(--panel); }
+.hz-team { display: grid; align-content: space-between; gap: 18px; }
+
+.hz-tiles { position: relative; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; min-width: 0; }
+.hz-tiles > section { display: grid; grid-template-rows: auto 1fr; gap: 14px; }
+.hz-box { width: 100%; border-collapse: collapse; font-size: 15px; } .hz-box thead th { padding: 0 0 6px; color: var(--mut); font-size: 13px; font-weight: 600; text-align: right; }
+.hz-box tbody th { color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; } .hz-box tbody :is(th,td) { height: 44px; padding: 0; border-top: 1px solid var(--line); } .hz-box td { width: 38px; font: 600 20px/1 var(--display); font-variant-numeric: tabular-nums; text-align: right; }
+.hz-box .on :is(th,td) { color: var(--brand); } .hz-box tbody td:nth-child(2) { font-weight: 700; }
+.hz-trend { display: flex; align-items: end; justify-content: space-around; gap: 10px; min-height: 190px; margin: 0; padding: 0; list-style: none; }
+.hz-trend li { display: grid; flex: 0 1 46px; justify-items: center; gap: 7px; } .hz-trend b { font: 700 24px/1 var(--display); } .hz-trend i { width: 100%; height: calc(118px * var(--h)); border-radius: 8px 8px 3px 3px; background: var(--track); transition: background .3s; } .hz-trend .on i { background: var(--brand); } .hz-trend .club { width: 30px; height: 30px; margin: 0; }
+.hz-tiles .shot-zones { align-self: center; height: auto; } .hz-tiles .shot-zones .small { display: none; } .hz-tiles .shot-zone text { translate: 0 1.2px; }
+.hz-live { overflow: hidden; } .hz-grid .hz-live { padding-bottom: 0; } .hz-live header p { margin: 3px 0 0; color: var(--mut); font-size: 14px; }
+.hz-phone { --mut: #c9d4e6; align-self: end; width: min(100%,250px); margin: auto auto 0; padding: 12px 12px 4px; border: 5px solid color-mix(in srgb,var(--on-stadium) 22%,var(--stadium)); border-bottom: 0; border-radius: 26px 26px 0 0; background: var(--stadium); color: white; }
+.hz-phone > p { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; } .hz-phone > p .club { width: 26px; height: 26px; margin: 0; } .hz-phone > p b { font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; } .hz-phone > p small { display: flex; align-items: center; gap: 5px; font: 700 15px/1 var(--display); }
+.hz-phone ol { margin: 8px 0 0; padding: 0; list-style: none; } .hz-phone li { display: grid; grid-template-columns: 26px minmax(0,1fr); align-items: center; gap: 9px; min-height: 45px; border-top: 1px solid rgba(255,255,255,.14); font-size: 13px; line-height: 1.25; } .hz-phone li span { color: var(--mut); } .hz-phone li b { display: block; color: white; font-weight: 650; }
+.hz-phone li i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--home); font: 700 14px/1 var(--display); } .hz-phone li .away { background: var(--away); }
+@media (max-width: 599px) {
+  .home-season > header .seg { display: flex; width: 100%; } .home-season > header .seg button { flex: 1 1 0; }
+  .hz-tiles { display: flex; gap: 12px; margin-inline: calc(-1 * max(4vw,14px)); padding: 2px max(4vw,14px) 14px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: max(4vw,14px); overscroll-behavior-x: contain; }
+  .hz-tiles > section { flex: 0 0 min(78vw,300px); scroll-snap-align: start; }
+}
+@media (min-width: 680px) { .hz-player { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); } }
+@media (min-width: 680px) and (max-width: 1019px) { .hz-team { grid-template-columns: 1fr 1fr; gap: 20px 34px; } .hz-team h3 { grid-column: 1 / -1; } .hz-team .hz-bars { grid-row: 2 / span 3; grid-column: 2; align-content: center; } }
+@media (min-width: 1020px) {
+  .hz-grid { grid-template-columns: minmax(0,2.35fr) minmax(0,1fr); } .hz-tiles { grid-column: 1 / -1; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .hz-player { grid-template-columns: minmax(0,1fr) minmax(0,1.42fr); } .hz-who { padding: 24px 14px 26px 28px; } .home-season .hz-numbers dd { font-size: 52px; }
+  .hz-map { display: grid; grid-template-rows: auto 1fr; align-items: center; padding: 24px 24px 16px 84px; background: none; }
+  .hz-map::before, .hz-map::after { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--brand); clip-path: polygon(64px 0,72px 0,8px 100%,0 100%); }
+  .hz-map::after { background: var(--panel); clip-path: polygon(72px 0,100% 0,100% 100%,8px 100%); }
 }

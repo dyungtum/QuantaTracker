@@ -128,13 +128,13 @@ There are four patterns. Don't add a fifth.
 | More menu | `moreMenu()` in `src/menu.js` | Actions people need less often. It drops down on a computer and slides up from the bottom on a phone. |
 
 - Every role gets the same places in the same order: Home, Games, Tournaments (or Leagues), Quick play. A league adds My team or People before Quick play. Never more than five, and never a More button in the bar.
-- **Home** answers "what matters now?" The stage shows the live or next game with the one main button. Below it: the teams someone follows (or a row of crests to pick from), three games under Up next, three under Latest scores, and the tournaments as posters. Coaches, parents and anyone with their own account see only what's theirs, in this order: a live game of theirs, their teams or players, their upcoming games, their latest scores, then other games in the tournaments they're in. Games they have no part in never show. A coach can have several teams and a parent several players, so nothing here assumes one.
+- **Home** answers "what matters now?" It opens like Quick play (`.home-hero`, `leadGame()` in `src/app.js`): words on the left, a real court on the right, cut at the slant with the orange bar. A visitor sees what QuantaTracker does before scrolling (`src/home-live.js`): a demo game plays itself, and each shot goes camera, court, play-by-play, player, both teams, in that order. A miss gets a second line for the rebound, and that player's numbers take the card. The three panels under the court say it in one picture each. They are not copies of the stats pages. Each hoop has a QuantaTracker camera, named, on the back of the backboard, facing half court, with a short line from its name. Its label never covers the court. A track with a gap shows as a plain mark here, never as a broken line. Anyone signed in reads their live or next game, with the one main button. The court shows that game's real shots, and the newest one the cameras tracked flies once. Without shots the floor is empty, never made up. Below it: the teams someone follows (or a row of crests to pick from), three games under Up next beside three under Latest scores, and the tournaments as posters. People who sign in see their stats after the games. Two short lists side by side are one card each with a line between games (`.home-pair`). Coaches, parents and anyone with their own account see only what's theirs, in this order: a live or next game of theirs, their teams or players, their upcoming games, their latest scores, then other games in the tournaments they're in. Games they have no part in never show. A coach can have several teams and a parent several players, so nothing here assumes one.
 - **On a phone the top bar carries the page's name** (`nameBar()` in `src/app.js`), so the page doesn't spend a line on it. The bottom bar is light and the current place has a filled orange icon.
 - **A page inside a place keeps that place lit.** A game sits inside Games, so Games stays underlined and the page has a "‹ Games" link at the top. Tapping a place always opens its list, not the last thing you had open there.
 - **Setup and records live in the account menu:** My teams, Staff, Settings and Player history. They are pages people need now and then, so they don't take a place in the bar.
 - **Games are listed by day.** The day is the heading (Tomorrow, then the date), so a card only says the time and the court.
 - Two views of the same list are a `.seg` beside the page title, such as Schedule and Results, or Schedule and Standings.
-- An event introduces itself with artwork, dates and sign-up buttons on its first tab and Event info. On the other tabs the header shrinks to the name (`.tour-heading.compact`).
+- An event introduces itself with court lines, dates and sign-up buttons on its first tab and Event info. On the other tabs the header shrinks to the name (`.tour-heading.compact`).
 - On a phone or tablet, live scoring is its own tab. Stats never stack under the scoring panel.
 - Section tabs stay tabs on a phone. They scroll sideways, the current one is always in view, and a fade marks the side that has more.
 - `moreMenu(items, options)` takes a list such as `{act: 'gdShare', icon: 'share', label: 'Share game'}`. Write each item as a short verb phrase. Put a destructive one last, after `'-'`, with `danger: true`. Name the menu for screen readers: `{name: 'More actions for Court 1'}`.
@@ -188,7 +188,7 @@ Smooth and quiet. Motion shows where something came from or what changed. It nev
 - A game being dragged follows the pointer. Letting go, or Escape, ends it.
 - An added schedule drops the ball through the hoop (one second, `src/import-page.js`). It is the only motion people wait for, because it says the file worked.
 - Keep everything else between 120 and 380 milliseconds, and use `--ease`. Move things 12px at most, except a sheet that comes from the edge of the screen.
-- A live update never replays an entrance. Nothing loops, except the LIVE dot and a picture that is waiting for the unit.
+- A live update never replays an entrance. Nothing loops, except the LIVE dot, a picture that is waiting for the unit, and the demo game on a visitor's Home. That one has a Pause button, waits while it's out of view, and stands still with "reduce motion" on.
 - Hover styles go inside `@media(hover:hover)`. On a touch screen they would stick to the last thing tapped.
 - A game being dragged rocks gently, a little over one degree each way, until it's dropped. Nothing else on the schedule moves on its own.
 - With "reduce motion" on, everything appears at once. Check `calm()` before any scripted motion.
@@ -204,11 +204,13 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **Leaders** (`leaders()` in `src/tournament-stats.js`) are one number on the team's color with the crest on the dark end. They only count finished games, and they say so when teams are tied.
 - **One team's page** opens with its band: crest, name, record, then a dark strip of its averages. A number nobody recorded is left out, not shown as a dash.
 - **One player's page** (`src/player-page.js`) opens the same way, with the jersey number on the dark end. Under the averages stand the last five games and the next one. A place on the team is only named for the top three, never for last. One list of games runs the page: All games, then latest first, each with its points as a number and a bar. It stands beside the chart, and on a phone it is a strip to swipe. The shots open as a heat map, because dozens of dots at once can't be read, and the chosen view stays when the game changes. Heat map, Zones and Shots share one frame with the basket at the top. Zones is not to scale, so every number has room. The full table waits under All stats. A player's name opens this page everywhere (`playerLink()`).
+- **Stats on Home** (`src/home-stats.js`) show one real game and one player in it, because people come for their team and their kid. A parent sees their player's season on a dark card cut at the slant, with only their own players to choose from. Coaches and organizers see the latest box score, and the row they pick opens beside it. Nobody sees a player they couldn't open on a box score. With no recorded stats the section isn't there. Players in demo tournaments are made up, so a visitor reads their names.
+- **Under the demo game** (`src/home-season.js`) a visitor sees what the stats add up to: one demo player and their team, with a switch between One game and Whole season that changes every number, the heat map and the zones. Each panel is a short title and one picture of something the app really has. Numbers run to their new value once, and never on a redraw. Only demo players are ever shown, and nothing shows once someone signs in.
 - **Beside the score chart** a game page shows the score by quarter and a short Team stats card that leads to the full tab.
 - **The footer** (`siteFoot()` in `src/app.js`) is for computers only: the mark, the same places as the bar, and the line that says teams and games are samples. It sits at the bottom of short pages.
 - **League cards** show the name, the sport and size, the crests of its teams and its stage.
 - **Ticketing is off** (`ticketing` in `src/tickets.js`). Don't mention tickets, admission or the door anywhere until it's back.
-- **A ticket** (`.event-band`) starts with the event's photo and tears off at a dashed line. Checkout and the ticket in the wallet share it.
+- **A ticket** (`.event-band`) starts with the event's name on court lines and tears off at a dashed line. Checkout and the ticket in the wallet share it.
 - **Registering a team** shows its crest and color while the name is typed (`.crest-preview`). A coach with saved teams picks one first and everything fills in. Its roster is one line (`.roster-summary`) with an Edit roster button.
 - **My teams** (`V.squads` in `src/app.js`) holds a coach's rosters: the team band, the players in jersey order, and the tournaments that use them. A roster is typed once and changed in one place. Every tournament that isn't over follows it.
 - **A team's schedule** (`V.season` in `src/app.js`, read by `src/season.js`) puts games the coach typed in or uploaded beside the ones in QuantaTracker tournaments, on the same game card. Upcoming games are grouped by month, then Results. A game at a gym without cameras never shows empty stats or a "no stats" label: it shows who, when and where, and later the score. When a tournament brings in the same game, the tournament's card takes over.
@@ -222,11 +224,11 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 - **The account menu** drops down from its button on a computer, and comes up from the bottom on a phone.
 - A list under the heading Final doesn't say "Final" on every card. The time takes that place.
 - A table that would hold only dashes isn't shown. Before a team has recorded plays, its Players card is the roster.
-- **Posters** (`posterRow()`) show a tournament by its photo, dates and name.
+- **Posters** (`posterRow()`) show a tournament by its teams, dates and name. Its picture is drawn (`eventArt()`): court lines on Stadium and the crests of the teams in it, up to eight. Every tournament gets one, imported ones too. Never use a stock photo for a tournament.
 - **Fact cards** (`.fact`) answer one question each on Event info: When, Where, Teams, Format. The Teams card ends with a crest for each team, which opens that team.
 - The schedule key only shows in the Courts layout, where color is the only label.
 - Tables stack into rows on phones (the `table.stack` pattern).
-- Dark bands (event headers, Quick play's first screen) use Stadium with a photo or the court. Text on them is white.
+- Dark bands (event headers, Quick play's first screen) use Stadium with the court. Text on them is white.
 - All of these live in `assets/games.css`.
 
 ## Forms, dialogs and messages
@@ -247,7 +249,7 @@ A page is made of blocks (`block(title, body, more)` in `src/app.js`). The headi
 
 ## Scoreboard
 
-The stage (`src/stage.js`) is the signature piece. Home, a league's home and every game page open with it, edge to edge.
+The stage (`src/stage.js`) is the signature piece. A league's home and every game page open with it, edge to edge. The live score on the visitor's Home is the same scoreboard as a card.
 - Two solid fields, home on the left and away on the right, cut at the slant of the scoreboard. The dark gap between them holds the period, Final or the start time. The slant is the site's own shape: live cards, team bands and the champion's card use it too.
 - Crest, name and score stand in one line on a computer. A phone stacks them, and both teams share the same rows. A name shrinks to fit its longest word and never breaks inside one.
 - Text never crosses a slant.
@@ -274,9 +276,9 @@ Setting up something physical gets the whole screen, not a pop-up form. Use `gui
 
 ## The court
 
-- `arena()` in `src/arena.js` draws the court from the stands: `full` for a game between two teams, `half` for one basket. Use it to show what just happened. Use the flat court in `src/gamecast.js` for a chart of many shots.
+- `arena()` in `src/arena.js` draws the court from the stands: `full` for a game between two teams, `half` for one basket. Use it to show what just happened. Use the flat court in `src/gamecast.js` for a chart of many shots. Every drawn court uses high school lines, where the 3-point line touches the top of the free throw circle, unless a camera measured the real one.
 - Show one play at a time. Choosing a row in the play list puts that play on the court, and the buttons for it sit under the court, not in every row.
-- Draw a ball's path only from tracked samples. A shot without a track gets a mark and no path.
+- Draw a ball's path only from tracked samples. A shot without a track gets a mark and no path. The path is one thin smooth curve, soft at the shooter and solid at the ball. A flight takes 0.65 to 1 second on screen by its distance (`flightTime()`), not real time.
 - The one exception is the likely flight from a shooter to the first tracked sample. It is drawn with dots, never a line, and the words next to it say it is estimated.
 - When someone shoots alone their shots are orange. Blue and red stay for two teams.
 - Quick play shows your own last session on its first screen. Demo sessions are marked Demo and never count as your last time or your best.

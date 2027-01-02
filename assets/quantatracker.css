@@ -278,10 +278,6 @@ main:has(> .fan-view) { padding-top: 0; }
   display: flex; flex-direction: column; justify-content: flex-end; color: white; min-height: clamp(210px,20vw,270px);
   padding: 22px clamp(20px,2.2vw,28px); background: var(--stadium); gap: 8px;
 }
-.tcard .event-cover:is(.rim,.ball) {
-  background: linear-gradient(transparent 20%, rgba(8,14,28,.86) 92%), linear-gradient(90deg, rgba(8,14,28,.74), transparent 72%),
-    var(--photo) center / cover no-repeat var(--stadium);
-}
 .tcard .event-cover h2 {
   font: 800 clamp(26px,2.5vw,36px)/1.08 var(--heading);
   letter-spacing: -.035em; color: white; margin: 0; text-wrap: balance;
@@ -681,15 +677,9 @@ main:has(> .fan-view) { padding-top: 0; }
 }
 
 /* Staff and director event navigation */
-.tour-heading:not(.event-hub) .event-title {
+.tour-heading .event-title {
   color: #fff; padding-bottom: 20px;
   background: linear-gradient(97deg,#101d33 30%,#111e36a8),url(court.svg) right 8% center / auto 154% no-repeat,#1b3356;
-}
-.tour-heading:is(.rim,.ball):not(.event-hub, .compact) .event-title {
-  background: linear-gradient(90deg,var(--stadium) 34%,transparent 78%),linear-gradient(transparent 30%,rgba(8,14,28,.7)),var(--cover) right center / 74% auto no-repeat,var(--stadium);
-}
-@media(max-width: 680px) {
-  .tour-heading:is(.rim,.ball):not(.event-hub, .compact) .event-title { background: linear-gradient(90deg,var(--stadium) 30%,rgba(8,14,28,.8) 66%,rgba(8,14,28,.5)),var(--cover) right -10vw center / auto 118% no-repeat,var(--stadium); }
 }
 /* On a wide screen the tournament's menu shares the title's line. */
 @media(min-width: 681px) {
@@ -770,9 +760,6 @@ main:has(> .fan-view) { padding-top: 0; }
 }
 .shared-builder .agenda-event { font-size: 13px; margin-bottom: 4px; }
 .director-actions .btn { display: inline-flex; justify-content: center; gap: 7px; align-items: center; }
-.event-cover:not(.rim,.ball) {
-  background: linear-gradient(105deg, #101c32 40%, #101c3230), url('court.svg') right center / auto 112% no-repeat, #172d4b;
-}
 .sheet.wide.tour-setup-sheet { width: min(900px,100%); }
 .sheet.wide.shared-builder { width: min(960px,100%); }
 .sheet.wide.shared-builder:has(#shared-preview) { width: min(660px,100%); }

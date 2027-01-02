@@ -639,8 +639,6 @@ main:has(.tour-index) > .gd-heading { margin-bottom: 0; }
 .tour-index { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,460px), 1fr)); gap: 20px; }
 .tour-index .tcard { display: grid; grid-template-rows: auto 1fr; padding: 0; overflow: hidden; margin: 0; border-radius: 20px; }
 @media(min-width: 760px) { .tour-index > .tcard:only-child { grid-template: auto / 47% minmax(0,1fr); } }
-.event-cover.rim { --photo: url(rim.webp); }
-.event-cover.ball { --photo: url(ball.webp); }
 @media(max-width:780px) {
   .tour-index .tcard { grid-template-columns: minmax(0,1fr); }
 }

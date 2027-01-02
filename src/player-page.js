@@ -13,6 +13,22 @@ const count = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;
 const place = ({ place: at, tied }) => `${tied ? 'Tied for ' : ''}${['1st', '2nd', '3rd'][at - 1]}${tied ? '' : ' on team'}`;
 const views = { heat: 'Heat map', zones: 'Zones', shots: 'Shots' };
 
+// The shots of some games on one basket, as a heat map, zones or single shots. The player's page and Home share it.
+export function shotPicture({ rows, team, chosen, esc, action, plain = false, replay = () => false }) {
+  // Teams trade ends and sides, so every shot goes on the same basket.
+  const shots = rows.flatMap(row => row.events.filter(event => event.type === 'shot').map(event => ({ ...event, side: 'home', basket: event.basket || (event.spot?.x > 47 ? 'right' : 'left'), from: row.game })).map(onChart));
+  const placed = shots.filter(shot => shot.spot), missing = shots.length - placed.length, field = fieldShots(shots).length;
+  if (!placed.length) return '';
+  const view = !field ? 'shots' : views[chosen] ? chosen : 'heat';
+  const key = { heat: '<span class="shot-scale"><span>Fewer shots</span><i aria-hidden="true"></i><span>More shots</span></span>', zones: '<span class="shot-scale"><span>0%</span><i aria-hidden="true"></i><span>100% made</span></span>', shots: legend }[view];
+  const chart = view === 'heat' ? heatMap(shots, team) : view === 'zones' ? zoneMap(shots) : court({ shots: placed, teams: { home: team, away: '' }, side: 'home',
+    action: shot => replay(shot.from) ? `data-act="gdShotReplay" data-id="${esc(shot.id)}" data-b="${esc(shot.from.id)}"` : 'aria-disabled="true"' });
+  const few = view === 'zones' && Object.values(byArea(shots)).some(line => line.attempts < enough) ? `Gray: under ${enough} shots` : '';
+  return `<div class="player-court ${view}${placed.length > 25 ? ' many' : ''}">${field && !plain ? `<div class="seg" role="group" aria-label="Shot chart view">${Object.entries(views).map(([id, label]) =>
+      `<button type="button" data-act="${action}" data-id="${id}" aria-pressed="${id === view}">${label}</button>`).join('')}</div>` : ''}<div class="shot-court">${chart}</div>
+    <div class="gc-under">${few || missing ? `<span class="gd-feet">${few || `${missing} without a location`}</span>` : ''}${key}</div></div>`;
+}
+
 export function playerPage({ records, esc, infoTip, day, when, today, visible, canOpen, canReplay }) {
   const teamName = id => records.teams[id]?.name || 'TBD';
   const result = row => `${row.outcome === 'live' ? 'Live' : row.outcome} ${row.own}–${row.against}`;
@@ -71,18 +87,8 @@ export function playerPage({ records, esc, infoTip, day, when, today, visible, c
   // The season's shots, or one game's, in the view the person chose last.
   function shooting(data, chosen) {
     const { team, games, picked } = data, rows = picked ? [picked] : games, total = totalOf(rows);
-    // Teams trade ends and sides, so every shot goes on the same basket.
-    const shots = rows.flatMap(row => row.events.filter(event => event.type === 'shot').map(event => ({ ...event, side: 'home', basket: event.basket || (event.spot?.x > 47 ? 'right' : 'left'), from: row.game })).map(onChart));
-    const placed = shots.filter(shot => shot.spot), missing = shots.length - placed.length, field = fieldShots(shots).length;
-    const view = !field ? 'shots' : views[chosen] ? chosen : 'heat';
     const lines = [['2-pointers', total.byValue[2]], ['3-pointers', total.byValue[3]], ['Free throws', total.byValue[1]]].filter(([, line]) => line.attempts);
-    const key = { heat: '<span class="shot-scale"><span>Fewer shots</span><i aria-hidden="true"></i><span>More shots</span></span>', zones: '<span class="shot-scale"><span>0%</span><i aria-hidden="true"></i><span>100% made</span></span>', shots: legend }[view];
-    const chart = !placed.length ? '' : view === 'heat' ? heatMap(shots, team.name) : view === 'zones' ? zoneMap(shots) : court({ shots: placed, teams: { home: team.name, away: '' }, side: 'home',
-      action: shot => canReplay(shot.from) ? `data-act="gdShotReplay" data-id="${esc(shot.id)}" data-b="${esc(shot.from.id)}"` : 'aria-disabled="true"' });
-    const few = view === 'zones' && Object.values(byArea(shots)).some(line => line.attempts < enough) ? `Gray: under ${enough} shots` : '';
-    const picture = chart ? `<div class="player-court ${view}${placed.length > 25 ? ' many' : ''}">${field ? `<div class="seg" role="group" aria-label="Shot chart view">${Object.entries(views).map(([id, label]) =>
-        `<button type="button" data-act="playerShots" data-id="${id}" aria-pressed="${id === view}">${label}</button>`).join('')}</div>` : ''}<div class="shot-court">${chart}</div>
-      <div class="gc-under">${few || missing ? `<span class="gd-feet">${few || `${missing} without a location`}</span>` : ''}${key}</div></div>` : '';
+    const picture = shotPicture({ rows, team: team.name, chosen, esc, action: 'playerShots', replay: canReplay });
     return `<section class="block player-shooting-block"><header class="block-head"><h2>Game by game</h2></header>
       <div class="card">${gameList(data)}<div class="shot-side"><div class="player-line">${Object.keys(names).map(name => `<span><b>${total[name]}</b> ${total[name] === 1 ? name.slice(0, -1) : name}</span>`).join('')}
           <small>${picked ? `${esc(result(picked))} · ${esc(day(picked.game.when))}` : `Total in ${count(games.length, 'game')}`}</small>${picked && canOpen(picked.game) ? `<button class="btn sm" type="button" data-act="gdOpen" data-id="${esc(picked.game.id)}">Open game${icon('right')}</button>` : ''}</div>

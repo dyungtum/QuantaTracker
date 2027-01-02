@@ -6,10 +6,11 @@ import {fileURLToPath} from 'node:url';
 import {replayTrack} from '../src/replay-track.js';
 
 const file=fileURLToPath(new URL('../data/prototype.json',import.meta.url));
-const court={length:94,width:50,rim:5.25,ft:19,lane:12,arc:22.15,corner:21,height:10,diameter:.77};
-// Only one basket is monitored, so only shots at that end carry a track.
-const misses={'live-shot-5':'back','live-shot-10':'front','live-shot-16':'left','live-shot-26':'right'};
-const blocked='live-shot-14',cutoff='live-shot-7';
+const court={length:94,width:50,rim:5.25,ft:19,lane:12,arc:19.75,corner:19.75,height:10,diameter:.77};
+// Both baskets have a camera. A shot at the left one is worked out as if it were at the right, then turned around.
+const misses={'live-shot-5':'back','live-shot-10':'front','live-shot-16':'left','live-shot-26':'right','live-shot-4':'front','live-shot-13':'right','live-shot-23':'left'};
+// One track with a hole in it and one that stops early, to show how a replay handles both. Home never plays this early in the game.
+const blocked='live-shot-3',cutoff='live-shot-7';
 const g=32.17,step=1000/30;
 let seed=20;
 const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
@@ -40,12 +41,22 @@ export function track(shot){
   return out;
 }
 
+const turned=([x,y,z])=>[round(94-x,3),round(50-y,3),z];
+export function trackAt(shot){
+  if(shot.spot.x>=47)return track(shot);
+  const out=track({...shot,spot:{x:94-shot.spot.x,y:50-shot.spot.y}});
+  out.trace=out.trace.map(([ms,...p])=>[ms,...turned(p)]);
+  if(out.contact)out.contact.ball=turned(out.contact.ball);
+  return {...out,basket:'left'};
+}
+
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   // Edit in place, one line per field, so the rest of the sample keeps its layout.
   let text=readFileSync(file,'utf8').replace(/^ *"(?:trace|court|basket|sector|contact)": .*\n(?=(?:.*\n){0,24}? *"version")/gm,'');
-  for(const shot of JSON.parse(text).collections.games['demo-pool-second'].scoring.events){
-    if(shot.type!=='shot'||shot.spot.x<47)continue;
-    const extra=track(shot),made=replayTrack({...shot,...extra});
+  // The right basket goes first, so its tracks stay the way they were.
+  const shots=JSON.parse(text).collections.games['demo-pool-second'].scoring.events.filter(shot=>shot.type==='shot');
+  for(const shot of [...shots.filter(shot=>shot.spot.x>=47),...shots.filter(shot=>shot.spot.x<47)]){
+    const extra=trackAt(shot),made=replayTrack({...shot,...extra});
     if(!made||(made.sector||undefined)!==misses[shot.id])throw Error('Unusable track '+shot.id+' '+made?.sector);
     text=text.replace(new RegExp(`^( *)"id": "${shot.id}",\\n`,'m'),(line,pad)=>line+Object.entries(extra).map(([k,v])=>`${pad}"${k}": ${JSON.stringify(v)},\n`).join(''));
   }

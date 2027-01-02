@@ -1,7 +1,7 @@
 // Quick play: start shooting in one tap, at home or at the gym. No account, league or schedule needed.
 // On a court unit its cameras count the shots and the unit keeps the sessions. Anywhere else a person taps
 // make or miss, the sessions stay in this browser, and a demo camera can show how it feels.
-import {arena,fly,homeCourt,live,tapped,wake} from './arena.js';
+import {arena,flightTime,fly,homeCourt,live,tapped,wake} from './arena.js';
 import {ask,escape,sheet} from './dialog.js';
 import {describe as describeShot,rimMap,shotDistance} from './gamecast.js';
 import {icon} from './identity.js';
@@ -588,7 +588,7 @@ export function quickPlay({hosted=false,unit:hasUnit=false,staff=()=>false,toast
     pending={...shot,id:command.id,side:'home',jersey:''};
     draw();
     // Let the ball land before the count changes, the way it happens on a court.
-    if(!calm())await sleep((shot.trace.at(-1)[0]-shot.trace[0][0])/1.5+120);
+    if(!calm())await sleep(flightTime(shot)+120);
     pending=null;
     if(session?.id===s.id)await attempt(()=>send(command));
     draw();
