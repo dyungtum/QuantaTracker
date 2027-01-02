@@ -69,8 +69,8 @@ function unit(story) {
   const s = scene('full', story.court), { length, width, height, rim } = story.court, back = rim - 1.25;
   return [[back, 'left'], [length - back, 'right']].map(([x, side]) => {
     const [a, b] = s.at([x, width / 2, height + .9]);
-    return `<g class="hl-cam ${side}" transform="translate(${a.toFixed(1)} ${b.toFixed(1)})"><g class="hl-size"><g${side === 'right' ? ' transform="scale(-1 1)"' : ''}>
-      <circle class="hl-pulse" cx="-16" r="9"/><path class="hl-lead beside" d="M-34 0h-9"/><path class="hl-lead above" d="M-22 -11v-9"/><path class="hl-arm" d="M-10 0h10"/>
+    return `<g class="hl-cam ${side}" transform="translate(${a.toFixed(1)} ${b.toFixed(1)})"><g class="hl-size"><g transform="${side === 'right' ? 'scale(-1 1) ' : ''}translate(-8 0)">
+      <circle class="hl-pulse" cx="-16" r="9"/><path class="hl-lead beside" d="M-34 0h-9"/><path class="hl-lead above" d="M-22 -11v-9"/><path class="hl-arm" d="M-10 0h18"/>
       <rect x="-32" y="-7" width="18" height="14" rx="4"/><path class="hl-lens" d="M-14 -3.5l6 -3v13l-6 -3z"/><circle class="hl-lens" cx="-26.5" cy="-1.5" r="2"/></g>
       <text><tspan x="0">QuantaTracker</tspan><tspan x="0" dy="1.15em">camera</tspan></text></g></g>`;
   }).join('');
