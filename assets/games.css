@@ -1210,3 +1210,20 @@ main:has(> .event-home > .home-hero:first-child) { padding-top: 0; }
 .tcard .event-crests { top: 24px; right: clamp(20px,2.2vw,28px); left: clamp(20px,2.2vw,28px); display: flex; gap: clamp(6px,.8vw,12px); translate: none; }
 .tcard .event-crests :is(.club, i) { flex: 0 1 44px; width: 44px; min-width: 0; height: auto; aspect-ratio: 1; }
 @media (max-width: 680px) { .tcard .event-cover { min-height: 232px; } .poster > button { padding-right: 44%; } .poster b { font-size: 21px; } .poster .event-crests { gap: 8px; } .poster .event-crests :is(.club, i) { width: 28px; height: 28px; } }
+
+/* ---------- Stats on Home: a few players, then the numbers and shots of the one that's picked ---------- */
+.home-stats { display: grid; gap: 18px; padding: clamp(16px,2vw,24px); }
+.home-player { display: grid; gap: 24px; min-width: 0; }
+.home-player-line { display: grid; align-content: center; gap: 22px; min-width: 0; }
+.home-player header { display: grid; grid-template-columns: 60px minmax(0,1fr); align-items: center; gap: 16px; }
+.home-player header .club { width: 60px; height: 60px; margin: 0; }
+.home-player h3 { margin: 0; font: 700 clamp(32px,3.2vw,42px)/1 var(--display); text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+.home-player header p { margin: 5px 0 0; color: var(--mut); font-size: 15px; }
+.home-numbers { display: flex; justify-content: space-between; gap: 18px; margin: 0; }
+.home-numbers dt { color: var(--mut); font-size: 14px; }
+.home-numbers dd { margin: 3px 0 0; font: 700 clamp(44px,4.6vw,58px)/1 var(--display); font-variant-numeric: tabular-nums; }
+.home-numbers > :first-child dd { color: var(--brand); }
+.home-player-line > .btn { justify-self: start; }
+@media (min-width: 680px) { .home-player:not(.plain) { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap: 30px; align-items: center; } }
+@media (min-width: 980px) { .home-stats:has(> .shot-games) { grid-template-columns: 286px minmax(0,1fr); gap: 0 26px; } }
+.home-stats .shot-games button > i:not(.points) { font: 700 18px/1 var(--display); }

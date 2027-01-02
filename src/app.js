@@ -21,6 +21,8 @@ import { buildImport, newsIn, planFromExposure, withoutNames } from './imports.j
 import { authenticateDemo, canScore, canSeeTournamentStats, demoAccounts, readDemoSession, writeDemoSession } from './demo-auth.js';
 import * as gameDayModule from './game-day.js';
 import { playerPage } from './player-page.js';
+import { homeStats } from './home-stats.js';
+import { playerGames, seasonOf as playerSeason, topScorers } from './player-season.js';
 import { changeScore, checkScoreMatchup, hideNames, isNumberOnly, numberAndName, periodLabel, rosterFor, scoringState, statNames } from './scoring.js';
 
 import { quickPlay } from './quick-play.js';
@@ -1351,8 +1353,9 @@ V.playerHistory=gameDay.history;
 // A player's numbers are for people who can already see them on this team's box score. Games from other tournaments
 // come along, and only open for people who have access there.
 const seesPlayer=id=>{const team=S.teams[id];return Boolean(team?.tour&&S.tours[team.tour])&&!leagueSpace()&&canSeeTournamentStats(gameDayAccount(),team.tour)};
+const countsForPlayers=game=>Boolean(S.tours[game.tour])&&(ctx.showSample!==false||!S.tours[game.tour].sample)&&gameDay.isBasketball(game);
 const players=playerPage({records:S,esc,infoTip:(...args)=>infoTip(...args),day:when=>fmtDate(when?.slice(0,10)),when:fmtWhen,today,
-  visible:game=>Boolean(S.tours[game.tour])&&(ctx.showSample!==false||!S.tours[game.tour].sample)&&gameDay.isBasketball(game),
+  visible:countsForPlayers,
   canOpen:game=>!S.tours[game.tour].archive&&gameDay.canOpen(game)&&canSeeTournamentStats(gameDayAccount(),game.tour),
   canReplay:game=>canSeeTournamentStats(gameDayAccount(),game.tour)});
 V.player=()=>players.view(person);
@@ -2546,6 +2549,8 @@ const A={
     // A season high or one of the last five leads to that game's shots.
     $('.player-shooting-block')?.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
   },
+  homePlayer:({id,b})=>{ctx.homePlayer={id,team:b};redrawStats()},
+  homeShots:({id})=>{ctx.homeShots=id;redrawStats()},
   playerShots:({id})=>{person={...person,view:id};render();saveCurrentView()},
   goHome:()=>A.tab({id:places()[0][0]}),
   tab:d=>{
@@ -5043,6 +5048,29 @@ const childTeams=id=>[...new Set(arr('tours').filter(T=>tournamentVisible(T)&&!T
 // Their teams or players, then their games, then what else is on in the same tournaments.
 // Two short lists side by side, or one by itself as cards.
 const pairUp=(one,two)=>one&&two?`<div class="home-pair">${one}${two}</div>`:one+two;
+// Choosing another player leaves the rest of the page, and the place in the list, alone.
+function redrawStats(){
+  const list=$('.home-stats ul'),[x,y]=[list?.scrollLeft||0,list?.scrollTop||0];
+  render();
+  $('.home-stats ul')?.scrollTo(x,y);
+}
+// Stats on Home. A parent sees their own players, a coach their own team and everyone else this season's top scorers.
+// A visitor only ever sees the made-up players of a demo tournament.
+function statsBlock(teams){
+  if(leagueSpace())return '';
+  const guest=!account&&!hosted,mayGame=game=>countsForPlayers(game)&&(guest?Boolean(S.tours[game.tour].sample)&&tournamentVisible(S.tours[game.tour]):true),children=account?.children||[];
+  let rows;
+  if(children.length){
+    rows=children.map(id=>{
+      const team=arr('teams').filter(item=>item.tour&&seesPlayer(item.id)&&rosterFor(item).some(player=>player.id===id)).sort((a,b)=>String(S.tours[b.tour]?.start).localeCompare(String(S.tours[a.tour]?.start)))[0];
+      const games=team?playerGames(S,team.id,id,mayGame):[],year=games.length&&playerSeason(games.at(-1).game.when);
+      return {team:team?.id,id,games:games.filter(row=>playerSeason(row.game.when)===year)};
+    }).filter(row=>row.games.length);
+  }else rows=topScorers(S,{visible:mayGame,may:id=>(!teams||teams.has(id))&&(guest||seesPlayer(id))});
+  if(!rows.length)return '';
+  const title=children.length?rows.length>1?'Your players':'Your player':teams?'Your top scorers':guest?'Stats for every player':'Top scorers';
+  return block(`${title} <small>This season</small>`,homeStats({rows,picked:ctx.homePlayer,view:ctx.homeShots,teams:S.teams,esc,canOpen:seesPlayer}),'','home-stats-block');
+}
 function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments}){
   const own=mySeasonGames(),seasonNext=own.filter(game=>!done(game)),scored=own.filter(game=>done(game)&&game.hs!=null);
   const now=live.filter(game=>ours(game)&&game!==lead),upcoming=[...next.filter(game=>ours(game)&&game!==lead),...seasonNext].sort(byWhen),latest=[...results.filter(ours),...scored].sort(byWhen).reverse().slice(0,3);
@@ -5058,6 +5086,7 @@ function ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournamen
     ${!coach&&!account.real&&!teams.size&&!familyTeams().length&&canFollow()?followPrompt():''}
     ${now.length?block('Also playing now',tiles(now)):''}
     ${pairUp(upcoming.length?block('Upcoming games',tiles(upcoming.slice(0,latest.length?4:6)),scheduleTeams().length?`<button type="button" class="ghost see-all" data-act="seasonOpen" data-id="${esc(scheduleTeams()[0].id)}">Full schedule${icon('right')}</button>`:upcoming.length>6?seeAll('games','All my games'):''):'',latest.length?block('Latest scores',tiles(latest)):'')}
+    ${statsBlock(teams)}
     ${waiting?`<section class="card empty no-games"><h2>No upcoming games</h2><p class="muted">${entered.length?'New games show up here once they’re scheduled.':coach?'Add your schedule, or enter a tournament.':'Your team’s games show up here once they’re scheduled.'}</p>${mySquads().length?`<button class="pri" type="button" data-act="seasonOpen" data-id="${esc(mySquads()[0].id)}">Add your schedule</button>`:''}</section>`:''}
     ${others}${tournaments}
   </div>`;
@@ -5091,11 +5120,11 @@ function eventHome(){
       <span><span class="who-name">${esc(nm(id))}</span><span class="sub-line">${esc(childTeams(id)||'Games, stats and shots')}</span></span><span class="row-end">${goIcon()}</span></li>`));
   if(personal)return ownHome({lead,live,next,results,ours,teams,several,tiles,kids,tournaments:events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''});
   return `<h1 class="vh" tabindex="-1">Home</h1><div class="event-home" data-home="${esc(me)}">
-    ${lead?leadGame(lead,ours(lead)):''}
+    ${lead?leadGame(lead,ours(lead)):''}${account?'':statsBlock()}
     ${canFollow()&&!teams.size&&tours.some(T=>tTeams(T.id).length)?followPrompt():''}${squadsCard()}${followingCard()}
     ${offish()&&late.length?block('Needs a result',tiles(late.slice(0,3),true)):''}
     ${theirs.length?block(teams.size===1?`More ${esc(S.teams[[...teams][0]].name)} games`:'More of your teams’ games',tiles(theirs)):''}
-    ${pair}
+    ${pair}${account?statsBlock():''}
     ${events.length?block('Tournaments',posterRow(events,phase),tours.length>events.length?seeAll('tours','All tournaments'):''):''}
     ${lead||events.length?'':`<section class="card empty"><h2>No games yet</h2><p class="muted">Games and tournaments show up here once they’re scheduled.</p>${R==='admin'?`<button class="pri" data-act="tNew">${newTourLabel()}</button>`:''}</section>`}
   </div>`;
