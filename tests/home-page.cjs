@@ -5,6 +5,11 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
 
 (async () => {
   const browser = await chromium.launch();
+  const still = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  await still.goto(base);
+  await still.waitForTimeout(2500);
+  assert.match(await still.locator('.hl-bug').innerText(), /22[\s\S]*20/, 'with reduced motion it stands still on the latest score');
+  await still.close();
   for (const [width, height] of [[360, 780], [768, 1024], [1024, 768], [1440, 900]]) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' }), errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -15,19 +20,24 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
 
     await open('');
     assert.match(await hero.locator('h2').innerText(), /Every shot,\s*tracked\./);
-    assert.match(await hero.locator('.home-hero-chip').innerText(), /22[\s\S]*20/);
+    assert.match(await hero.locator('.hl-bug').innerText(), /Demo/);
     assert.ok(await hero.locator('.ar-shot').count() > 10, 'the court shows the game’s own shots');
     assert.equal(await hero.locator('.ar-flight .ar-arc').count() > 0, true, 'and the newest tracked one');
     assert.ok(await page.locator('.poster').count() >= 2);
     assert.equal(await page.locator('.poster').first().locator('.event-crests > *').count(), 8, 'a tournament shows its teams');
     await fits('a visitor’s Home');
-    const stats = page.locator('.home-stats'), name = stats.locator('header:not(.block-head) h3');
-    assert.equal(await stats.locator('.hs-three .card').count(), 3);
-    assert.match(await name.innerText(), /Shiloh Reyes/i, 'demo players are made up, so a visitor reads their names');
-    await stats.getByRole('button', { name: 'Finley Ellis' }).click();
-    assert.match(await name.innerText(), /Finley Ellis/i, 'choosing a row changes the player');
-    assert.equal(await stats.locator('[data-act=playerOpen]').count(), 0);
-    assert.equal(await stats.locator('[data-act=homeLook]').count(), 0, 'the layout switch only shows when asked for');
+    const stats = page.locator('.home-stats'), play = hero.locator('[data-hl=feed] li').first(), points = hero.locator('.hl-panels dd').first();
+    assert.equal(await stats.count(), 0, 'a visitor gets the story, not a stats page');
+    if (width >= 1024) assert.ok(await hero.evaluate(node => node.getBoundingClientRect().bottom) <= height, 'the whole story is above the fold');
+    await page.waitForFunction(() => document.querySelector('.hl-panels dd em')?.textContent === '+3');
+    assert.match(await play.innerText(), /Jordan Vale makes a 3[\s\S]*16–12/);
+    assert.match(await points.innerText(), /^8/);
+    await page.waitForFunction(() => /Riley Hayes/.test(document.querySelector('[data-hl=feed] li').textContent));
+    assert.equal(await hero.locator('[data-hl=away]').innerText(), '15', 'the score follows the play');
+    await hero.getByRole('button', { name: 'Pause the demo' }).click();
+    await page.waitForTimeout(3600);
+    assert.match(await play.innerText(), /Riley Hayes/, 'Pause holds it');
+    await hero.getByRole('button', { name: 'Play the demo' }).waitFor();
     await fits('the stats');
 
     await open('?signin=organizer');

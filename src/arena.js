@@ -1,7 +1,7 @@
 // The court seen from a seat in the stands. Gamecast shows the whole floor and Quick play shows one basket.
 // Everything is placed in feet and goes through one camera, so a tracked ball flies at its measured height.
 // A shot with no camera track only marks where it was taken. Nothing here invents a flight.
-import {basketball,frameAt} from './court.js';
+import {basketball} from './court.js';
 
 const logo=new URL('../assets/logo-on-dark.svg',import.meta.url).href;
 const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -143,7 +143,42 @@ export function spotAt(s,x,y){
 
 /* ---------- shots ---------- */
 const tracked=e=>Array.isArray(e?.trace)&&e.trace.length>1;
-const flight=(s,e)=>e.trace.map(p=>[p[0],...place(s,p.slice(1),e)]);
+// The measured flight as one clean curve. Each sample is off by an inch or two, so it is averaged with its neighbors and the
+// curve runs through the result. Nothing is added where the camera lost the ball, a bounce stays a bounce, and a made shot
+// ends at the rim.
+function flight(s,e){
+  const raw=e.trace.map(p=>[p[0],...place(s,p.slice(1),e)]),step=(a,b)=>minus(b.slice(1),a.slice(1));
+  const c=s.court,rimX=e.side==='away'&&s.full?c.length-c.rim:c.rim;
+  const inNet=e.made?raw.findIndex((p,i)=>i&&raw[i-1][3]>=c.height&&p[3]<c.height&&Math.hypot(p[1]-rimX,p[2]-c.width/2)<1.6):-1;
+  if(inNet>0){
+    const a=raw[inNet-1],b=raw[inNet],share=(a[3]-c.height)/(a[3]-b[3]);
+    raw.splice(inNet,Infinity,a.map((v,i)=>v+(b[i]-v)*share));
+  }
+  const turns=(a,b,d)=>{const u=step(a,b),v=step(b,d);return dot(u,v)<.55*Math.hypot(...u)*Math.hypot(...v)};
+  const sharp=raw.map((p,i)=>i>2&&i<raw.length-3&&turns(raw[i-2],p,raw[i+2])?dot(unit(step(raw[i-2],p)),unit(step(p,raw[i+2]))):1);
+  const parts=[[]];
+  raw.forEach((p,i)=>{
+    if(i&&p[0]-raw[i-1][0]>85)parts.push([]);
+    parts.at(-1).push(p);
+    if(sharp[i]<1&&sharp[i]===Math.min(...sharp.slice(Math.max(0,i-3),i+4)))parts.push([p]);
+  });
+  return parts.map(part=>{
+    const end=part.length-1,calm=part.map((p,i)=>{
+      const reach=Math.min(4,i,end-i);
+      let sum=[0,0,0],all=0;
+      for(let k=-reach;k<=reach;k++){const w=Math.exp(-k*k/8);all+=w;sum=sum.map((v,j)=>v+w*part[i+k][j+1])}
+      return [p[0],...sum.map(v=>v/all)];
+    });
+    return calm.flatMap((p,i)=>{
+      const q=calm[i+1];
+      if(!q)return [p];
+      const a=calm[i-1]||p,b=calm[i+2]||q;
+      return [0,1/3,2/3].map(t=>p.map((v,j)=>j?.5*(2*v+(q[j]-a[j])*t+(2*a[j]-5*v+4*q[j]-b[j])*t*t+(3*v-a[j]-3*q[j]+b[j])*t**3):v+(q[0]-v)*t));
+    });
+  });
+}
+// How long a flight takes on screen: about twice as fast as the real one, so a long three is still a touch longer than a layup.
+export const flightTime=e=>tracked(e)?Math.round(Math.min(800,Math.max(650,500+(e.trace.at(-1)[0]-e.trace[0][0])*.16))):0;
 function disc(s,e,{latest,label,action=''}){
   const spot=place(s,[e.spot.x,e.spot.y],e),[x,y,k]=s.at(spot),r=latest?1.85:1.15;
   const lift=latest?1.5*k:.35*k;
@@ -167,16 +202,30 @@ export function arena({kind='half',court:c=homeCourt,shots=[],latest=null,teams=
       ${latest?.spot?disc(s,latest,{latest:true,label:describe(latest),action:action(latest)}):''}</g>
     ${hoop(s,false)}${s.full?hoop(s,true):''}<g class="ar-flight">${tracked(latest)?drawn(s,latest,Infinity):''}</g><g class="ar-live"></g></svg>`;
 }
-// Only measured samples. A gap in the track stays a gap in the line.
-function drawn(s,e,ms){
-  const points=flight(s,e).filter(p=>p[0]<=ms),last=e.trace.at(-1)[0];
-  if(!points.length)return '';
-  const line=flat=>points.map((p,i)=>(i&&p[0]-points[i-1][0]<=85?'L':'M')+s.at([p[1],p[2],flat?0:p[3]]).slice(0,2).map(n2).join(' ')).join('');
-  const now=ms<last?frameAt(flight(s,e),ms):null,[bx,by,k]=now?s.at(now.slice(1)):[];
+// Only measured samples. A gap in the track stays a gap in the line, which is soft at the shooter and solid at the ball.
+function drawn(s,e,ms,parts=flight(s,e)){
+  const last=parts.at(-1).at(-1)[0],flying=ms<last;
+  let ball=null;
+  const seen=parts.map(part=>{
+    const i=part.findLastIndex(p=>p[0]<=ms);
+    if(i<0)return [];
+    const p=part[i],q=part[i+1],points=part.slice(0,i+1);
+    if(q&&flying){ball=p.map((v,j)=>v+(q[j]-v)*(ms-p[0])/(q[0]-p[0]));points.push(ball)}
+    return points;
+  }).filter(points=>points.length>1);
+  if(!seen.length)return '';
+  // Parts that meet at a bounce are one line, so its corner is round.
+  const trail=flat=>seen.map((points,n)=>{
+    const joined=n&&points[0][0]===seen[n-1].at(-1)[0];
+    return (joined?'L':'M')+points.slice(joined?1:0).map(p=>s.at([p[1],p[2],flat?0:p[3]]).slice(0,2).map(v=>v.toFixed(2)).join(' ')).join('L');
+  }).join('');
+  const from=s.at(seen[0][0].slice(1)),to=s.at(seen.at(-1).at(-1).slice(1)),id=`ar-trail-${s.kind}-${String(e.id??'').replace(/[^\w-]/g,'')}`;
+  const fade=(name,cls)=>`<linearGradient id="${id}-${name}" class="${cls}" gradientUnits="userSpaceOnUse" x1="${n2(from[0])}" y1="${n2(from[1])}" x2="${n2(to[0])}" y2="${n2(to[1])}"><stop/><stop offset=".55"/><stop offset="1"/></linearGradient>`;
+  const [bx,by,k]=ball?s.at(ball.slice(1)):[];
   // Between the shooter and the first sight of the ball near the rim, the flight is worked out. It is dotted, never solid.
-  const guess=e.arc?.map(p=>s.at(place(s,p.slice(1),e)).slice(0,2).map(n2).join(' ')).join('L');
-  return `${guess?`<path class="ar-guess" d="M${guess}"><title>Estimated flight</title></path>`:''}<path class="ar-shadow" d="${line(true)}"/><path class="ar-arc under" d="${line()}"/><path class="ar-arc" d="${line()}"/>${
-    now?basketball(n2(bx),n2(by),n2(k*.62),ms*.18):''}`;
+  const guess=e.arc?.map(p=>s.at(place(s,p.slice(1),e)).slice(0,2).map(n2).join(' ')).join('L'),line=trail();
+  return `<defs>${fade('line','ar-fade')}${fade('edge','ar-fade edge')}</defs>${guess?`<path class="ar-guess" d="M${guess}"><title>Estimated flight</title></path>`:''}<path class="ar-shadow" d="${trail(true)}"/>
+    <path class="ar-arc under" stroke="url(#${id}-edge)" d="${line}"/><path class="ar-arc" stroke="url(#${id}-line)" d="${line}"/>${ball?basketball(n2(bx),n2(by),n2(k*(s.full?.95:.66)),ms*.3):''}`;
 }
 const sceneOf=svg=>svg._scene;
 // Give a picture that was just put on the page its camera back, so it can move and be tapped.
@@ -185,12 +234,12 @@ export function fly(svg,e,{instantly=matchMedia('(prefers-reduced-motion: reduce
   const layer=svg?.querySelector('.ar-flight'),s=svg&&sceneOf(svg);
   if(!layer||!s||!tracked(e))return;
   cancelAnimationFrame(svg._frame);
-  const first=e.trace[0][0],last=e.trace.at(-1)[0],began=performance.now();
-  if(instantly){layer.innerHTML=drawn(s,e,last);return}
+  const parts=flight(s,e),first=parts[0][0][0],last=parts.at(-1).at(-1)[0],took=flightTime(e),began=performance.now();
+  if(instantly){layer.innerHTML=drawn(s,e,last,parts);return}
   (function step(now){
     if(!layer.isConnected)return;
-    const ms=Math.min(last,first+Math.max(0,now-began)/1.5);
-    layer.innerHTML=drawn(s,e,ms);
+    const ms=Math.min(last,first+(last-first)*Math.max(0,now-began)/took);
+    layer.innerHTML=drawn(s,e,ms,parts);
     if(ms<last)svg._frame=requestAnimationFrame(step);
   })(began);
 }

@@ -36,14 +36,17 @@
 .ar-shot.miss text{fill:var(--c)}
 .ar-spot{fill:var(--brand);fill-opacity:.28;stroke:var(--brand);stroke-width:4}
 .ar-spot path+path{fill-opacity:1;stroke:none}
-.ar-arc{fill:none;stroke:var(--brand);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
-.ar-arc.under{stroke:var(--stadium);stroke-width:12;opacity:.55}
-.ar-shadow{fill:none;stroke:var(--stadium);stroke-width:6;opacity:.22;stroke-linecap:round}
+.ar-arc{fill:none;stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round}
+.ar-arc.under{stroke-width:7.5}
+.ar-fade{--tint:var(--brand)}.ar-fade.edge{--tint:var(--stadium)}
+.ar-fade stop{stop-color:var(--tint);stop-opacity:.25}.ar-fade stop+stop{stop-opacity:.9}.ar-fade stop:last-child{stop-opacity:1}
+.ar-fade.edge stop{stop-opacity:0}.ar-fade.edge stop+stop{stop-opacity:.22}
+.ar-shadow{fill:none;stroke:var(--stadium);stroke-width:5;opacity:.1;stroke-linecap:round}
 .ar-person{fill:white;fill-opacity:.28;stroke:white;stroke-width:4}
 :is(.ar-flight,.ar-live){pointer-events:none}
 .ar-guess{fill:none;stroke:white;stroke-width:5;stroke-linecap:round;stroke-dasharray:.1 15;opacity:.7}
 @media(max-width:680px){
   .full .ar-lines{stroke-width:4}
-  .full .ar-arc{stroke-width:10}
-  .full .ar-arc.under{stroke-width:16}
+  .full .ar-arc{stroke-width:7}
+  .full .ar-arc.under{stroke-width:10.5}
 }
