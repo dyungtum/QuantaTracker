@@ -47,6 +47,8 @@ const base = process.env.QUANTATRACKER_TEST_URL || 'http://127.0.0.1:3000/';
       assert.equal(await page.locator('#join-form [name=number]').inputValue(), '7');
       await page.locator('#join-form button').click();
       await page.locator('#main .rows').getByText(player).waitFor();
+      // The form is ready for the next player once it has emptied itself.
+      await page.waitForFunction(() => !document.querySelector('#join-form [name=player]').value && !document.querySelector('#join-form button').disabled);
     }
     await page.locator('#join-form [name=player]').fill('remy vance');
     await page.locator('#join-form button').click();
