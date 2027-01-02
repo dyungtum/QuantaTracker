@@ -177,8 +177,12 @@ function flight(s,e){
     });
   });
 }
-// How long a flight takes on screen: about twice as fast as the real one, so a long three is still a touch longer than a layup.
-export const flightTime=e=>tracked(e)?Math.round(Math.min(800,Math.max(650,500+(e.trace.at(-1)[0]-e.trace[0][0])*.16))):0;
+// How long a flight takes on screen. It goes by distance, so a three takes longer to get there than a layup.
+export const flightTime=e=>{
+  if(!tracked(e))return 0;
+  const [,ax,ay]=e.trace[0],[,bx,by]=e.trace.at(-1);
+  return Math.round(Math.min(1000,620+Math.hypot(ax-bx,ay-by)*13));
+};
 function disc(s,e,{latest,label,action=''}){
   const spot=place(s,[e.spot.x,e.spot.y],e),[x,y,k]=s.at(spot),r=latest?1.85:1.15;
   const lift=latest?1.5*k:.35*k;

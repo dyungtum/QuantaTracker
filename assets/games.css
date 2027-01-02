@@ -1270,7 +1270,8 @@ main:has(> .event-home > .home-hero:first-child) { padding-top: 0; }
 .hl-bug strong { min-width: 1.1em; font: 700 30px/1 var(--display); font-variant-numeric: tabular-nums; text-align: center; }
 .hl-bug small { display: grid; grid-template-columns: auto auto; align-content: center; align-items: center; justify-content: center; column-gap: 6px; padding: 0 12px; font: 700 16px/1.1 var(--display); } .hl-bug em { grid-column: 1 / -1; color: #c9d4e6; font: 600 13px/1.1 var(--sans); }
 .hl-size { transform: scale(var(--hl,1.4)); } .hl-cam rect { fill: white; } .hl-cam .hl-lens { fill: var(--brand); } .hl-cam .hl-arm { fill: none; stroke: color-mix(in srgb,var(--on-stadium) 62%,var(--stadium)); stroke-width: 2.5; stroke-linejoin: round; }
-.hl-cam text { fill: #dbe3f1; font: 600 13px/1 var(--sans); } .hl-cam.left text { text-anchor: end; transform: translate(-19px,-1px); } .hl-cam.right text { text-anchor: start; transform: translate(19px,-1px); }
+.hl-cam text { fill: #dbe3f1; font: 600 13px/1 var(--sans); } .hl-cam.left text { text-anchor: end; transform: translate(-48px,-2px); } .hl-cam.right text { text-anchor: start; transform: translate(48px,-2px); }
+.hl-lead { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; } .hl-lead.above { display: none; }
 .hl-cam .hl-pulse { fill: var(--brand); opacity: 0; transform-box: fill-box; transform-origin: center; }
 .hl-panels { position: relative; display: grid; gap: 12px; max-width: 1248px; margin: auto; padding: 0 max(4vw,14px) 26px; }
 .hl-panels > section { min-width: 0; padding: 16px 18px; border: 1.5px solid var(--line); border-radius: 18px; background: color-mix(in srgb,var(--on-stadium) 7%,var(--stadium)); }
@@ -1299,8 +1300,8 @@ main:has(> .event-home > .home-hero:first-child) { padding-top: 0; }
 .home-live .home-hero-actions { flex-wrap: nowrap; } .home-live .home-hero-actions button { white-space: nowrap; }
 @media (max-width: 899px) { .home-live { background: var(--stadium); } .home-live .home-court { padding-inline: 78px; } }
 /* A narrow picture has no room beside the hoops, so the names stand over them, where the seats would be. */
-@media (max-width: 679px), (min-width: 900px) and (max-width: 1219px) { .home-live .ar-seats { display: none; } .hl-cam.left text { text-anchor: start; transform: translate(-22px,-38px); } .hl-cam.right text { text-anchor: end; transform: translate(22px,-38px); } }
-@media (min-width: 900px) and (max-width: 1219px) { .home-live .home-court { padding-inline: 76px 20px; } .hl-cam.left text { transform: translate(-22px,-54px); } .hl-cam.right text { transform: translate(22px,-54px); } }
+@media (max-width: 679px), (min-width: 900px) and (max-width: 1219px) { .home-live .ar-seats { display: none; } .hl-lead.beside { display: none; } .hl-lead.above { display: inline; } .hl-cam.left text { text-anchor: start; transform: translate(-32px,-40px); } .hl-cam.right text { text-anchor: end; transform: translate(32px,-40px); } }
+@media (min-width: 900px) and (max-width: 1219px) { .home-live .home-court { padding-inline: 76px 20px; } }
 @media (min-width: 900px) and (max-width: 1279px) { .hl-bug { right: calc(max(4vw,14px) + 56px); translate: 0 0; width: 380px; } .hl-bug .club { display: none; } }
 @media (max-width: 679px) { .home-live .home-court { padding-inline: 8px; } .hl-pause { top: 276px; } }
 @media (min-width: 680px) and (max-width: 899px) { .hl-panels { grid-template-columns: 1fr 1fr; } .hl-panels > :first-child { grid-column: 1 / -1; } .home-live .home-hero-actions button { flex: none; padding-inline: 24px; } }
@@ -1339,7 +1340,11 @@ main:has(> .event-home > .home-hero:first-child) { padding-top: 0; }
 .hz-trend { display: flex; align-items: end; justify-content: space-around; gap: 10px; min-height: 190px; margin: 0; padding: 0; list-style: none; }
 .hz-trend li { display: grid; flex: 0 1 46px; justify-items: center; gap: 7px; } .hz-trend b { font: 700 24px/1 var(--display); } .hz-trend i { width: 100%; height: calc(118px * var(--h)); border-radius: 8px 8px 3px 3px; background: var(--track); transition: background .3s; } .hz-trend .on i { background: var(--brand); } .hz-trend .club { width: 30px; height: 30px; margin: 0; }
 .hz-tiles .shot-zones { align-self: center; height: auto; } .hz-tiles .shot-zones .small { display: none; } .hz-tiles .shot-zone text { translate: 0 1.2px; }
-.hz-film { overflow: hidden; } .hz-grid .hz-film { gap: 14px; padding: 20px 0 0; } .hz-film h3 { padding-inline: 20px; } .hz-film .arena { height: 100%; min-height: 200px; }
+.hz-live { overflow: hidden; } .hz-grid .hz-live { padding-bottom: 0; } .hz-live header p { margin: 3px 0 0; color: var(--mut); font-size: 14px; }
+.hz-phone { --mut: #c9d4e6; align-self: end; width: min(100%,250px); margin: auto auto 0; padding: 12px 12px 4px; border: 5px solid color-mix(in srgb,var(--on-stadium) 22%,var(--stadium)); border-bottom: 0; border-radius: 26px 26px 0 0; background: var(--stadium); color: white; }
+.hz-phone > p { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; } .hz-phone > p .club { width: 26px; height: 26px; margin: 0; } .hz-phone > p b { font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; } .hz-phone > p small { display: flex; align-items: center; gap: 5px; font: 700 15px/1 var(--display); }
+.hz-phone ol { margin: 8px 0 0; padding: 0; list-style: none; } .hz-phone li { display: grid; grid-template-columns: 26px minmax(0,1fr); align-items: center; gap: 9px; min-height: 45px; border-top: 1px solid rgba(255,255,255,.14); font-size: 13px; line-height: 1.25; } .hz-phone li span { color: var(--mut); } .hz-phone li b { display: block; color: white; font-weight: 650; }
+.hz-phone li i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--home); font: 700 14px/1 var(--display); } .hz-phone li .away { background: var(--away); }
 @media (max-width: 599px) {
   .home-season > header .seg { display: flex; width: 100%; } .home-season > header .seg button { flex: 1 1 0; }
   .hz-tiles { display: flex; gap: 12px; margin-inline: calc(-1 * max(4vw,14px)); padding: 2px max(4vw,14px) 14px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: max(4vw,14px); overscroll-behavior-x: contain; }

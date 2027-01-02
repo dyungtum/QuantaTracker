@@ -1914,7 +1914,7 @@ function render(){
     grid.refresh();
     flyHomeShot();
     playHomeLive($('.home-live'),$('.home-live')&&demoStory(),esc);
-    playHomeSeason($('.home-season'),$('.home-season')&&demoSeason());
+    playHomeSeason($('.home-season'));
     const courtBoard=main.querySelector('#court-board');
     if(courtBoard)main.querySelector('#court-board-hint').hidden=courtBoard.scrollWidth<=courtBoard.clientWidth;
     const leagueStrip=main.querySelector('.league-tabs');

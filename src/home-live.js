@@ -63,14 +63,15 @@ function floor(story, step) {
   return arena({ kind: 'full', shots: events.slice(0, steps[step] + 1).filter(isShot), latest: shot, court, teams: story.names, name: `A demo game between ${story.names.home} and ${story.names.away}`,
     describe: event => `${event.playerName}, ${event.made ? 'made' : 'missed'}` }).replace('<svg', '<svg preserveAspectRatio="xMidYMid meet"');
 }
-// The units hang on the posts, just behind the glass, and look back at the floor. They and their names are drawn in pixels:
-// `--hl` undoes the scale of the picture, so they are as easy to read on a phone as on a computer.
+// Each unit is fixed to the back of its backboard and looks at the floor, with a short line from its name. They are drawn in
+// pixels: `--hl` undoes the scale of the picture, so they are as easy to read on a phone as on a computer.
 function unit(story) {
-  const s = scene('full', story.court), { length, width, height } = story.court;
-  return [[-3.7, 'left'], [length + 3.7, 'right']].map(([x, side]) => {
-    const [a, b] = s.at([x, width / 2, height - 2.6]);
+  const s = scene('full', story.court), { length, width, height, rim } = story.court, back = rim - 1.25;
+  return [[back, 'left'], [length - back, 'right']].map(([x, side]) => {
+    const [a, b] = s.at([x, width / 2, height + .9]);
     return `<g class="hl-cam ${side}" transform="translate(${a.toFixed(1)} ${b.toFixed(1)})"><g class="hl-size"><g${side === 'right' ? ' transform="scale(-1 1)"' : ''}>
-      <circle class="hl-pulse" cx="9" r="9"/><path class="hl-arm" d="M-2 5v5h9"/><rect x="-12" y="-7" width="18" height="14" rx="4"/><path class="hl-lens" d="M6 -3.5l6 -3v13l-6 -3z"/><circle class="hl-lens" cx="-6.5" cy="-1.5" r="2"/></g>
+      <circle class="hl-pulse" cx="-16" r="9"/><path class="hl-lead beside" d="M-34 0h-9"/><path class="hl-lead above" d="M-22 -11v-9"/><path class="hl-arm" d="M-10 0h10"/>
+      <rect x="-32" y="-7" width="18" height="14" rx="4"/><path class="hl-lens" d="M-14 -3.5l6 -3v13l-6 -3z"/><circle class="hl-lens" cx="-26.5" cy="-1.5" r="2"/></g>
       <text><tspan x="0">QuantaTracker</tspan><tspan x="0" dy="1.15em">camera</tspan></text></g></g>`;
   }).join('');
 }
